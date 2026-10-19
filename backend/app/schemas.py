@@ -1,0 +1,243 @@
+"""
+backend/app/schemas.py
+======================
+Pydantic v2 schemas for the entire SpecTrail verification pipeline.
+Includes models for requirements, AST evidence items, test execution results,
+deterministic statuses, reports, and API responses.
+"""
+
+from __future__ import annotations
+
+from enum import Enum
+from typing import Any
+from pydantic import BaseModel, Field
+
+from backend.app.limits import JobLimits, DEFAULT_LIMITS
+
+
+# ---------------------------------------------------------------------------
+# Enums
+# ---------------------------------------------------------------------------
+
+class EvidenceKind(str, Enum):
+    SYMBOL = "symbol"
+    TEST = "test"
+    DOC = "doc"
+    FILE = "file"
+
+
+class TestOutcome(str, Enum):
+    __test__ = False
+    PASSED = "passed"
+    FAILED = "failed"
+    ERROR = "error"
+    SKIPPED = "skipped"
+    TIMEOUT = "timeout"
+
+
+class ConditionStatus(str, Enum):
+    PASSED = "PASSED"
+    FAILED = "FAILED"
+    CONFLICT = "CONFLICT"
+    UNRESOLVED = "UNRESOLVED"
+
+
+class RequirementStatus(str, Enum):
+    VERIFIED = "Verified"
+    FAILED = "Failed"
+    UNVERIFIED = "Unverified"
+
+
+class ReasonCode(str, Enum):
+    UNV_NO_COVERING_TEST = "UNV_NO_COVERING_TEST"
+    UNV_CONFLICTING_EVIDENCE = "UNV_CONFLICTING_EVIDENCE"
+    UNV_FAILURE_AT_OTHER_ASSERTION = "UNV_FAILURE_AT_OTHER_ASSERTION"
+    UNV_NON_ASSERTION_FAILURE = "UNV_NON_ASSERTION_FAILURE"
+    UNV_TEST_SKIPPED = "UNV_TEST_SKIPPED"
+    UNV_TEST_ERROR = "UNV_TEST_ERROR"
+    UNV_TEST_TIMEOUT = "UNV_TEST_TIMEOUT"
+    UNV_EXECUTION_UNAVAILABLE = "UNV_EXECUTION_UNAVAILABLE"
+    UNV_EXECUTION_DISABLED = "UNV_EXECUTION_DISABLED"
+    UNV_NOT_TESTABLE = "UNV_NOT_TESTABLE"
+    UNV_PARTIAL_COVERAGE = "UNV_PARTIAL_COVERAGE"
+    UNV_BUDGET_EXHAUSTED = "UNV_BUDGET_EXHAUSTED"
+    UNV_PIPELINE_ERROR = "UNV_PIPELINE_ERROR"
+
+
+class JobStage(str, Enum):
+    UPLOADED = "uploaded"
+    INDEXING = "indexing"
+    RUNNING_TESTS = "running_tests"
+    LINKING_EVIDENCE = "linking_evidence"
+    COMPUTING_STATUS = "computing_status"
+    COMPLETED = "completed"
+    FAILED = "failed"
+
+
+# ---------------------------------------------------------------------------
+# Requirements and Acceptance Conditions
+# ---------------------------------------------------------------------------
+
+class Condition(BaseModel):
+    id: str = Field(..., description="Deterministic ID, e.g. REQ-001.C1")
+    description: str = Field(..., description="Condition description text")
+    source_phrase: str | None = Field(default=None, description="Verbatim phrase from requirement")
+
+
+class Requirement(BaseModel):
+    id: str = Field(..., description="Requirement ID, e.g. REQ-001")
+    title: str = Field(..., description="Short title")
+    text: str = Field(..., description="Full requirement text")
+    conditions: list[Condition] = Field(default_factory=list)
+    ambiguity_blocked: bool = Field(default=False, description="Whether marked ambiguous/non-testable")
+    ambiguity_note: str | None = None
+
+
+# ---------------------------------------------------------------------------
+# AST Evidence Records
+# ---------------------------------------------------------------------------
+
+class AssertionStatement(BaseModel):
+    line: int = Field(..., description="1-based starting line of assertion")
+    end_line: int = Field(..., description="1-based ending line of assertion")
+    source: str = Field(..., description="Source code text of assertion or pytest.raises block")
+    quote: str = Field(..., description="Normalized whitespace assertion quote for validation")
+
+
+class EvidenceItem(BaseModel):
+    id: str = Field(..., description="Stable evidence ID (e.g. S:app.py::create_order, T:tests/test_orders.py::test_orders)")
+    kind: EvidenceKind
+    path: str = Field(..., description="Relative path in repo")
+    qualname: str | None = None
+    start_line: int | None = None
+    end_line: int | None = None
+    content: str = Field(..., description="Bounded code snippet (<=40 lines for symbols, <=60 for tests)")
+    assertions: list[AssertionStatement] = Field(default_factory=list)
+    docstring: str | None = None
+    decorators: list[str] = Field(default_factory=list)
+    called_names: list[str] = Field(default_factory=list)
+    string_literals: list[str] = Field(default_factory=list)
+    http_endpoints: list[str] = Field(default_factory=list)
+    http_status_codes: list[int] = Field(default_factory=list)
+
+
+# ---------------------------------------------------------------------------
+# Evidence Linking and Claims
+# ---------------------------------------------------------------------------
+
+class ValidatedLink(BaseModel):
+    condition_id: str
+    evidence_id: str
+    relation: str = Field(default="asserts", description="'asserts' for covering test, 'context' for symbol/doc")
+    assertion_quote: str | None = None
+    line_range: tuple[int, int] | None = None
+
+
+class RejectedClaim(BaseModel):
+    condition_id: str
+    evidence_id: str
+    reason_code: str = Field(..., description="UNKNOWN_ID, KIND_MISMATCH, QUOTE_NOT_IN_ASSERTION, etc.")
+    detail: str
+
+
+# ---------------------------------------------------------------------------
+# Test Execution
+# ---------------------------------------------------------------------------
+
+class TestResultItem(BaseModel):
+    __test__ = False
+    nodeid: str = Field(..., description="Pytest node ID, e.g. tests/test_orders.py::test_create_order_success")
+    outcome: TestOutcome
+    phase: str = Field(default="call", description="setup, call, teardown, collect")
+    exc_type: str | None = None
+    is_assertion_failure: bool = False
+    failing_file: str | None = None
+    failing_line: int | None = None
+    message_tail: str | None = None
+    duration: float = 0.0
+
+
+class TestResults(BaseModel):
+    __test__ = False
+    executed: bool = Field(default=False, description="Whether tests actually ran in sandbox")
+    exec_mode: str = Field(default="disabled")
+    total: int = 0
+    passed: int = 0
+    failed: int = 0
+    errors: int = 0
+    skipped: int = 0
+    items: list[TestResultItem] = Field(default_factory=list)
+    collection_errors: list[str] = Field(default_factory=list)
+    raw_error: str | None = None
+
+
+# ---------------------------------------------------------------------------
+# Status Computation
+# ---------------------------------------------------------------------------
+
+class ConditionVerification(BaseModel):
+    condition_id: str
+    status: ConditionStatus
+    reason_code: ReasonCode | None = None
+    evidence_ids: list[str] = Field(default_factory=list)
+    candidate_evidence_ids: list[str] = Field(default_factory=list, description="Top candidate IDs retrieved for this condition")
+    explanation: str = ""
+
+
+class RequirementVerification(BaseModel):
+    req_id: str
+    title: str
+    status: RequirementStatus
+    conditions: list[ConditionVerification] = Field(default_factory=list)
+    reason_code: ReasonCode | None = None
+    explanation: str = ""
+    suspected_issue: str | None = None
+
+
+# ---------------------------------------------------------------------------
+# Report and API Responses
+# ---------------------------------------------------------------------------
+
+class ReportSummary(BaseModel):
+    total_requirements: int = 0
+    verified_count: int = 0
+    failed_count: int = 0
+    unverified_count: int = 0
+    total_tests: int = 0
+    tests_passed: int = 0
+    tests_failed: int = 0
+
+
+class Report(BaseModel):
+    job_id: str
+    created_at: str
+    exec_mode: str
+    summary: ReportSummary
+    requirements: list[RequirementVerification]
+    test_results: TestResults
+    evidence_items: list[EvidenceItem] = Field(default_factory=list)
+    candidate_sets: dict[str, list[str]] = Field(default_factory=dict, description="Retrieved candidate IDs per condition")
+    validated_links: list[ValidatedLink] = Field(default_factory=list, description="Validated requirement-to-code links")
+    rejected_claims: list[RejectedClaim] = Field(default_factory=list)
+    limitations: list[str] = Field(default_factory=list)
+
+
+class JobStatusResponse(BaseModel):
+    job_id: str
+    stage: JobStage
+    progress: float = Field(default=0.0, ge=0.0, le=1.0)
+    error: str | None = None
+    has_report: bool = False
+
+
+class CreateJobResponse(BaseModel):
+    job_id: str
+    stage: JobStage
+    message: str
+
+
+class ConfigResponse(BaseModel):
+    exec_mode: str
+    limits: JobLimits
+    model_id: str | None = None
+    version: str = "0.2.0"

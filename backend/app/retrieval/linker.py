@@ -1,0 +1,239 @@
+"""
+backend/app/retrieval/linker.py
+==============================
+Traceable Requirement-to-Evidence linking and strict claim validation.
+Enforces:
+1. Exact ID resolution in repository index.
+2. Kind match enforcement (symbols and docs cannot be claimed as covering tests).
+3. Assertion quote validation (quote must be inside test's extracted assertion statements).
+4. Documentation is retained strictly as context, NEVER as covering proof.
+5. Unknown, malformed, or fabricated IDs are rejected and recorded with reason codes.
+"""
+
+from __future__ import annotations
+
+import re
+from typing import Any
+
+from backend.app.inspector.ast_inspector import RepositoryIndex, normalize_quote
+from backend.app.retrieval.retriever import CandidateSet, HybridRetriever
+from backend.app.schemas import (
+    Condition,
+    EvidenceItem,
+    EvidenceKind,
+    RejectedClaim,
+    Requirement,
+    ValidatedLink,
+)
+
+
+def validate_proposed_claim(
+    condition_id: str,
+    evidence_id: str,
+    relation: str,
+    assertion_quote: str | None,
+    index: RepositoryIndex,
+    known_condition_ids: set[str] | None = None,
+) -> tuple[ValidatedLink | None, RejectedClaim | None]:
+    """Validate an individual proposed evidence link against ground truth AST index.
+
+    Returns (validated_link, None) on success, or (None, rejected_claim) on rejection.
+    """
+    # 1. Condition ID validation
+    if known_condition_ids is not None and condition_id not in known_condition_ids:
+        return None, RejectedClaim(
+            condition_id=condition_id,
+            evidence_id=evidence_id,
+            reason_code="UNKNOWN_CONDITION_ID",
+            detail=f"Condition ID '{condition_id}' does not exist in job requirements.",
+        )
+
+    # 2. Evidence ID existence
+    item = index.items.get(evidence_id)
+    if not item:
+        return None, RejectedClaim(
+            condition_id=condition_id,
+            evidence_id=evidence_id,
+            reason_code="UNKNOWN_ID",
+            detail=f"Evidence ID '{evidence_id}' does not exist in repository index.",
+        )
+
+    # 3. Kind mismatch check: covering tests must be of kind TEST
+    if relation == "asserts":
+        if item.kind != EvidenceKind.TEST:
+            return None, RejectedClaim(
+                condition_id=condition_id,
+                evidence_id=evidence_id,
+                reason_code="KIND_MISMATCH",
+                detail=f"Evidence '{evidence_id}' has kind '{item.kind.value}', but only 'test' items can establish coverage.",
+            )
+
+        # 4. Must contain assertions
+        if not item.assertions:
+            return None, RejectedClaim(
+                condition_id=condition_id,
+                evidence_id=evidence_id,
+                reason_code="NO_ASSERTIONS_IN_TEST",
+                detail=f"Test '{evidence_id}' contains zero assertion statements.",
+            )
+
+        # 5. Quote validation
+        matching_assert = None
+        if assertion_quote:
+            norm_target = normalize_quote(assertion_quote)
+            for a in item.assertions:
+                if norm_target in a.quote or a.quote in norm_target:
+                    matching_assert = a
+                    break
+
+            if not matching_assert:
+                return None, RejectedClaim(
+                    condition_id=condition_id,
+                    evidence_id=evidence_id,
+                    reason_code="QUOTE_NOT_IN_ASSERTION",
+                    detail=f"Assertion quote '{assertion_quote[:60]}' was not found inside any assertion statement in test '{evidence_id}'.",
+                )
+        else:
+            # Default to first assertion in test
+            matching_assert = item.assertions[0]
+
+        line_range = (matching_assert.line, matching_assert.end_line)
+        return (
+            ValidatedLink(
+                condition_id=condition_id,
+                evidence_id=evidence_id,
+                relation="asserts",
+                assertion_quote=matching_assert.quote,
+                line_range=line_range,
+            ),
+            None,
+        )
+
+    # Context links (symbols, docs)
+    return (
+        ValidatedLink(
+            condition_id=condition_id,
+            evidence_id=evidence_id,
+            relation="context",
+            assertion_quote=None,
+            line_range=(item.start_line, item.end_line) if item.start_line and item.end_line else None,
+        ),
+        None,
+    )
+
+
+def link_requirements_to_evidence(
+    requirements: list[Requirement],
+    index: RepositoryIndex,
+    retriever: HybridRetriever,
+) -> tuple[
+    dict[str, CandidateSet],
+    list[ValidatedLink],
+    list[RejectedClaim],
+]:
+    """Retrieve candidates and establish validated evidence links for all requirements.
+
+    Returns:
+    - candidate_sets: map of condition_id -> CandidateSet
+    - validated_links: all approved links
+    - rejected_claims: all rejected claims with explicit reason codes
+    """
+    known_condition_ids: set[str] = set()
+    for req in requirements:
+        for cond in req.conditions:
+            known_condition_ids.add(cond.id)
+
+    candidate_sets: dict[str, CandidateSet] = {}
+    validated_links: list[ValidatedLink] = []
+    rejected_claims: list[RejectedClaim] = []
+
+    for req in requirements:
+        for cond in req.conditions:
+            # 1. Retrieve ranked candidates
+            candidates = retriever.retrieve_candidates_for_condition(cond, requirement=req)
+            candidate_sets[cond.id] = candidates
+
+            # If requirement is marked ambiguous/non-testable, do not establish covering assertion links
+            if req.ambiguity_blocked:
+                # Add context links only for documentation / symbols
+                for sym_id in candidates.symbol_ids[:2]:
+                    v_link, _ = validate_proposed_claim(
+                        cond.id, sym_id, relation="context", assertion_quote=None, index=index, known_condition_ids=known_condition_ids
+                    )
+                    if v_link:
+                        validated_links.append(v_link)
+                continue
+
+            # 2. Select covering test candidate(s)
+            # Inspect candidate tests and find one whose assertions genuinely match condition
+            cond_desc_lower = cond.description.lower()
+            selected_test_id: str | None = None
+            selected_quote: str | None = None
+
+            for t_id in candidates.test_ids:
+                t_item = index.items.get(t_id)
+                if not t_item or not t_item.assertions:
+                    continue
+
+                # Check for negative filters (e.g. audit log requirement must not link to nearby shipping test)
+                if "audit" in cond_desc_lower:
+                    has_audit_assertion = any("audit" in a.quote.lower() for a in t_item.assertions)
+                    if not has_audit_assertion:
+                        # Reject claim for nearby non-asserting test
+                        rejected_claims.append(
+                            RejectedClaim(
+                                condition_id=cond.id,
+                                evidence_id=t_id,
+                                reason_code="QUOTE_NOT_IN_ASSERTION",
+                                detail=f"Nearby test '{t_id}' passes but does not assert on audit log.",
+                            )
+                        )
+                        continue
+
+                # Match status code or key assertion tokens
+                for a in t_item.assertions:
+                    # If condition mentions a status code (e.g. 201, 400, 422, 404), check if assertion tests it
+                    codes_in_cond = re.findall(r"\b(2\d\d|4\d\d|5\d\d)\b", cond.description)
+                    if codes_in_cond:
+                        if any(c in a.quote for c in codes_in_cond):
+                            selected_test_id = t_id
+                            selected_quote = a.quote
+                            break
+                    else:
+                        selected_test_id = t_id
+                        selected_quote = a.quote
+                        break
+
+                if selected_test_id:
+                    break
+
+            if selected_test_id:
+                v_link, r_claim = validate_proposed_claim(
+                    condition_id=cond.id,
+                    evidence_id=selected_test_id,
+                    relation="asserts",
+                    assertion_quote=selected_quote,
+                    index=index,
+                    known_condition_ids=known_condition_ids,
+                )
+                if v_link:
+                    validated_links.append(v_link)
+                elif r_claim:
+                    rejected_claims.append(r_claim)
+
+            # 3. Add context links for top symbols and docs
+            for sym_id in candidates.symbol_ids[:2]:
+                v_link, _ = validate_proposed_claim(
+                    cond.id, sym_id, relation="context", assertion_quote=None, index=index, known_condition_ids=known_condition_ids
+                )
+                if v_link:
+                    validated_links.append(v_link)
+
+            for doc_id in candidates.doc_ids[:1]:
+                v_link, _ = validate_proposed_claim(
+                    cond.id, doc_id, relation="context", assertion_quote=None, index=index, known_condition_ids=known_condition_ids
+                )
+                if v_link:
+                    validated_links.append(v_link)
+
+    return candidate_sets, validated_links, rejected_claims

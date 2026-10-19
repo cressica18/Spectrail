@@ -1,0 +1,174 @@
+"""
+backend/app/ingest/extractor.py
+===============================
+Secure archive validation, path traversal defense, and safe ZIP extraction.
+Computes canonical tree hashes for repo integrity verification and trusted execution.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import io
+import os
+import stat
+import zipfile
+from pathlib import Path
+from typing import BinaryIO
+
+from backend.app.limits import JobLimits, DEFAULT_LIMITS
+
+
+class ExtractionError(Exception):
+    """Raised when an uploaded archive violates security or resource limits."""
+    pass
+
+
+def canonical_tree_hash(root_dir: Path) -> str:
+    """Compute a deterministic, canonical SHA-256 tree hash of a directory.
+
+    Files are sorted lexicographically by relative POSIX path.
+    Ignored patterns: __pycache__, .pytest_cache, .git, .DS_Store, *.pyc.
+    """
+    hasher = hashlib.sha256()
+    ignored_parts = {"__pycache__", ".pytest_cache", ".git", ".DS_Store", ".venv"}
+
+    all_files: list[tuple[str, Path]] = []
+    for dirpath, dirnames, filenames in os.walk(root_dir):
+        # Exclude ignored directories in-place
+        dirnames[:] = [d for d in dirnames if d not in ignored_parts and not d.endswith(".egg-info")]
+        for fn in filenames:
+            if fn in ignored_parts or fn.endswith(".pyc"):
+                continue
+            full_path = Path(dirpath) / fn
+            if full_path.is_file():
+                rel_path = full_path.relative_to(root_dir).as_posix()
+                all_files.append((rel_path, full_path))
+
+    # Sort lexicographically
+    all_files.sort(key=lambda x: x[0])
+
+    for rel_path, full_path in all_files:
+        try:
+            content = full_path.read_bytes()
+        except OSError:
+            continue
+        file_hash = hashlib.sha256(content).hexdigest()
+        hasher.update(f"{rel_path}\0{file_hash}\0".encode("utf-8"))
+
+    return hasher.hexdigest()
+
+
+def safe_extract_zip(
+    zip_bytes_or_fp: bytes | BinaryIO,
+    target_dir: Path,
+    limits: JobLimits = DEFAULT_LIMITS,
+) -> list[str]:
+    """Validate and safely extract a ZIP archive into target_dir.
+
+    Enforces:
+    1. Size bounds (compressed and uncompressed).
+    2. File count and nesting depth bounds.
+    3. No path traversal (no '..', no absolute paths).
+    4. No symlinks, FIFO, or devices.
+    5. Extension allowlist.
+    6. Extraction strictly confined to target_dir.
+
+    Returns the list of extracted relative file paths.
+    """
+    if isinstance(zip_bytes_or_fp, bytes):
+        if len(zip_bytes_or_fp) > limits.max_upload_size_bytes:
+            raise ExtractionError(
+                f"Archive exceeds maximum compressed size: {len(zip_bytes_or_fp)} > {limits.max_upload_size_bytes} bytes"
+            )
+        fp = io.BytesIO(zip_bytes_or_fp)
+    else:
+        fp = zip_bytes_or_fp
+
+    try:
+        zf = zipfile.ZipFile(fp, "r")
+    except zipfile.BadZipFile as exc:
+        raise ExtractionError(f"Malformed or invalid ZIP archive: {exc}")
+
+    target_dir = target_dir.resolve()
+    target_dir.mkdir(parents=True, exist_ok=True)
+
+    infolist = zf.infolist()
+
+    # File count check
+    if len(infolist) > limits.max_files:
+        raise ExtractionError(
+            f"Archive contains too many entries: {len(infolist)} > {limits.max_files}"
+        )
+
+    total_uncompressed = 0
+    extracted_rel_paths: list[str] = []
+
+    for info in infolist:
+        orig_name = info.filename
+
+        # Reject path traversal
+        if ".." in orig_name.split("/") or ".." in orig_name.split("\\"):
+            raise ExtractionError(f"Illegal path traversal entry in archive: {orig_name}")
+        if orig_name.startswith("/") or orig_name.startswith("\\"):
+            raise ExtractionError(f"Illegal absolute path entry in archive: {orig_name}")
+
+        # Normalize relative path
+        norm_path = Path(orig_name.replace("\\", "/"))
+        depth = len(norm_path.parts)
+        if depth > limits.max_nesting_depth:
+            raise ExtractionError(
+                f"Nesting depth exceeds maximum allowed ({limits.max_nesting_depth}): {orig_name}"
+            )
+
+        # Check for symlinks in external attributes
+        mode = info.external_attr >> 16
+        if stat.S_ISLNK(mode):
+            raise ExtractionError(f"Symlinks are prohibited in archives: {orig_name}")
+        if stat.S_ISFIFO(mode) or stat.S_ISCHR(mode) or stat.S_ISBLK(mode):
+            raise ExtractionError(f"Special files are prohibited in archives: {orig_name}")
+
+        # Skip directories themselves
+        if info.is_dir() or orig_name.endswith("/"):
+            continue
+
+        # Single file size check
+        if info.file_size > limits.max_file_size_bytes:
+            raise ExtractionError(
+                f"File '{orig_name}' exceeds single file limit: {info.file_size} > {limits.max_file_size_bytes} bytes"
+            )
+
+        total_uncompressed += info.file_size
+        if total_uncompressed > limits.max_extracted_size_bytes:
+            raise ExtractionError(
+                f"Archive uncompressed size exceeds limit: {total_uncompressed} > {limits.max_extracted_size_bytes} bytes"
+            )
+
+        # Extension allowlist check
+        ext = norm_path.suffix.lower()
+        if ext not in limits.allowed_extensions:
+            # Allow hidden config/project files like .gitignore or license
+            name_lower = norm_path.name.lower()
+            if name_lower not in {"license", "notice", ".gitignore", "dockerfile", "makefile"}:
+                raise ExtractionError(
+                    f"File '{orig_name}' has disallowed extension '{ext}'. Allowed: {sorted(limits.allowed_extensions)}"
+                )
+
+        dest_path = (target_dir / norm_path).resolve()
+
+        # Strict containment verification
+        try:
+            dest_path.relative_to(target_dir)
+        except ValueError:
+            raise ExtractionError(f"Entry resolves outside target directory: {orig_name}")
+
+        dest_path.parent.mkdir(parents=True, exist_ok=True)
+
+        with zf.open(info, "r") as src, open(dest_path, "wb") as dst:
+            dst.write(src.read())
+
+        extracted_rel_paths.append(norm_path.as_posix())
+
+    if not extracted_rel_paths:
+        raise ExtractionError("Archive contains no valid files")
+
+    return extracted_rel_paths

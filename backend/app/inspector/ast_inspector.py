@@ -1,0 +1,351 @@
+"""
+backend/app/inspector/ast_inspector.py
+======================================
+Static Python AST inspection and evidence extraction.
+Builds traceable EvidenceItems (S: symbols, T: tests, D: docs, F: files)
+with assertion statement locations, line ranges, and structural links.
+Executes NO untrusted code.
+"""
+
+from __future__ import annotations
+
+import ast
+import os
+import re
+from pathlib import Path
+from typing import Any
+
+from backend.app.schemas import (
+    AssertionStatement,
+    EvidenceItem,
+    EvidenceKind,
+)
+
+
+class InspectionWarning:
+    def __init__(self, path: str, message: str) -> None:
+        self.path = path
+        self.message = message
+
+
+def normalize_quote(s: str) -> str:
+    """Normalize whitespace in a code quote for robust comparison."""
+    return re.sub(r"\s+", " ", s).strip()
+
+
+class CodeVisitor(ast.NodeVisitor):
+    """AST Visitor that extracts functions, classes, and assertion statements."""
+
+    def __init__(self, rel_path: str, lines: list[str], is_test_file: bool) -> None:
+        self.rel_path = rel_path
+        self.lines = lines
+        self.is_test_file = is_test_file
+        self.scope: list[str] = []
+        self.items: list[EvidenceItem] = []
+
+    def _get_snippet(self, start_line: int, end_line: int, max_lines: int) -> str:
+        # lines are 1-based
+        raw_slice = self.lines[start_line - 1 : min(end_line, start_line - 1 + max_lines)]
+        snippet = "\n".join(raw_slice)
+        if end_line - start_line + 1 > max_lines:
+            snippet += f"\n... [{end_line - start_line + 1 - max_lines} more lines]"
+        return snippet
+
+    def _extract_decorators(self, decorator_list: list[ast.expr]) -> list[str]:
+        decs: list[str] = []
+        for d in decorator_list:
+            try:
+                decs.append(ast.unparse(d))
+            except Exception:
+                pass
+        return decs
+
+    def _extract_literals_and_calls(self, node: ast.AST) -> tuple[list[str], list[str], list[str], list[int]]:
+        called_names: list[str] = []
+        string_literals: list[str] = []
+        http_endpoints: list[str] = []
+        http_status_codes: list[int] = []
+
+        endpoint_regex = re.compile(r"^/[a-zA-Z0-9_\-\/{}]*")
+
+        for child in ast.walk(node):
+            if isinstance(child, ast.Call):
+                if isinstance(child.func, ast.Name):
+                    called_names.append(child.func.id)
+                elif isinstance(child.func, ast.Attribute):
+                    called_names.append(child.func.attr)
+            elif isinstance(child, ast.JoinedStr):
+                parts = []
+                for val_part in child.values:
+                    if isinstance(val_part, ast.Constant) and isinstance(val_part.value, str):
+                        parts.append(val_part.value)
+                    elif isinstance(val_part, ast.FormattedValue):
+                        parts.append("{param}")
+                joined_str = "".join(parts)
+                string_literals.append(joined_str)
+                if endpoint_regex.match(joined_str):
+                    http_endpoints.append(joined_str)
+            elif isinstance(child, ast.Constant):
+                val = child.value
+                if isinstance(val, str):
+                    string_literals.append(val)
+                    if endpoint_regex.match(val):
+                        http_endpoints.append(val)
+                elif isinstance(val, int) and (100 <= val <= 599):
+                    http_status_codes.append(val)
+
+        return (
+            sorted(set(called_names)),
+            sorted(set(string_literals))[:20],
+            sorted(set(http_endpoints)),
+            sorted(set(http_status_codes)),
+        )
+
+    def _extract_assertions(self, node: ast.AST) -> list[AssertionStatement]:
+        assertions: list[AssertionStatement] = []
+        for child in ast.walk(node):
+            # Regular assert statement
+            if isinstance(child, ast.Assert):
+                start = getattr(child, "lineno", 1)
+                end = getattr(child, "end_lineno", start)
+                raw_lines = self.lines[start - 1 : end]
+                source_code = "\n".join(raw_lines).strip()
+                assertions.append(
+                    AssertionStatement(
+                        line=start,
+                        end_line=end,
+                        source=source_code,
+                        quote=normalize_quote(source_code),
+                    )
+                )
+            # pytest.raises(...) context block
+            elif isinstance(child, ast.With):
+                for item in child.items:
+                    expr_str = ""
+                    try:
+                        expr_str = ast.unparse(item.context_expr)
+                    except Exception:
+                        pass
+                    if "pytest.raises" in expr_str:
+                        start = getattr(child, "lineno", 1)
+                        end = getattr(child, "end_lineno", start)
+                        raw_lines = self.lines[start - 1 : end]
+                        source_code = "\n".join(raw_lines).strip()
+                        assertions.append(
+                            AssertionStatement(
+                                line=start,
+                                end_line=end,
+                                source=source_code,
+                                quote=normalize_quote(source_code),
+                            )
+                        )
+        assertions.sort(key=lambda a: a.line)
+        return assertions
+
+    def visit_ClassDef(self, node: ast.ClassDef) -> None:
+        qualname = ".".join(self.scope + [node.name])
+        start_line = getattr(node, "lineno", 1)
+        end_line = getattr(node, "end_lineno", start_line)
+        docstring = ast.get_docstring(node)
+
+        is_test_class = self.is_test_file and node.name.startswith("Test")
+        kind = EvidenceKind.TEST if is_test_class else EvidenceKind.SYMBOL
+        prefix = "T:" if kind == EvidenceKind.TEST else "S:"
+        ev_id = f"{prefix}{self.rel_path}::{qualname}"
+
+        content = self._get_snippet(start_line, end_line, max_lines=40)
+        decorators = self._extract_decorators(node.decorator_list)
+        called, strings, endpoints, statuses = self._extract_literals_and_calls(node)
+
+        self.items.append(
+            EvidenceItem(
+                id=ev_id,
+                kind=kind,
+                path=self.rel_path,
+                qualname=qualname,
+                start_line=start_line,
+                end_line=end_line,
+                content=content,
+                docstring=docstring,
+                decorators=decorators,
+                called_names=called,
+                string_literals=strings,
+                http_endpoints=endpoints,
+                http_status_codes=statuses,
+            )
+        )
+
+        self.scope.append(node.name)
+        self.generic_visit(node)
+        self.scope.pop()
+
+    def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
+        self._handle_function(node)
+
+    def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> None:
+        self._handle_function(node)
+
+    def _handle_function(self, node: ast.FunctionDef | ast.AsyncFunctionDef) -> None:
+        qualname = ".".join(self.scope + [node.name])
+        start_line = getattr(node, "lineno", 1)
+        end_line = getattr(node, "end_lineno", start_line)
+        docstring = ast.get_docstring(node)
+
+        is_test_func = self.is_test_file and (
+            node.name.startswith("test_") or node.name.endswith("_test")
+        )
+        kind = EvidenceKind.TEST if is_test_func else EvidenceKind.SYMBOL
+        prefix = "T:" if kind == EvidenceKind.TEST else "S:"
+        ev_id = f"{prefix}{self.rel_path}::{qualname}"
+
+        max_lines = 60 if is_test_func else 40
+        content = self._get_snippet(start_line, end_line, max_lines=max_lines)
+        decorators = self._extract_decorators(node.decorator_list)
+        called, strings, endpoints, statuses = self._extract_literals_and_calls(node)
+        assertions = self._extract_assertions(node) if is_test_func else []
+
+        self.items.append(
+            EvidenceItem(
+                id=ev_id,
+                kind=kind,
+                path=self.rel_path,
+                qualname=qualname,
+                start_line=start_line,
+                end_line=end_line,
+                content=content,
+                assertions=assertions,
+                docstring=docstring,
+                decorators=decorators,
+                called_names=called,
+                string_literals=strings,
+                http_endpoints=endpoints,
+                http_status_codes=statuses,
+            )
+        )
+
+        self.scope.append(node.name)
+        self.generic_visit(node)
+        self.scope.pop()
+
+
+class RepositoryIndex:
+    """In-memory index of all extracted EvidenceItems and structural links."""
+
+    def __init__(self) -> None:
+        self.items: dict[str, EvidenceItem] = {}
+        self.test_to_symbol_links: dict[str, list[str]] = {}
+        self.symbol_to_test_links: dict[str, list[str]] = {}
+        self.warnings: list[InspectionWarning] = []
+
+    def add_item(self, item: EvidenceItem) -> None:
+        self.items[item.id] = item
+
+    def get_tests(self) -> list[EvidenceItem]:
+        return [it for it in self.items.values() if it.kind == EvidenceKind.TEST]
+
+    def get_symbols(self) -> list[EvidenceItem]:
+        return [it for it in self.items.values() if it.kind == EvidenceKind.SYMBOL]
+
+    def get_docs(self) -> list[EvidenceItem]:
+        return [it for it in self.items.values() if it.kind == EvidenceKind.DOC]
+
+
+def inspect_repository(repo_dir: Path) -> RepositoryIndex:
+    """Statically inspect all Python code and docs in repo_dir without executing code."""
+    repo_dir = repo_dir.resolve()
+    index = RepositoryIndex()
+
+    for dirpath, dirnames, filenames in os.walk(repo_dir):
+        # Exclude hidden/build directories
+        dirnames[:] = [d for d in dirnames if not d.startswith(".") and d != "__pycache__" and not d.endswith(".egg-info")]
+
+        for fn in filenames:
+            full_path = Path(dirpath) / fn
+            rel_path = full_path.relative_to(repo_dir).as_posix()
+
+            # Record file evidence item
+            index.add_item(
+                EvidenceItem(
+                    id=f"F:{rel_path}",
+                    kind=EvidenceKind.FILE,
+                    path=rel_path,
+                    content=f"File: {rel_path}",
+                )
+            )
+
+            # Python files
+            if fn.endswith(".py"):
+                try:
+                    content = full_path.read_text(encoding="utf-8", errors="replace")
+                except Exception as exc:
+                    index.warnings.append(InspectionWarning(rel_path, f"Failed to read file: {exc}"))
+                    continue
+
+                lines = content.splitlines()
+                try:
+                    tree = ast.parse(content, filename=rel_path)
+                except SyntaxError as exc:
+                    index.warnings.append(
+                        InspectionWarning(rel_path, f"Syntax error at line {exc.lineno}: {exc.msg}")
+                    )
+                    continue
+
+                is_test_file = (
+                    "tests" in rel_path.split("/")
+                    or fn.startswith("test_")
+                    or fn.endswith("_test.py")
+                )
+
+                visitor = CodeVisitor(rel_path, lines, is_test_file=is_test_file)
+                visitor.visit(tree)
+                for item in visitor.items:
+                    index.add_item(item)
+
+            # Markdown documentation
+            elif fn.lower().endswith(".md") and fn.lower() not in {"license.md", "expected.md"}:
+                try:
+                    doc_content = full_path.read_text(encoding="utf-8", errors="replace")
+                    chunks = [c.strip() for c in doc_content.split("\n\n") if c.strip()]
+                    for c_idx, chunk in enumerate(chunks[:20], start=1):
+                        index.add_item(
+                            EvidenceItem(
+                                id=f"D:{rel_path}#{c_idx}",
+                                kind=EvidenceKind.DOC,
+                                path=rel_path,
+                                start_line=1,
+                                end_line=len(chunk.splitlines()),
+                                content=chunk[:400],
+                            )
+                        )
+                except Exception as exc:
+                    index.warnings.append(InspectionWarning(rel_path, f"Failed to read doc: {exc}"))
+
+    # Establish structural links between tests and symbols
+    tests = index.get_tests()
+    symbols = index.get_symbols()
+    symbol_map = {s.qualname: s.id for s in symbols if s.qualname}
+
+    for t in tests:
+        t_links: list[str] = []
+        for called in t.called_names:
+            if called in symbol_map:
+                s_id = symbol_map[called]
+                t_links.append(s_id)
+                index.symbol_to_test_links.setdefault(s_id, []).append(t.id)
+
+        # Also link by common endpoints (normalizing path parameters like {id} and numeric segments like /9999)
+        def _norm(endpoint: str) -> str:
+            s = re.sub(r"\{[^}]*\}", "{}", endpoint)
+            s = re.sub(r"/\d+(?=/|$)", "/{}", s)
+            return s.rstrip("/")
+
+        for ep in t.http_endpoints:
+            norm_ep = _norm(ep)
+            for s in symbols:
+                if any(_norm(s_ep) == norm_ep for s_ep in s.http_endpoints) and s.id not in t_links:
+                    t_links.append(s.id)
+                    index.symbol_to_test_links.setdefault(s.id, []).append(t.id)
+
+        index.test_to_symbol_links[t.id] = sorted(set(t_links))
+
+    return index

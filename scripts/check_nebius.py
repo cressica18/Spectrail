@@ -45,7 +45,7 @@ except ImportError as exc:  # pragma: no cover
 # ---------------------------------------------------------------------------
 # Constants
 # ---------------------------------------------------------------------------
-DEFAULT_BASE_URL = "https://api.studio.nebius.com/v1/"
+DEFAULT_BASE_URL = "https://api.tokenfactory.nebius.com/v1/"
 SMOKE_PROMPT = "Say: hello"
 MAX_TOKENS_SMOKE = 50
 
@@ -94,18 +94,24 @@ def _map_error(exc: Exception) -> str:
     err_type = type(exc).__name__
 
     if isinstance(exc, _openai_module.AuthenticationError):
-        return f"401/403 AuthenticationError — check NEBIUS_API_KEY and NEBIUS_BASE_URL"
-    if isinstance(exc, _openai_module.NotFoundError):
-        return f"404 NotFoundError — model ID not found; compare against /models list"
-    if isinstance(exc, _openai_module.RateLimitError):
-        return f"429 RateLimitError — rate limit hit; retry later"
-    if isinstance(exc, _openai_module.APIStatusError):
-        return f"HTTP {status} {err_type}"
-    if isinstance(exc, _openai_module.APIConnectionError):
-        return f"Connection error — check NEBIUS_BASE_URL and network: {exc}"
-    if isinstance(exc, _openai_module.APITimeoutError):
-        return f"Timeout — endpoint did not respond within 60 s"
-    return f"{err_type}: {exc}"
+        msg = f"401/403 AuthenticationError — check NEBIUS_API_KEY and NEBIUS_BASE_URL"
+    elif isinstance(exc, _openai_module.NotFoundError):
+        msg = f"404 NotFoundError — model ID not found; compare against /models list"
+    elif isinstance(exc, _openai_module.RateLimitError):
+        msg = f"429 RateLimitError — rate limit hit; retry later"
+    elif isinstance(exc, _openai_module.APIStatusError):
+        msg = f"HTTP {status} {err_type}"
+    elif isinstance(exc, _openai_module.APIConnectionError):
+        msg = f"Connection error — check NEBIUS_BASE_URL and network: {exc}"
+    elif isinstance(exc, _openai_module.APITimeoutError):
+        msg = f"Timeout — endpoint did not respond within 60 s"
+    else:
+        msg = f"{err_type}: {exc}"
+
+    raw_key = os.environ.get("NEBIUS_API_KEY", "")
+    if raw_key and len(raw_key) > 5 and raw_key in msg:
+        msg = msg.replace(raw_key, "[REDACTED_API_KEY]")
+    return msg
 
 
 # ---------------------------------------------------------------------------

@@ -1,41 +1,64 @@
 # NEBIUS_NOTES.md — Smoke Test Results
 
-*Placeholder. Run `python scripts/check_nebius.py` after setting credentials in `.env` to populate
-this file with real results. The script overwrites this file on every run.*
+*Last run: 2026-10-19T04:49:35+00:00 UTC*
 
-> **Gate G3** requires the live smoke test to pass before this file contains real results.
-
-## How to run
-
-```bash
-# 1. Copy .env.example to .env and fill in your credentials
-cp .env.example .env
-# (edit .env — NEVER commit it; it is in .gitignore)
-
-# 2. Activate the virtualenv
-source .venv/bin/activate
-
-# 3. Basic smoke test (models + one completion)
-python scripts/check_nebius.py
-
-# 4. Test JSON mode support
-python scripts/check_nebius.py --json
-
-# 5. Record tool-calling capability (diagnostic only)
-python scripts/check_nebius.py --tools
-
-# 6. Test embeddings (requires NEBIUS_EMBEDDING_MODEL_ID set)
-python scripts/check_nebius.py --embeddings
-```
-
-## Configuration (to be filled after G3)
+## Configuration (no secret values)
 
 | Key | Value |
 |---|---|
-| NEBIUS_BASE_URL | *(not yet run)* |
-| NEBIUS_MODEL_ID | *(not yet run)* |
-| API key | *(not yet run)* |
+| NEBIUS_BASE_URL | `https://api.tokenfactory.nebius.com/v1/` |
+| NEBIUS_MODEL_ID | `nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B` |
+| API key | set (236 chars) |
 
 ## Results
 
-*(Not yet run — awaiting gate G3 approval and credentials)*
+```json
+{
+  "models": {
+    "ok": true,
+    "count": 28,
+    "latency_s": 0.838,
+    "sample_ids": [
+      "moonshotai/Kimi-K3",
+      "Qwen/Qwen3-235B-A22B-Instruct-2507",
+      "google/gemma-3-27b-it",
+      "Qwen/Qwen3-Embedding-8B",
+      "openai/gpt-oss-120b",
+      "Qwen/Qwen3-30B-A3B-Instruct-2507",
+      "NousResearch/Hermes-4-405B",
+      "nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B",
+      "zai-org/GLM-5.1",
+      "nvidia/Nemotron-3_5-Lightning"
+    ]
+  },
+  "completion": {
+    "ok": true,
+    "latency_s": 0.745,
+    "tokens_in": 19,
+    "tokens_out": 44,
+    "reply_excerpt": "hello"
+  }
+}
+```
+
+## Notes
+
+- **Date of Test:** 2026-10-19 (04:49:35 UTC)
+- **Model ID:** `nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B`
+- **Base URL:** `https://api.tokenfactory.nebius.com/v1/`
+- **Authentication & Inference Status:** **SUCCEEDED**
+  - Authentication: Successful with configured API key (Bearer token).
+  - Model Discovery (`GET /models`): Successful (28 models listed in 0.84s; `nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B` confirmed present).
+  - Basic Inference (`POST /chat/completions`): Successful (latency 0.745s, 19 prompt tokens, 44 completion tokens, response: `'hello'`).
+- **Verified Capabilities:**
+  - Token-based authentication against Nebius Token Factory.
+  - Model catalog query endpoint (`/models`).
+  - Standard OpenAI-compatible chat completion inference.
+- **Unverified Capabilities / Observed Limitations:**
+  - `response_format={"type": "json_object"}` (JSON mode): Untested in this baseline smoke run.
+  - Native tool calling: Untested in this baseline smoke run (SpecTrail relies on JSON-based evidence collection protocol).
+  - Embeddings (`/embeddings`): Untested.
+- **Configuration & Error Log:**
+  - No errors encountered during authentication or inference.
+  - Secrets excluded per security policy.
+
