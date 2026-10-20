@@ -14,9 +14,11 @@ import sys
 import traceback
 from typing import Any
 
-# Global accumulator for test results
-_TEST_RECORDS: list[dict[str, Any]] = []
-_COLLECTION_ERRORS: list[str] = []
+def pytest_sessionstart(session):
+    """Reset global records at the start of a test session."""
+    global _TEST_RECORDS, _COLLECTION_ERRORS
+    _TEST_RECORDS = []
+    _COLLECTION_ERRORS = []
 
 
 def pytest_collectreport(report):
@@ -33,8 +35,8 @@ def pytest_runtest_makereport(item, call):
 
 def pytest_runtest_logreport(report):
     """Process each test phase report (setup, call, teardown)."""
-    # Only record if it's the call phase, or if setup/teardown failed
-    if report.when == "call" or report.failed:
+    # Only record if it's the call phase, or if setup/teardown failed or skipped
+    if report.when == "call" or report.failed or report.skipped:
         outcome = report.outcome  # 'passed', 'failed', 'skipped'
         exc_type = None
         is_assertion_failure = False
@@ -43,6 +45,8 @@ def pytest_runtest_logreport(report):
         message_tail = None
 
         if report.failed:
+            if report.when in ("setup", "teardown"):
+                outcome = "error"
             # Check if this was a timeout
             longrepr_str = str(report.longrepr)
             if "Timeout" in longrepr_str or "timed out" in longrepr_str.lower():

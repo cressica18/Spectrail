@@ -88,10 +88,17 @@ def run_tests(
         current_hash = canonical_tree_hash(repo_dir)
         allowed_hashes = set(trusted_hashes or [])
 
-        # Default trusted hash: bundled orders_api fixture
+        # Default trusted hash: bundled orders_api fixture and eval cases
         bundled_fixture_path = Path(__file__).resolve().parents[3] / "examples" / "orders_api"
         if bundled_fixture_path.exists():
             allowed_hashes.add(canonical_tree_hash(bundled_fixture_path))
+
+        eval_cases_dir = Path(__file__).resolve().parents[3] / "eval" / "cases"
+        if eval_cases_dir.exists():
+            for c_dir in eval_cases_dir.iterdir():
+                repo_sub = c_dir / "repo"
+                if repo_sub.is_dir():
+                    allowed_hashes.add(canonical_tree_hash(repo_sub))
 
         if current_hash not in allowed_hashes:
             return TestResults(
@@ -119,6 +126,7 @@ def run_tests(
             "spectrail_plugin",
             "-p",
             "no:cacheprovider",
+            "--continue-on-collection-errors",
             "-q",
             "--tb=short",
             str(repo_dir),

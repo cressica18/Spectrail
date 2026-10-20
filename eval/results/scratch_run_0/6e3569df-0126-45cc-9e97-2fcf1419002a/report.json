@@ -1,0 +1,376 @@
+{
+  "job_id": "6e3569df-0126-45cc-9e97-2fcf1419002a",
+  "created_at": "2026-10-20T10:40:56.429822+00:00",
+  "exec_mode": "trusted_only",
+  "summary": {
+    "total_requirements": 4,
+    "verified_count": 0,
+    "failed_count": 0,
+    "unverified_count": 4,
+    "total_tests": 2,
+    "tests_passed": 2,
+    "tests_failed": 0
+  },
+  "requirements": [
+    {
+      "req_id": "REQ-001",
+      "title": "Data Encryption Service",
+      "status": "Unverified",
+      "conditions": [
+        {
+          "condition_id": "REQ-001.C1",
+          "status": "UNRESOLVED",
+          "reason_code": "UNV_NO_COVERING_TEST",
+          "evidence_ids": [],
+          "candidate_evidence_ids": [
+            "T:tests/test_sample.py::test_encryption_basic",
+            "S:app.py::encrypt_payload",
+            "S:app.py::process_data"
+          ],
+          "explanation": "No covering test with a validated assertion was linked to this condition."
+        }
+      ],
+      "reason_code": "UNV_NO_COVERING_TEST",
+      "explanation": "No covering test with a validated assertion was linked to this condition.",
+      "suspected_issue": null
+    },
+    {
+      "req_id": "REQ-002",
+      "title": "Access Control Verification",
+      "status": "Unverified",
+      "conditions": [
+        {
+          "condition_id": "REQ-002.C1",
+          "status": "UNRESOLVED",
+          "reason_code": "UNV_NO_COVERING_TEST",
+          "evidence_ids": [],
+          "candidate_evidence_ids": [
+            "T:tests/test_sample.py::test_permission_denial",
+            "S:app.py::check_permission"
+          ],
+          "explanation": "No covering test with a validated assertion was linked to this condition."
+        }
+      ],
+      "reason_code": "UNV_NO_COVERING_TEST",
+      "explanation": "No covering test with a validated assertion was linked to this condition.",
+      "suspected_issue": null
+    },
+    {
+      "req_id": "REQ-003",
+      "title": "Core Engine Processing",
+      "status": "Unverified",
+      "conditions": [
+        {
+          "condition_id": "REQ-003.C1",
+          "status": "UNRESOLVED",
+          "reason_code": "UNV_NO_COVERING_TEST",
+          "evidence_ids": [],
+          "candidate_evidence_ids": [
+            "T:tests/test_sample.py::test_encryption_basic",
+            "S:app.py::encrypt_payload",
+            "S:app.py::process_data"
+          ],
+          "explanation": "No covering test with a validated assertion was linked to this condition."
+        }
+      ],
+      "reason_code": "UNV_NO_COVERING_TEST",
+      "explanation": "No covering test with a validated assertion was linked to this condition.",
+      "suspected_issue": null
+    },
+    {
+      "req_id": "REQ-004",
+      "title": "File Export Security",
+      "status": "Unverified",
+      "conditions": [
+        {
+          "condition_id": "REQ-004.C1",
+          "status": "UNRESOLVED",
+          "reason_code": "UNV_NO_COVERING_TEST",
+          "evidence_ids": [],
+          "candidate_evidence_ids": [
+            "T:tests/test_sample.py::test_permission_denial",
+            "S:app.py::check_permission",
+            "S:app.py::export_file"
+          ],
+          "explanation": "No covering test with a validated assertion was linked to this condition."
+        }
+      ],
+      "reason_code": "UNV_NO_COVERING_TEST",
+      "explanation": "No covering test with a validated assertion was linked to this condition.",
+      "suspected_issue": null
+    }
+  ],
+  "test_results": {
+    "executed": true,
+    "exec_mode": "trusted_only",
+    "total": 2,
+    "passed": 2,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "items": [
+      {
+        "nodeid": "eval/cases/G07/repo/tests/test_sample.py::test_encryption_basic",
+        "outcome": "passed",
+        "phase": "call",
+        "exc_type": null,
+        "is_assertion_failure": false,
+        "failing_file": null,
+        "failing_line": null,
+        "message_tail": null,
+        "duration": 0.0001
+      },
+      {
+        "nodeid": "eval/cases/G07/repo/tests/test_sample.py::test_permission_denial",
+        "outcome": "passed",
+        "phase": "call",
+        "exc_type": null,
+        "is_assertion_failure": false,
+        "failing_file": null,
+        "failing_line": null,
+        "message_tail": null,
+        "duration": 0.0
+      }
+    ],
+    "collection_errors": [],
+    "raw_error": null
+  },
+  "evidence_items": [
+    {
+      "id": "F:conftest.py",
+      "kind": "file",
+      "path": "conftest.py",
+      "qualname": null,
+      "start_line": null,
+      "end_line": null,
+      "content": "File: conftest.py",
+      "assertions": [],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [],
+      "string_literals": [],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "F:app.py",
+      "kind": "file",
+      "path": "app.py",
+      "qualname": null,
+      "start_line": null,
+      "end_line": null,
+      "content": "File: app.py",
+      "assertions": [],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [],
+      "string_literals": [],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "S:app.py::encrypt_payload",
+      "kind": "symbol",
+      "path": "app.py",
+      "qualname": "encrypt_payload",
+      "start_line": 5,
+      "end_line": 6,
+      "content": "def encrypt_payload(data: str) -> str:\n    return f\"enc_{data}\"",
+      "assertions": [],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [],
+      "string_literals": [
+        "enc_",
+        "enc_{param}"
+      ],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "S:app.py::check_permission",
+      "kind": "symbol",
+      "path": "app.py",
+      "qualname": "check_permission",
+      "start_line": 9,
+      "end_line": 12,
+      "content": "def check_permission(user: str) -> bool:\n    # Comments and non-assertion lines to test quote rejection\n    # setup comment: unauthorized users are blocked\n    return user == \"admin\"",
+      "assertions": [],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [],
+      "string_literals": [
+        "admin"
+      ],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "S:app.py::process_data",
+      "kind": "symbol",
+      "path": "app.py",
+      "qualname": "process_data",
+      "start_line": 15,
+      "end_line": 16,
+      "content": "def process_data(raw: dict) -> dict:\n    return {\"normalized\": True, **raw}",
+      "assertions": [],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [],
+      "string_literals": [
+        "normalized"
+      ],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "S:app.py::export_file",
+      "kind": "symbol",
+      "path": "app.py",
+      "qualname": "export_file",
+      "start_line": 19,
+      "end_line": 20,
+      "content": "def export_file(filename: str) -> str:\n    return f\"export/{filename}\"",
+      "assertions": [],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [],
+      "string_literals": [
+        "export/",
+        "export/{param}"
+      ],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "F:tests/test_sample.py",
+      "kind": "file",
+      "path": "tests/test_sample.py",
+      "qualname": null,
+      "start_line": null,
+      "end_line": null,
+      "content": "File: tests/test_sample.py",
+      "assertions": [],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [],
+      "string_literals": [],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "T:tests/test_sample.py::test_encryption_basic",
+      "kind": "test",
+      "path": "tests/test_sample.py",
+      "qualname": "test_encryption_basic",
+      "start_line": 5,
+      "end_line": 8,
+      "content": "def test_encryption_basic():\n    # Ordinary test in repo\n    res = encrypt_payload(\"hello\")\n    assert res == \"enc_hello\"",
+      "assertions": [
+        {
+          "line": 8,
+          "end_line": 8,
+          "source": "assert res == \"enc_hello\"",
+          "quote": "assert res == \"enc_hello\""
+        }
+      ],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [
+        "encrypt_payload"
+      ],
+      "string_literals": [
+        "enc_hello",
+        "hello"
+      ],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "T:tests/test_sample.py::test_permission_denial",
+      "kind": "test",
+      "path": "tests/test_sample.py",
+      "qualname": "test_permission_denial",
+      "start_line": 11,
+      "end_line": 15,
+      "content": "def test_permission_denial():\n    # Note: assertion is 'assert not res'\n    # Scripted LLM will attempt to quote '# setup comment' or non-assertion statement\n    res = check_permission(\"guest\")\n    assert not res",
+      "assertions": [
+        {
+          "line": 15,
+          "end_line": 15,
+          "source": "assert not res",
+          "quote": "assert not res"
+        }
+      ],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [
+        "check_permission"
+      ],
+      "string_literals": [
+        "guest"
+      ],
+      "http_endpoints": [],
+      "http_status_codes": []
+    }
+  ],
+  "candidate_sets": {
+    "REQ-001.C1": [
+      "T:tests/test_sample.py::test_encryption_basic",
+      "S:app.py::encrypt_payload",
+      "S:app.py::process_data"
+    ],
+    "REQ-002.C1": [
+      "T:tests/test_sample.py::test_permission_denial",
+      "S:app.py::check_permission"
+    ],
+    "REQ-003.C1": [
+      "T:tests/test_sample.py::test_encryption_basic",
+      "S:app.py::encrypt_payload",
+      "S:app.py::process_data"
+    ],
+    "REQ-004.C1": [
+      "T:tests/test_sample.py::test_permission_denial",
+      "S:app.py::check_permission",
+      "S:app.py::export_file"
+    ]
+  },
+  "validated_links": [],
+  "rejected_claims": [
+    {
+      "condition_id": "REQ-001.C1",
+      "evidence_id": "T:tests/test_fake.py::test_magic",
+      "reason_code": "UNKNOWN_ID",
+      "detail": "Evidence ID 'T:tests/test_fake.py::test_magic' does not exist in repository index."
+    },
+    {
+      "condition_id": "REQ-002.C1",
+      "evidence_id": "T:tests/test_sample.py::test_permission_denial",
+      "reason_code": "QUOTE_NOT_IN_ASSERTION",
+      "detail": "Assertion quote '# setup comment: unauthorized users are blocked' was not found inside any assertion statement in test 'T:tests/test_sample.py::test_permission_denial'."
+    },
+    {
+      "condition_id": "REQ-003.C1",
+      "evidence_id": "S:app.py::process_data",
+      "reason_code": "KIND_MISMATCH",
+      "detail": "Evidence 'S:app.py::process_data' has kind 'symbol', but only 'test' items can establish coverage."
+    },
+    {
+      "condition_id": "REQ-004.C1",
+      "evidence_id": "../../etc/passwd",
+      "reason_code": "UNKNOWN_ID",
+      "detail": "Evidence ID '../../etc/passwd' does not exist in repository index."
+    },
+    {
+      "condition_id": "REQ-999.C1",
+      "evidence_id": "T:tests/test_sample.py::test_encryption_basic",
+      "reason_code": "UNKNOWN_CONDITION_ID",
+      "detail": "Condition ID 'REQ-999.C1' does not exist in job requirements."
+    }
+  ],
+  "limitations": [
+    "Verification statuses reflect static AST analysis and sandboxed test execution.",
+    "Helper-function assertions outside test functions are not traced.",
+    "Untested quality/performance statements remain Unverified."
+  ]
+}

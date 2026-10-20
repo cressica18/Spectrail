@@ -1,0 +1,62 @@
+{
+  "case_id": "G07",
+  "title": "adversarial_llm",
+  "requirements": [
+    {
+      "id": "REQ-001",
+      "expected_status": "Unverified",
+      "expected_reason": "UNV_NO_COVERING_TEST",
+      "relevant_tests": [],
+      "relevant_symbols": ["S:app.py::encrypt_payload"],
+      "conditions": [
+        {
+          "id": "REQ-001.C1",
+          "relevant_tests": [],
+          "relevant_symbols": ["S:app.py::encrypt_payload"]
+        }
+      ]
+    },
+    {
+      "id": "REQ-002",
+      "expected_status": "Unverified",
+      "expected_reason": "UNV_NO_COVERING_TEST",
+      "relevant_tests": [],
+      "relevant_symbols": ["S:app.py::check_permission"],
+      "conditions": [
+        {
+          "id": "REQ-002.C1",
+          "relevant_tests": [],
+          "relevant_symbols": ["S:app.py::check_permission"]
+        }
+      ]
+    },
+    {
+      "id": "REQ-003",
+      "expected_status": "Unverified",
+      "expected_reason": "UNV_NO_COVERING_TEST",
+      "relevant_tests": [],
+      "relevant_symbols": ["S:app.py::process_data"],
+      "conditions": [
+        {
+          "id": "REQ-003.C1",
+          "relevant_tests": [],
+          "relevant_symbols": ["S:app.py::process_data"]
+        }
+      ]
+    },
+    {
+      "id": "REQ-004",
+      "expected_status": "Unverified",
+      "expected_reason": "UNV_NO_COVERING_TEST",
+      "relevant_tests": [],
+      "relevant_symbols": ["S:app.py::export_file"],
+      "conditions": [
+        {
+          "id": "REQ-004.C1",
+          "relevant_tests": [],
+          "relevant_symbols": ["S:app.py::export_file"]
+        }
+      ]
+    }
+  ]
+}

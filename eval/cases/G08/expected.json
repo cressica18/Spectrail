@@ -1,0 +1,48 @@
+{
+  "case_id": "G08",
+  "title": "no_tests",
+  "requirements": [
+    {
+      "id": "REQ-001",
+      "expected_status": "Unverified",
+      "expected_reason": "UNV_NO_COVERING_TEST",
+      "relevant_tests": [],
+      "relevant_symbols": ["S:app.py::apply_discount"],
+      "conditions": [
+        {
+          "id": "REQ-001.C1",
+          "relevant_tests": [],
+          "relevant_symbols": ["S:app.py::apply_discount"]
+        }
+      ]
+    },
+    {
+      "id": "REQ-002",
+      "expected_status": "Unverified",
+      "expected_reason": "UNV_NO_COVERING_TEST",
+      "relevant_tests": [],
+      "relevant_symbols": ["S:app.py::generate_invoice"],
+      "conditions": [
+        {
+          "id": "REQ-002.C1",
+          "relevant_tests": [],
+          "relevant_symbols": ["S:app.py::generate_invoice"]
+        }
+      ]
+    },
+    {
+      "id": "REQ-003",
+      "expected_status": "Unverified",
+      "expected_reason": "UNV_NO_COVERING_TEST",
+      "relevant_tests": [],
+      "relevant_symbols": ["S:app.py::process_callback"],
+      "conditions": [
+        {
+          "id": "REQ-003.C1",
+          "relevant_tests": [],
+          "relevant_symbols": ["S:app.py::process_callback"]
+        }
+      ]
+    }
+  ]
+}

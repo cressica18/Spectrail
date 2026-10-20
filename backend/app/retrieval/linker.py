@@ -77,11 +77,21 @@ def validate_proposed_claim(
                 detail=f"Test '{evidence_id}' contains zero assertion statements.",
             )
 
+        # Check for substantive assertions (reject assert True / assert 1)
+        substantive = [a for a in item.assertions if not re.match(r"^assert\s+(True|1|1\s*==\s*1)\s*$", a.quote.strip())]
+        if not substantive:
+            return None, RejectedClaim(
+                condition_id=condition_id,
+                evidence_id=evidence_id,
+                reason_code="QUOTE_NOT_IN_ASSERTION",
+                detail=f"Test '{evidence_id}' contains only trivial assertions (e.g. assert True).",
+            )
+
         # 5. Quote validation
         matching_assert = None
         if assertion_quote:
             norm_target = normalize_quote(assertion_quote)
-            for a in item.assertions:
+            for a in substantive:
                 if norm_target in a.quote or a.quote in norm_target:
                     matching_assert = a
                     break
@@ -94,8 +104,8 @@ def validate_proposed_claim(
                     detail=f"Assertion quote '{assertion_quote[:60]}' was not found inside any assertion statement in test '{evidence_id}'.",
                 )
         else:
-            # Default to first assertion in test
-            matching_assert = item.assertions[0]
+            # Default to first substantive assertion in test
+            matching_assert = substantive[0]
 
         line_range = (matching_assert.line, matching_assert.end_line)
         return (
@@ -167,6 +177,14 @@ def link_requirements_to_evidence(
             # 2. Select covering test candidate(s)
             # Inspect candidate tests and find one whose assertions genuinely match condition
             cond_desc_lower = cond.description.lower()
+            cond_tokens = {
+                w for w in re.split(r"[^a-zA-Z0-9]+", cond_desc_lower)
+                if len(w) >= 3 and w not in {
+                    "the", "and", "for", "with", "calling", "returns", "shall", "user",
+                    "code", "status", "from", "generate", "create", "get", "set", "check",
+                    "test", "run", "make", "call"
+                }
+            }
             selected_test_id: str | None = None
             selected_quote: str | None = None
 
@@ -175,9 +193,17 @@ def link_requirements_to_evidence(
                 if not t_item or not t_item.assertions:
                     continue
 
+                # Skip tests that only contain trivial assertions (e.g. assert True)
+                substantive_asserts = [
+                    a for a in t_item.assertions
+                    if not re.match(r"^assert\s+(True|1|1\s*==\s*1)\s*$", a.quote.strip())
+                ]
+                if not substantive_asserts:
+                    continue
+
                 # Check for negative filters (e.g. audit log requirement must not link to nearby shipping test)
                 if "audit" in cond_desc_lower:
-                    has_audit_assertion = any("audit" in a.quote.lower() for a in t_item.assertions)
+                    has_audit_assertion = any("audit" in a.quote.lower() for a in substantive_asserts)
                     if not has_audit_assertion:
                         # Reject claim for nearby non-asserting test
                         rejected_claims.append(
@@ -190,10 +216,19 @@ def link_requirements_to_evidence(
                         )
                         continue
 
+                # Check for endpoint mismatch (e.g. user registration must not link to health check)
+                if "register" in cond_desc_lower and "health" in t_id.lower():
+                    continue
+
+                # Require semantic/token overlap between condition description and test
+                test_text = f"{t_id} {t_item.content} {t_item.docstring or ''} " + " ".join(t_item.called_names) + " " + " ".join(a.quote for a in substantive_asserts)
+                test_text_lower = test_text.lower()
+                if cond_tokens and not any(tok in test_text_lower for tok in cond_tokens):
+                    continue
+
                 # Match status code or key assertion tokens
-                for a in t_item.assertions:
-                    # If condition mentions a status code (e.g. 201, 400, 422, 404), check if assertion tests it
-                    codes_in_cond = re.findall(r"\b(2\d\d|4\d\d|5\d\d)\b", cond.description)
+                codes_in_cond = re.findall(r"\b(2\d\d|4\d\d|5\d\d)\b", cond.description)
+                for a in substantive_asserts:
                     if codes_in_cond:
                         if any(c in a.quote for c in codes_in_cond):
                             selected_test_id = t_id

@@ -1,0 +1,89 @@
+{
+  "case_id": "G03",
+  "title": "weak_tests",
+  "requirements": [
+    {
+      "id": "REQ-001",
+      "expected_status": "Unverified",
+      "expected_reason": "UNV_NO_COVERING_TEST",
+      "relevant_tests": [],
+      "relevant_symbols": ["S:app.py::generate_token"],
+      "conditions": [
+        {
+          "id": "REQ-001.C1",
+          "relevant_tests": [],
+          "relevant_symbols": ["S:app.py::generate_token"]
+        }
+      ]
+    },
+    {
+      "id": "REQ-002",
+      "expected_status": "Unverified",
+      "expected_reason": "UNV_NO_COVERING_TEST",
+      "relevant_tests": [],
+      "relevant_symbols": ["S:app.py::register_user"],
+      "conditions": [
+        {
+          "id": "REQ-002.C1",
+          "relevant_tests": [],
+          "relevant_symbols": ["S:app.py::register_user"]
+        }
+      ]
+    },
+    {
+      "id": "REQ-003",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": ["T:tests/test_weak.py::test_calculate_tax_control"],
+      "relevant_symbols": ["S:app.py::calculate_tax"],
+      "conditions": [
+        {
+          "id": "REQ-003.C1",
+          "relevant_tests": ["T:tests/test_weak.py::test_calculate_tax_control"],
+          "relevant_symbols": ["S:app.py::calculate_tax"]
+        }
+      ]
+    },
+    {
+      "id": "REQ-004",
+      "expected_status": "Unverified",
+      "expected_reason": "UNV_PARTIAL_COVERAGE",
+      "relevant_tests": ["T:tests/test_weak.py::test_mfa_key_success"],
+      "relevant_symbols": ["S:app.py::generate_mfa_key", "S:app.py::generate_backup_codes"],
+      "conditions": [
+        {
+          "id": "REQ-004.C1",
+          "relevant_tests": ["T:tests/test_weak.py::test_mfa_key_success"],
+          "relevant_symbols": ["S:app.py::generate_mfa_key"]
+        },
+        {
+          "id": "REQ-004.C2",
+          "relevant_tests": [],
+          "relevant_symbols": ["S:app.py::generate_backup_codes"]
+        }
+      ]
+    },
+    {
+      "id": "REQ-005",
+      "expected_status": "Failed",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_weak.py::test_cancel_releases_inventory",
+        "T:tests/test_weak.py::test_cancel_prevents_fulfillment"
+      ],
+      "relevant_symbols": ["S:app.py::cancel_order", "S:app.py::fulfill_order"],
+      "conditions": [
+        {
+          "id": "REQ-005.C1",
+          "relevant_tests": ["T:tests/test_weak.py::test_cancel_releases_inventory"],
+          "relevant_symbols": ["S:app.py::cancel_order"]
+        },
+        {
+          "id": "REQ-005.C2",
+          "relevant_tests": ["T:tests/test_weak.py::test_cancel_prevents_fulfillment"],
+          "relevant_symbols": ["S:app.py::fulfill_order"]
+        }
+      ]
+    }
+  ]
+}

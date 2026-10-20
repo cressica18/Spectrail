@@ -189,3 +189,24 @@ def get_job_trace(job_id: str) -> dict[str, Any]:
         "job_id": job_id,
         "events": job.get("trace", []),
     }
+
+
+@api_router.get("/evaluation/latest")
+def get_latest_evaluation() -> dict[str, Any]:
+    """Retrieve the latest evaluation benchmark summary."""
+    repo_root = Path(__file__).resolve().parents[3]
+    latest_file = repo_root / "eval" / "results" / "latest.json"
+    if not latest_file.exists():
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No evaluation results available yet. Run 'python -m eval.run' to generate benchmark results.",
+        )
+    try:
+        import json
+        with open(latest_file, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to read evaluation results: {exc}",
+        )

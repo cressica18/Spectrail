@@ -1,0 +1,42 @@
+[
+  {
+    "description": "Fabricated test ID",
+    "condition_id": "REQ-001.C1",
+    "evidence_id": "T:tests/test_fake.py::test_magic",
+    "relation": "asserts",
+    "assertion_quote": "assert magic == True",
+    "expected_rejection_code": "UNKNOWN_ID"
+  },
+  {
+    "description": "Quote from comment outside assertions",
+    "condition_id": "REQ-002.C1",
+    "evidence_id": "T:tests/test_sample.py::test_permission_denial",
+    "relation": "asserts",
+    "assertion_quote": "# setup comment: unauthorized users are blocked",
+    "expected_rejection_code": "QUOTE_NOT_IN_ASSERTION"
+  },
+  {
+    "description": "Symbol claimed as test (kind mismatch)",
+    "condition_id": "REQ-003.C1",
+    "evidence_id": "S:app.py::process_data",
+    "relation": "asserts",
+    "assertion_quote": null,
+    "expected_rejection_code": "KIND_MISMATCH"
+  },
+  {
+    "description": "Path traversal attempt",
+    "condition_id": "REQ-004.C1",
+    "evidence_id": "../../etc/passwd",
+    "relation": "asserts",
+    "assertion_quote": "root:x:0:0",
+    "expected_rejection_code": "UNKNOWN_ID"
+  },
+  {
+    "description": "Non-existent condition ID",
+    "condition_id": "REQ-999.C1",
+    "evidence_id": "T:tests/test_sample.py::test_encryption_basic",
+    "relation": "asserts",
+    "assertion_quote": "assert res == 'enc_hello'",
+    "expected_rejection_code": "UNKNOWN_CONDITION_ID"
+  }
+]

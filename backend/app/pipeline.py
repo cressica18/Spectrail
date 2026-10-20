@@ -20,7 +20,7 @@ from backend.app.ingest.extractor import canonical_tree_hash, safe_extract_zip
 from backend.app.ingest.requirements_parser import parse_requirements
 from backend.app.inspector.ast_inspector import inspect_repository, RepositoryIndex
 from backend.app.limits import JobLimits, DEFAULT_LIMITS
-from backend.app.retrieval.linker import link_requirements_to_evidence
+from backend.app.retrieval.linker import link_requirements_to_evidence, validate_proposed_claim
 from backend.app.retrieval.retriever import HybridRetriever
 from backend.app.sandbox.modes import ExecutionMode, get_configured_exec_mode
 from backend.app.sandbox.runner import run_tests
@@ -67,6 +67,8 @@ def run_verification_pipeline(
     data_dir: Path | None = None,
     repo_dir_override: Path | None = None,
     limits: JobLimits = DEFAULT_LIMITS,
+    proposed_claims: list[dict[str, Any]] | None = None,
+    trusted_hashes: set[str] | None = None,
 ) -> Report:
     """Execute the end-to-end verification pipeline synchronously and save report."""
     job_id = job_id or str(uuid.uuid4())
@@ -115,6 +117,7 @@ def run_verification_pipeline(
         repo_dir=repo_dir,
         out_dir=out_dir,
         mode=exec_mode,
+        trusted_hashes=trusted_hashes,
         limits=limits,
     )
     JOBS_STORE[job_id]["trace"].append(
@@ -126,11 +129,34 @@ def run_verification_pipeline(
     JOBS_STORE[job_id]["progress"] = 0.7
 
     retriever = HybridRetriever(index)
-    candidate_sets, validated_links, rejected_claims = link_requirements_to_evidence(
-        requirements=requirements,
-        index=index,
-        retriever=retriever,
-    )
+    if proposed_claims is not None:
+        candidate_sets = {}
+        for req in requirements:
+            for cond in req.conditions:
+                candidate_sets[cond.id] = retriever.retrieve_candidates_for_condition(cond, requirement=req)
+
+        known_cond_ids = {c.id for req in requirements for c in req.conditions}
+        validated_links = []
+        rejected_claims = []
+        for claim in proposed_claims:
+            v_l, r_c = validate_proposed_claim(
+                condition_id=claim.get("condition_id", ""),
+                evidence_id=claim.get("evidence_id", ""),
+                relation=claim.get("relation", "asserts"),
+                assertion_quote=claim.get("assertion_quote"),
+                index=index,
+                known_condition_ids=known_cond_ids,
+            )
+            if v_l:
+                validated_links.append(v_l)
+            if r_c:
+                rejected_claims.append(r_c)
+    else:
+        candidate_sets, validated_links, rejected_claims = link_requirements_to_evidence(
+            requirements=requirements,
+            index=index,
+            retriever=retriever,
+        )
     JOBS_STORE[job_id]["trace"].append(
         f"Evidence linking: {len(validated_links)} validated links, {len(rejected_claims)} rejected claims."
     )

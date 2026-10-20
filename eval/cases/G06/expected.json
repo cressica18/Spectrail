@@ -1,0 +1,62 @@
+{
+  "case_id": "G06",
+  "title": "hard_to_find",
+  "requirements": [
+    {
+      "id": "REQ-001",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": ["T:tests/integration/test_dispatch.py::test_proc_step_alpha"],
+      "relevant_symbols": ["S:app.py::ship_package"],
+      "conditions": [
+        {
+          "id": "REQ-001.C1",
+          "relevant_tests": ["T:tests/integration/test_dispatch.py::test_proc_step_alpha"],
+          "relevant_symbols": ["S:app.py::ship_package"]
+        }
+      ]
+    },
+    {
+      "id": "REQ-002",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": ["T:tests/integration/test_billing.py::test_flow_stage_beta"],
+      "relevant_symbols": ["S:app.py::mark_payment_cleared"],
+      "conditions": [
+        {
+          "id": "REQ-002.C1",
+          "relevant_tests": ["T:tests/integration/test_billing.py::test_flow_stage_beta"],
+          "relevant_symbols": ["S:app.py::mark_payment_cleared"]
+        }
+      ]
+    },
+    {
+      "id": "REQ-003",
+      "expected_status": "Unverified",
+      "expected_reason": "UNV_NO_COVERING_TEST",
+      "relevant_tests": [],
+      "relevant_symbols": ["S:app.py::record_dispatch_audit"],
+      "conditions": [
+        {
+          "id": "REQ-003.C1",
+          "relevant_tests": [],
+          "relevant_symbols": ["S:app.py::record_dispatch_audit"]
+        }
+      ]
+    },
+    {
+      "id": "REQ-004",
+      "expected_status": "Failed",
+      "expected_reason": null,
+      "relevant_tests": ["T:tests/integration/test_dispatch.py::test_proc_unsettled_fails"],
+      "relevant_symbols": ["S:app.py::check_dispatch_allowed"],
+      "conditions": [
+        {
+          "id": "REQ-004.C1",
+          "relevant_tests": ["T:tests/integration/test_dispatch.py::test_proc_unsettled_fails"],
+          "relevant_symbols": ["S:app.py::check_dispatch_allowed"]
+        }
+      ]
+    }
+  ]
+}

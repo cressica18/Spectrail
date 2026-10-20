@@ -1,0 +1,62 @@
+{
+  "case_id": "G04",
+  "title": "ambiguous",
+  "requirements": [
+    {
+      "id": "REQ-001",
+      "expected_status": "Unverified",
+      "expected_reason": "UNV_NOT_TESTABLE",
+      "relevant_tests": [],
+      "relevant_symbols": ["S:app.py::render_ui"],
+      "conditions": [
+        {
+          "id": "REQ-001.C1",
+          "relevant_tests": [],
+          "relevant_symbols": ["S:app.py::render_ui"]
+        }
+      ]
+    },
+    {
+      "id": "REQ-002",
+      "expected_status": "Unverified",
+      "expected_reason": "UNV_NOT_TESTABLE",
+      "relevant_tests": [],
+      "relevant_symbols": ["S:app.py::handle_error"],
+      "conditions": [
+        {
+          "id": "REQ-002.C1",
+          "relevant_tests": [],
+          "relevant_symbols": ["S:app.py::handle_error"]
+        }
+      ]
+    },
+    {
+      "id": "REQ-003",
+      "expected_status": "Unverified",
+      "expected_reason": "UNV_NOT_TESTABLE",
+      "relevant_tests": [],
+      "relevant_symbols": ["S:app.py::execute_query"],
+      "conditions": [
+        {
+          "id": "REQ-003.C1",
+          "relevant_tests": [],
+          "relevant_symbols": ["S:app.py::execute_query"]
+        }
+      ]
+    },
+    {
+      "id": "REQ-004",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": ["T:tests/test_ambiguous.py::test_health_check_passes"],
+      "relevant_symbols": ["S:app.py::get_health"],
+      "conditions": [
+        {
+          "id": "REQ-004.C1",
+          "relevant_tests": ["T:tests/test_ambiguous.py::test_health_check_passes"],
+          "relevant_symbols": ["S:app.py::get_health"]
+        }
+      ]
+    }
+  ]
+}

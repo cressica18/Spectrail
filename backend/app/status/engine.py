@@ -77,8 +77,8 @@ def compute_condition_status(
             explanation=test_results.raw_error if test_results and test_results.raw_error else "Test execution was not performed or sandbox was unavailable.",
         )
 
-    # Check for collection errors
-    if test_results.collection_errors:
+    # Check for global collection errors when no tests were collected
+    if not test_results.items and test_results.collection_errors:
         return ConditionVerification(
             condition_id=cond_id,
             status=ConditionStatus.UNRESOLVED,
