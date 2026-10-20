@@ -102,15 +102,18 @@ def safe_extract_zip(
 
     total_uncompressed = 0
     extracted_rel_paths: list[str] = []
+    seen_paths: set[str] = set()
 
     for info in infolist:
         orig_name = info.filename
 
-        # Reject path traversal
+        # Reject path traversal and absolute paths
         if ".." in orig_name.split("/") or ".." in orig_name.split("\\"):
             raise ExtractionError(f"Illegal path traversal entry in archive: {orig_name}")
         if orig_name.startswith("/") or orig_name.startswith("\\"):
             raise ExtractionError(f"Illegal absolute path entry in archive: {orig_name}")
+        if len(orig_name) >= 2 and orig_name[1] == ":" and orig_name[0].isalpha():
+            raise ExtractionError(f"Illegal drive-letter path in archive: {orig_name}")
 
         # Normalize relative path
         norm_path = Path(orig_name.replace("\\", "/"))
@@ -131,16 +134,15 @@ def safe_extract_zip(
         if info.is_dir() or orig_name.endswith("/"):
             continue
 
-        # Single file size check
+        posix_rel = norm_path.as_posix()
+        if posix_rel in seen_paths:
+            raise ExtractionError(f"Duplicate file entry in archive: {orig_name}")
+        seen_paths.add(posix_rel)
+
+        # Single file size check from header as preliminary filter
         if info.file_size > limits.max_file_size_bytes:
             raise ExtractionError(
                 f"File '{orig_name}' exceeds single file limit: {info.file_size} > {limits.max_file_size_bytes} bytes"
-            )
-
-        total_uncompressed += info.file_size
-        if total_uncompressed > limits.max_extracted_size_bytes:
-            raise ExtractionError(
-                f"Archive uncompressed size exceeds limit: {total_uncompressed} > {limits.max_extracted_size_bytes} bytes"
             )
 
         # Extension allowlist check
@@ -163,10 +165,28 @@ def safe_extract_zip(
 
         dest_path.parent.mkdir(parents=True, exist_ok=True)
 
+        # Stream decompression in chunks to guard against zip decompression bombs
+        file_bytes_written = 0
+        chunk_size = 65536
         with zf.open(info, "r") as src, open(dest_path, "wb") as dst:
-            dst.write(src.read())
+            while True:
+                chunk = src.read(chunk_size)
+                if not chunk:
+                    break
+                file_bytes_written += len(chunk)
+                total_uncompressed += len(chunk)
 
-        extracted_rel_paths.append(norm_path.as_posix())
+                if file_bytes_written > limits.max_file_size_bytes:
+                    raise ExtractionError(
+                        f"File '{orig_name}' uncompressed size exceeds limit: {file_bytes_written} > {limits.max_file_size_bytes} bytes"
+                    )
+                if total_uncompressed > limits.max_extracted_size_bytes:
+                    raise ExtractionError(
+                        f"Archive uncompressed size exceeds limit: {total_uncompressed} > {limits.max_extracted_size_bytes} bytes"
+                    )
+                dst.write(chunk)
+
+        extracted_rel_paths.append(posix_rel)
 
     if not extracted_rel_paths:
         raise ExtractionError("Archive contains no valid files")

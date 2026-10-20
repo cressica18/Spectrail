@@ -8,6 +8,7 @@ Extracts structured requirements and acceptance conditions from markdown/text.
 from __future__ import annotations
 
 import re
+from backend.app.limits import DEFAULT_LIMITS
 from backend.app.schemas import Requirement, Condition
 
 
@@ -26,12 +27,20 @@ AMBIGUOUS_PATTERNS = [
 ]
 
 
-def parse_requirements(text: str) -> list[Requirement]:
+def parse_requirements(
+    text: str,
+    max_size_bytes: int = DEFAULT_LIMITS.max_requirements_size_bytes,
+) -> list[Requirement]:
     """Parse requirements document into structured Requirement and Condition models.
 
     Supports Markdown headers (## REQ-001: Title) as well as enumerated sections.
     Generates deterministic IDs: REQ-001, REQ-002; conditions REQ-001.C1, REQ-001.C2.
     """
+    if len(text.encode("utf-8")) > max_size_bytes:
+        raise RequirementsParseError(
+            f"Requirements document exceeds maximum size: {len(text.encode('utf-8'))} > {max_size_bytes} bytes"
+        )
+
     cleaned = text.strip()
     if not cleaned:
         raise RequirementsParseError("Requirements file is empty")

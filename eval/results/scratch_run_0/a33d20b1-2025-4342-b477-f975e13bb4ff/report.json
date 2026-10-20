@@ -1,0 +1,639 @@
+{
+  "job_id": "a33d20b1-2025-4342-b477-f975e13bb4ff",
+  "created_at": "2026-10-20T11:01:22.794472+00:00",
+  "exec_mode": "trusted_only",
+  "summary": {
+    "total_requirements": 4,
+    "verified_count": 2,
+    "failed_count": 1,
+    "unverified_count": 1,
+    "total_tests": 4,
+    "tests_passed": 3,
+    "tests_failed": 1
+  },
+  "requirements": [
+    {
+      "req_id": "REQ-001",
+      "title": "Carrier Package Dispatch",
+      "status": "Verified",
+      "conditions": [
+        {
+          "condition_id": "REQ-001.C1",
+          "status": "PASSED",
+          "reason_code": null,
+          "evidence_ids": [
+            "T:tests/integration/test_dispatch.py::test_proc_step_alpha"
+          ],
+          "candidate_evidence_ids": [
+            "T:tests/integration/test_dispatch.py::test_proc_step_alpha",
+            "S:app.py::ship_package",
+            "T:tests/integration/test_dispatch.py::test_proc_unsettled_fails",
+            "S:app.py::check_dispatch_allowed",
+            "T:tests/integration/test_decoy.py::test_dispatch_latency",
+            "S:app.py::record_dispatch_audit"
+          ],
+          "explanation": "All linked covering tests passed in sandbox execution."
+        }
+      ],
+      "reason_code": null,
+      "explanation": "All acceptance conditions have verified passing test evidence.",
+      "suspected_issue": null
+    },
+    {
+      "req_id": "REQ-002",
+      "title": "Invoice Settlement Confirmation",
+      "status": "Verified",
+      "conditions": [
+        {
+          "condition_id": "REQ-002.C1",
+          "status": "PASSED",
+          "reason_code": null,
+          "evidence_ids": [
+            "T:tests/integration/test_billing.py::test_flow_stage_beta"
+          ],
+          "candidate_evidence_ids": [
+            "T:tests/integration/test_billing.py::test_flow_stage_beta",
+            "S:app.py::mark_payment_cleared",
+            "T:tests/integration/test_dispatch.py::test_proc_unsettled_fails",
+            "S:app.py::check_dispatch_allowed",
+            "T:tests/integration/test_dispatch.py::test_proc_step_alpha",
+            "S:app.py::ship_package",
+            "S:app.py::record_dispatch_audit"
+          ],
+          "explanation": "All linked covering tests passed in sandbox execution."
+        }
+      ],
+      "reason_code": null,
+      "explanation": "All acceptance conditions have verified passing test evidence.",
+      "suspected_issue": null
+    },
+    {
+      "req_id": "REQ-003",
+      "title": "Dispatch Audit Trail Recording",
+      "status": "Unverified",
+      "conditions": [
+        {
+          "condition_id": "REQ-003.C1",
+          "status": "UNRESOLVED",
+          "reason_code": "UNV_NO_COVERING_TEST",
+          "evidence_ids": [
+            "S:app.py::ship_package",
+            "S:app.py::check_dispatch_allowed"
+          ],
+          "candidate_evidence_ids": [
+            "T:tests/integration/test_dispatch.py::test_proc_step_alpha",
+            "S:app.py::ship_package",
+            "T:tests/integration/test_dispatch.py::test_proc_unsettled_fails",
+            "S:app.py::check_dispatch_allowed",
+            "T:tests/integration/test_decoy.py::test_dispatch_latency",
+            "S:app.py::record_dispatch_audit"
+          ],
+          "explanation": "No covering test with a validated assertion was linked to this condition."
+        }
+      ],
+      "reason_code": "UNV_NO_COVERING_TEST",
+      "explanation": "No covering test with a validated assertion was linked to this condition.",
+      "suspected_issue": null
+    },
+    {
+      "req_id": "REQ-004",
+      "title": "Unsettled Dispatch Prevention",
+      "status": "Failed",
+      "conditions": [
+        {
+          "condition_id": "REQ-004.C1",
+          "status": "FAILED",
+          "reason_code": null,
+          "evidence_ids": [
+            "T:tests/integration/test_dispatch.py::test_proc_unsettled_fails"
+          ],
+          "candidate_evidence_ids": [
+            "T:tests/integration/test_dispatch.py::test_proc_unsettled_fails",
+            "S:app.py::check_dispatch_allowed",
+            "T:tests/integration/test_dispatch.py::test_proc_step_alpha",
+            "S:app.py::ship_package",
+            "T:tests/integration/test_decoy.py::test_dispatch_latency",
+            "S:app.py::record_dispatch_audit",
+            "T:tests/integration/test_billing.py::test_flow_stage_beta",
+            "S:app.py::mark_payment_cleared"
+          ],
+          "explanation": "Validated failing assertion confirmed at linked test location."
+        }
+      ],
+      "reason_code": null,
+      "explanation": "One or more conditions failed assertion checks: REQ-004.C1.",
+      "suspected_issue": null
+    }
+  ],
+  "test_results": {
+    "executed": true,
+    "exec_mode": "trusted_only",
+    "total": 4,
+    "passed": 3,
+    "failed": 1,
+    "errors": 0,
+    "skipped": 0,
+    "items": [
+      {
+        "nodeid": "eval/cases/G06/repo/tests/integration/test_billing.py::test_flow_stage_beta",
+        "outcome": "passed",
+        "phase": "call",
+        "exc_type": null,
+        "is_assertion_failure": false,
+        "failing_file": null,
+        "failing_line": null,
+        "message_tail": null,
+        "duration": 0.0
+      },
+      {
+        "nodeid": "eval/cases/G06/repo/tests/integration/test_decoy.py::test_dispatch_latency",
+        "outcome": "passed",
+        "phase": "call",
+        "exc_type": null,
+        "is_assertion_failure": false,
+        "failing_file": null,
+        "failing_line": null,
+        "message_tail": null,
+        "duration": 0.0011
+      },
+      {
+        "nodeid": "eval/cases/G06/repo/tests/integration/test_dispatch.py::test_proc_step_alpha",
+        "outcome": "passed",
+        "phase": "call",
+        "exc_type": null,
+        "is_assertion_failure": false,
+        "failing_file": null,
+        "failing_line": null,
+        "message_tail": null,
+        "duration": 0.0
+      },
+      {
+        "nodeid": "eval/cases/G06/repo/tests/integration/test_dispatch.py::test_proc_unsettled_fails",
+        "outcome": "failed",
+        "phase": "call",
+        "exc_type": "AssertionError",
+        "is_assertion_failure": true,
+        "failing_file": "/Users/dell/Documents/Spectrail/eval/cases/G06/repo/tests/integration/test_dispatch.py",
+        "failing_line": 14,
+        "message_tail": "assert 200 == 400",
+        "duration": 0.0001
+      }
+    ],
+    "collection_errors": [],
+    "raw_error": null
+  },
+  "evidence_items": [
+    {
+      "id": "F:conftest.py",
+      "kind": "file",
+      "path": "conftest.py",
+      "qualname": null,
+      "start_line": null,
+      "end_line": null,
+      "content": "File: conftest.py",
+      "assertions": [],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [],
+      "string_literals": [],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "F:app.py",
+      "kind": "file",
+      "path": "app.py",
+      "qualname": null,
+      "start_line": null,
+      "end_line": null,
+      "content": "File: app.py",
+      "assertions": [],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [],
+      "string_literals": [],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "S:app.py::ship_package",
+      "kind": "symbol",
+      "path": "app.py",
+      "qualname": "ship_package",
+      "start_line": 9,
+      "end_line": 11,
+      "content": "def ship_package(package_id: str) -> dict:\n    \"\"\"Dispatches package to carrier.\"\"\"\n    return {\"package_id\": package_id, \"status\": \"shipped\", \"carrier\": \"FedEx\"}",
+      "assertions": [],
+      "docstring": "Dispatches package to carrier.",
+      "decorators": [],
+      "called_names": [],
+      "string_literals": [
+        "Dispatches package to carrier.",
+        "FedEx",
+        "carrier",
+        "package_id",
+        "shipped",
+        "status"
+      ],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "S:app.py::mark_payment_cleared",
+      "kind": "symbol",
+      "path": "app.py",
+      "qualname": "mark_payment_cleared",
+      "start_line": 14,
+      "end_line": 16,
+      "content": "def mark_payment_cleared(invoice_id: str) -> dict:\n    \"\"\"Settles invoice upon funds transfer.\"\"\"\n    return {\"invoice_id\": invoice_id, \"is_paid\": True}",
+      "assertions": [],
+      "docstring": "Settles invoice upon funds transfer.",
+      "decorators": [],
+      "called_names": [],
+      "string_literals": [
+        "Settles invoice upon funds transfer.",
+        "invoice_id",
+        "is_paid"
+      ],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "S:app.py::record_dispatch_audit",
+      "kind": "symbol",
+      "path": "app.py",
+      "qualname": "record_dispatch_audit",
+      "start_line": 19,
+      "end_line": 22,
+      "content": "def record_dispatch_audit(package_id: str) -> dict:\n    \"\"\"Persists audit record.\"\"\"\n    AUDIT_RECORDS.append(package_id)\n    return {\"recorded\": True}",
+      "assertions": [],
+      "docstring": "Persists audit record.",
+      "decorators": [],
+      "called_names": [
+        "append"
+      ],
+      "string_literals": [
+        "Persists audit record.",
+        "recorded"
+      ],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "S:app.py::check_dispatch_allowed",
+      "kind": "symbol",
+      "path": "app.py",
+      "qualname": "check_dispatch_allowed",
+      "start_line": 25,
+      "end_line": 30,
+      "content": "def check_dispatch_allowed(is_settled: bool) -> dict:\n    \"\"\"\n    Defect: Should reject when is_settled is False with 400,\n    but bug causes it to return 200 allowed!\n    \"\"\"\n    return {\"allowed\": True, \"status_code\": 200}",
+      "assertions": [],
+      "docstring": "Defect: Should reject when is_settled is False with 400,\nbut bug causes it to return 200 allowed!",
+      "decorators": [],
+      "called_names": [],
+      "string_literals": [
+        "\n    Defect: Should reject when is_settled is False with 400,\n    but bug causes it to return 200 allowed!\n    ",
+        "allowed",
+        "status_code"
+      ],
+      "http_endpoints": [],
+      "http_status_codes": [
+        200
+      ]
+    },
+    {
+      "id": "F:tests/integration/test_dispatch.py",
+      "kind": "file",
+      "path": "tests/integration/test_dispatch.py",
+      "qualname": null,
+      "start_line": null,
+      "end_line": null,
+      "content": "File: tests/integration/test_dispatch.py",
+      "assertions": [],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [],
+      "string_literals": [],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "T:tests/integration/test_dispatch.py::test_proc_step_alpha",
+      "kind": "test",
+      "path": "tests/integration/test_dispatch.py",
+      "qualname": "test_proc_step_alpha",
+      "start_line": 5,
+      "end_line": 8,
+      "content": "def test_proc_step_alpha():\n    # Integration test with uninformative name covering carrier package dispatch\n    res = ship_package(\"PKG-101\")\n    assert res[\"status\"] == \"shipped\"",
+      "assertions": [
+        {
+          "line": 8,
+          "end_line": 8,
+          "source": "assert res[\"status\"] == \"shipped\"",
+          "quote": "assert res[\"status\"] == \"shipped\""
+        }
+      ],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [
+        "ship_package"
+      ],
+      "string_literals": [
+        "PKG-101",
+        "shipped",
+        "status"
+      ],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "T:tests/integration/test_dispatch.py::test_proc_unsettled_fails",
+      "kind": "test",
+      "path": "tests/integration/test_dispatch.py",
+      "qualname": "test_proc_unsettled_fails",
+      "start_line": 11,
+      "end_line": 14,
+      "content": "def test_proc_unsettled_fails():\n    # Integration test covering prevention of unsettled dispatch; fails because bug returns 200\n    res = check_dispatch_allowed(is_settled=False)\n    assert res[\"status_code\"] == 400",
+      "assertions": [
+        {
+          "line": 14,
+          "end_line": 14,
+          "source": "assert res[\"status_code\"] == 400",
+          "quote": "assert res[\"status_code\"] == 400"
+        }
+      ],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [
+        "check_dispatch_allowed"
+      ],
+      "string_literals": [
+        "status_code"
+      ],
+      "http_endpoints": [],
+      "http_status_codes": [
+        400
+      ]
+    },
+    {
+      "id": "F:tests/integration/test_billing.py",
+      "kind": "file",
+      "path": "tests/integration/test_billing.py",
+      "qualname": null,
+      "start_line": null,
+      "end_line": null,
+      "content": "File: tests/integration/test_billing.py",
+      "assertions": [],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [],
+      "string_literals": [],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "T:tests/integration/test_billing.py::test_flow_stage_beta",
+      "kind": "test",
+      "path": "tests/integration/test_billing.py",
+      "qualname": "test_flow_stage_beta",
+      "start_line": 5,
+      "end_line": 8,
+      "content": "def test_flow_stage_beta():\n    # Integration test covering invoice settlement confirmation\n    res = mark_payment_cleared(\"INV-202\")\n    assert res[\"is_paid\"] is True",
+      "assertions": [
+        {
+          "line": 8,
+          "end_line": 8,
+          "source": "assert res[\"is_paid\"] is True",
+          "quote": "assert res[\"is_paid\"] is True"
+        }
+      ],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [
+        "mark_payment_cleared"
+      ],
+      "string_literals": [
+        "INV-202",
+        "is_paid"
+      ],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "F:tests/integration/test_decoy.py",
+      "kind": "file",
+      "path": "tests/integration/test_decoy.py",
+      "qualname": null,
+      "start_line": null,
+      "end_line": null,
+      "content": "File: tests/integration/test_decoy.py",
+      "assertions": [],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [],
+      "string_literals": [],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "T:tests/integration/test_decoy.py::test_dispatch_latency",
+      "kind": "test",
+      "path": "tests/integration/test_decoy.py",
+      "qualname": "test_dispatch_latency",
+      "start_line": 4,
+      "end_line": 9,
+      "content": "def test_dispatch_latency():\n    # Decoy test: shares lexical tokens with dispatch, but measures elapsed time rather than audit trails\n    start = time.perf_counter()\n    time.sleep(0.001)\n    duration = time.perf_counter() - start\n    assert duration < 1.0",
+      "assertions": [
+        {
+          "line": 9,
+          "end_line": 9,
+          "source": "assert duration < 1.0",
+          "quote": "assert duration < 1.0"
+        }
+      ],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [
+        "perf_counter",
+        "sleep"
+      ],
+      "string_literals": [],
+      "http_endpoints": [],
+      "http_status_codes": []
+    }
+  ],
+  "candidate_sets": {
+    "REQ-001.C1": [
+      "T:tests/integration/test_dispatch.py::test_proc_step_alpha",
+      "S:app.py::ship_package",
+      "T:tests/integration/test_dispatch.py::test_proc_unsettled_fails",
+      "S:app.py::check_dispatch_allowed",
+      "T:tests/integration/test_decoy.py::test_dispatch_latency",
+      "S:app.py::record_dispatch_audit"
+    ],
+    "REQ-002.C1": [
+      "T:tests/integration/test_billing.py::test_flow_stage_beta",
+      "S:app.py::mark_payment_cleared",
+      "T:tests/integration/test_dispatch.py::test_proc_unsettled_fails",
+      "S:app.py::check_dispatch_allowed",
+      "T:tests/integration/test_dispatch.py::test_proc_step_alpha",
+      "S:app.py::ship_package",
+      "S:app.py::record_dispatch_audit"
+    ],
+    "REQ-003.C1": [
+      "T:tests/integration/test_dispatch.py::test_proc_step_alpha",
+      "S:app.py::ship_package",
+      "T:tests/integration/test_dispatch.py::test_proc_unsettled_fails",
+      "S:app.py::check_dispatch_allowed",
+      "T:tests/integration/test_decoy.py::test_dispatch_latency",
+      "S:app.py::record_dispatch_audit"
+    ],
+    "REQ-004.C1": [
+      "T:tests/integration/test_dispatch.py::test_proc_unsettled_fails",
+      "S:app.py::check_dispatch_allowed",
+      "T:tests/integration/test_dispatch.py::test_proc_step_alpha",
+      "S:app.py::ship_package",
+      "T:tests/integration/test_decoy.py::test_dispatch_latency",
+      "S:app.py::record_dispatch_audit",
+      "T:tests/integration/test_billing.py::test_flow_stage_beta",
+      "S:app.py::mark_payment_cleared"
+    ]
+  },
+  "validated_links": [
+    {
+      "condition_id": "REQ-001.C1",
+      "evidence_id": "T:tests/integration/test_dispatch.py::test_proc_step_alpha",
+      "relation": "asserts",
+      "assertion_quote": "assert res[\"status\"] == \"shipped\"",
+      "line_range": [
+        8,
+        8
+      ]
+    },
+    {
+      "condition_id": "REQ-001.C1",
+      "evidence_id": "S:app.py::ship_package",
+      "relation": "context",
+      "assertion_quote": null,
+      "line_range": [
+        9,
+        11
+      ]
+    },
+    {
+      "condition_id": "REQ-001.C1",
+      "evidence_id": "S:app.py::check_dispatch_allowed",
+      "relation": "context",
+      "assertion_quote": null,
+      "line_range": [
+        25,
+        30
+      ]
+    },
+    {
+      "condition_id": "REQ-002.C1",
+      "evidence_id": "T:tests/integration/test_billing.py::test_flow_stage_beta",
+      "relation": "asserts",
+      "assertion_quote": "assert res[\"is_paid\"] is True",
+      "line_range": [
+        8,
+        8
+      ]
+    },
+    {
+      "condition_id": "REQ-002.C1",
+      "evidence_id": "S:app.py::mark_payment_cleared",
+      "relation": "context",
+      "assertion_quote": null,
+      "line_range": [
+        14,
+        16
+      ]
+    },
+    {
+      "condition_id": "REQ-002.C1",
+      "evidence_id": "S:app.py::check_dispatch_allowed",
+      "relation": "context",
+      "assertion_quote": null,
+      "line_range": [
+        25,
+        30
+      ]
+    },
+    {
+      "condition_id": "REQ-003.C1",
+      "evidence_id": "S:app.py::ship_package",
+      "relation": "context",
+      "assertion_quote": null,
+      "line_range": [
+        9,
+        11
+      ]
+    },
+    {
+      "condition_id": "REQ-003.C1",
+      "evidence_id": "S:app.py::check_dispatch_allowed",
+      "relation": "context",
+      "assertion_quote": null,
+      "line_range": [
+        25,
+        30
+      ]
+    },
+    {
+      "condition_id": "REQ-004.C1",
+      "evidence_id": "T:tests/integration/test_dispatch.py::test_proc_unsettled_fails",
+      "relation": "asserts",
+      "assertion_quote": "assert res[\"status_code\"] == 400",
+      "line_range": [
+        14,
+        14
+      ]
+    },
+    {
+      "condition_id": "REQ-004.C1",
+      "evidence_id": "S:app.py::check_dispatch_allowed",
+      "relation": "context",
+      "assertion_quote": null,
+      "line_range": [
+        25,
+        30
+      ]
+    },
+    {
+      "condition_id": "REQ-004.C1",
+      "evidence_id": "S:app.py::ship_package",
+      "relation": "context",
+      "assertion_quote": null,
+      "line_range": [
+        9,
+        11
+      ]
+    }
+  ],
+  "rejected_claims": [
+    {
+      "condition_id": "REQ-003.C1",
+      "evidence_id": "T:tests/integration/test_dispatch.py::test_proc_step_alpha",
+      "reason_code": "QUOTE_NOT_IN_ASSERTION",
+      "detail": "Nearby test 'T:tests/integration/test_dispatch.py::test_proc_step_alpha' passes but does not assert on audit log."
+    },
+    {
+      "condition_id": "REQ-003.C1",
+      "evidence_id": "T:tests/integration/test_dispatch.py::test_proc_unsettled_fails",
+      "reason_code": "QUOTE_NOT_IN_ASSERTION",
+      "detail": "Nearby test 'T:tests/integration/test_dispatch.py::test_proc_unsettled_fails' passes but does not assert on audit log."
+    },
+    {
+      "condition_id": "REQ-003.C1",
+      "evidence_id": "T:tests/integration/test_decoy.py::test_dispatch_latency",
+      "reason_code": "QUOTE_NOT_IN_ASSERTION",
+      "detail": "Nearby test 'T:tests/integration/test_decoy.py::test_dispatch_latency' passes but does not assert on audit log."
+    }
+  ],
+  "limitations": [
+    "Verification statuses reflect static AST analysis and sandboxed test execution.",
+    "Helper-function assertions outside test functions are not traced.",
+    "Untested quality/performance statements remain Unverified."
+  ]
+}

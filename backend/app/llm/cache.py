@@ -80,12 +80,20 @@ def cache_put(
     """
     cache_dir = (cache_dir or _DEFAULT_CACHE_DIR).resolve()
     key = _cache_key(model_id, prompt_version, prompt)
+    tmp_file: Optional[Path] = None
     try:
         cache_dir.mkdir(parents=True, exist_ok=True)
         cache_file = cache_dir / f"{key}.json"
-        cache_file.write_text(json.dumps(response, ensure_ascii=False), encoding="utf-8")
+        tmp_file = cache_dir / f".{key}.{os.getpid()}.tmp"
+        tmp_file.write_text(json.dumps(response, ensure_ascii=False), encoding="utf-8")
+        os.replace(tmp_file, cache_file)
     except Exception as exc:  # noqa: BLE001
         logger.warning("Cache write error for key %s: %s", key[:12], exc)
+        if tmp_file is not None and tmp_file.exists():
+            try:
+                tmp_file.unlink()
+            except Exception:
+                pass
 
 
 def cache_key_for(model_id: str, prompt_version: str, prompt: str) -> str:

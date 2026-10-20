@@ -125,6 +125,15 @@ class EvidenceItem(BaseModel):
 # Evidence Linking and Claims
 # ---------------------------------------------------------------------------
 
+class CandidateSet(BaseModel):
+    condition_id: str
+    test_ids: list[str] = Field(default_factory=list)
+    symbol_ids: list[str] = Field(default_factory=list)
+    doc_ids: list[str] = Field(default_factory=list)
+    scores: dict[str, float] = Field(default_factory=dict)
+    all_candidate_ids: list[str] = Field(default_factory=list)
+
+
 class ValidatedLink(BaseModel):
     condition_id: str
     evidence_id: str

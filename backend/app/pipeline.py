@@ -60,8 +60,8 @@ def link_evidence_deterministically(
 
 
 def run_verification_pipeline(
-    requirements_text: str,
-    zip_bytes: bytes | None,
+    requirements_text: str | None = None,
+    zip_bytes: bytes | None = None,
     job_id: str | None = None,
     exec_mode: ExecutionMode | None = None,
     data_dir: Path | None = None,
@@ -69,6 +69,7 @@ def run_verification_pipeline(
     limits: JobLimits = DEFAULT_LIMITS,
     proposed_claims: list[dict[str, Any]] | None = None,
     trusted_hashes: set[str] | None = None,
+    requirements: list[Requirement] | None = None,
 ) -> Report:
     """Execute the end-to-end verification pipeline synchronously and save report."""
     job_id = job_id or str(uuid.uuid4())
@@ -99,8 +100,11 @@ def run_verification_pipeline(
     else:
         raise ValueError("Either zip_bytes or repo_dir_override must be provided")
 
-    requirements = parse_requirements(requirements_text)
-    JOBS_STORE[job_id]["trace"].append(f"Parsed {len(requirements)} requirements.")
+    if requirements is None:
+        if requirements_text is None:
+            raise ValueError("Either requirements or requirements_text must be provided")
+        requirements = parse_requirements(requirements_text)
+    JOBS_STORE[job_id]["trace"].append(f"Loaded {len(requirements)} requirements.")
 
     # 2. Static AST Inspection
     JOBS_STORE[job_id]["stage"] = JobStage.INDEXING
@@ -128,13 +132,12 @@ def run_verification_pipeline(
     JOBS_STORE[job_id]["stage"] = JobStage.LINKING_EVIDENCE
     JOBS_STORE[job_id]["progress"] = 0.7
 
-    retriever = HybridRetriever(index)
-    if proposed_claims is not None:
-        candidate_sets = {}
-        for req in requirements:
-            for cond in req.conditions:
-                candidate_sets[cond.id] = retriever.retrieve_candidates_for_condition(cond, requirement=req)
+    retriever = HybridRetriever(index, limits=limits)
+    # Per-condition candidate retrieval (Node 4)
+    from backend.app.graph.nodes.retrieve import retrieve_candidates
+    candidate_sets = retrieve_candidates(requirements, index, retriever=retriever, limits=limits)
 
+    if proposed_claims is not None:
         known_cond_ids = {c.id for req in requirements for c in req.conditions}
         validated_links = []
         rejected_claims = []
@@ -146,6 +149,7 @@ def run_verification_pipeline(
                 assertion_quote=claim.get("assertion_quote"),
                 index=index,
                 known_condition_ids=known_cond_ids,
+                proposed_line_range=claim.get("line_range"),
             )
             if v_l:
                 validated_links.append(v_l)
@@ -156,6 +160,7 @@ def run_verification_pipeline(
             requirements=requirements,
             index=index,
             retriever=retriever,
+            candidate_sets=candidate_sets,
         )
     JOBS_STORE[job_id]["trace"].append(
         f"Evidence linking: {len(validated_links)} validated links, {len(rejected_claims)} rejected claims."

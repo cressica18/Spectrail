@@ -34,11 +34,21 @@ def validate_proposed_claim(
     assertion_quote: str | None,
     index: RepositoryIndex,
     known_condition_ids: set[str] | None = None,
+    proposed_line_range: tuple[int, int] | list[int] | None = None,
 ) -> tuple[ValidatedLink | None, RejectedClaim | None]:
     """Validate an individual proposed evidence link against ground truth AST index.
 
     Returns (validated_link, None) on success, or (None, rejected_claim) on rejection.
     """
+    # 0. Relation validation
+    if relation not in ("asserts", "context"):
+        return None, RejectedClaim(
+            condition_id=condition_id,
+            evidence_id=evidence_id,
+            reason_code="UNSUPPORTED_RELATION",
+            detail=f"Proposed relation '{relation}' is not supported (must be 'asserts' or 'context').",
+        )
+
     # 1. Condition ID validation
     if known_condition_ids is not None and condition_id not in known_condition_ids:
         return None, RejectedClaim(
@@ -89,7 +99,14 @@ def validate_proposed_claim(
 
         # 5. Quote validation
         matching_assert = None
-        if assertion_quote:
+        if assertion_quote is not None:
+            if not assertion_quote.strip():
+                return None, RejectedClaim(
+                    condition_id=condition_id,
+                    evidence_id=evidence_id,
+                    reason_code="MALFORMED_QUOTE",
+                    detail=f"Assertion quote is empty or whitespace-only for test '{evidence_id}'.",
+                )
             norm_target = normalize_quote(assertion_quote)
             for a in substantive:
                 if norm_target in a.quote or a.quote in norm_target:
@@ -107,6 +124,31 @@ def validate_proposed_claim(
             # Default to first substantive assertion in test
             matching_assert = substantive[0]
 
+        # 6. Line range validation if proposed
+        if proposed_line_range is not None:
+            if not (isinstance(proposed_line_range, (tuple, list)) and len(proposed_line_range) == 2):
+                return None, RejectedClaim(
+                    condition_id=condition_id,
+                    evidence_id=evidence_id,
+                    reason_code="INVALID_LINE_RANGE",
+                    detail=f"Proposed line range '{proposed_line_range}' is not a valid 2-element range.",
+                )
+            p_start, p_end = proposed_line_range[0], proposed_line_range[1]
+            if p_start > p_end or p_start < 1:
+                return None, RejectedClaim(
+                    condition_id=condition_id,
+                    evidence_id=evidence_id,
+                    reason_code="INVALID_LINE_RANGE",
+                    detail=f"Proposed line range ({p_start}, {p_end}) is invalid (start > end or start < 1).",
+                )
+            if p_start > matching_assert.end_line or p_end < matching_assert.line:
+                return None, RejectedClaim(
+                    condition_id=condition_id,
+                    evidence_id=evidence_id,
+                    reason_code="INVALID_LINE_RANGE",
+                    detail=f"Proposed line range ({p_start}, {p_end}) does not overlap assertion line range ({matching_assert.line}, {matching_assert.end_line}).",
+                )
+
         line_range = (matching_assert.line, matching_assert.end_line)
         return (
             ValidatedLink(
@@ -120,6 +162,30 @@ def validate_proposed_claim(
         )
 
     # Context links (symbols, docs)
+    if proposed_line_range is not None:
+        if not (isinstance(proposed_line_range, (tuple, list)) and len(proposed_line_range) == 2):
+            return None, RejectedClaim(
+                condition_id=condition_id,
+                evidence_id=evidence_id,
+                reason_code="INVALID_LINE_RANGE",
+                detail=f"Proposed line range '{proposed_line_range}' is not a valid 2-element range.",
+            )
+        p_start, p_end = proposed_line_range[0], proposed_line_range[1]
+        if p_start > p_end or p_start < 1:
+            return None, RejectedClaim(
+                condition_id=condition_id,
+                evidence_id=evidence_id,
+                reason_code="INVALID_LINE_RANGE",
+                detail=f"Proposed line range ({p_start}, {p_end}) is invalid (start > end or start < 1).",
+            )
+        if item.start_line and item.end_line and (p_start > item.end_line or p_end < item.start_line):
+            return None, RejectedClaim(
+                condition_id=condition_id,
+                evidence_id=evidence_id,
+                reason_code="INVALID_LINE_RANGE",
+                detail=f"Proposed line range ({p_start}, {p_end}) does not overlap evidence item lines ({item.start_line}, {item.end_line}).",
+            )
+
     return (
         ValidatedLink(
             condition_id=condition_id,
@@ -135,7 +201,8 @@ def validate_proposed_claim(
 def link_requirements_to_evidence(
     requirements: list[Requirement],
     index: RepositoryIndex,
-    retriever: HybridRetriever,
+    retriever: HybridRetriever | None = None,
+    candidate_sets: dict[str, CandidateSet] | None = None,
 ) -> tuple[
     dict[str, CandidateSet],
     list[ValidatedLink],
@@ -153,15 +220,19 @@ def link_requirements_to_evidence(
         for cond in req.conditions:
             known_condition_ids.add(cond.id)
 
-    candidate_sets: dict[str, CandidateSet] = {}
+    retriever_inst = retriever or HybridRetriever(index)
+    all_candidate_sets: dict[str, CandidateSet] = dict(candidate_sets) if candidate_sets is not None else {}
     validated_links: list[ValidatedLink] = []
     rejected_claims: list[RejectedClaim] = []
 
     for req in requirements:
         for cond in req.conditions:
-            # 1. Retrieve ranked candidates
-            candidates = retriever.retrieve_candidates_for_condition(cond, requirement=req)
-            candidate_sets[cond.id] = candidates
+            # 1. Retrieve ranked candidates if not already provided
+            if cond.id in all_candidate_sets:
+                candidates = all_candidate_sets[cond.id]
+            else:
+                candidates = retriever_inst.retrieve_candidates_for_condition(cond, requirement=req)
+                all_candidate_sets[cond.id] = candidates
 
             # If requirement is marked ambiguous/non-testable, do not establish covering assertion links
             if req.ambiguity_blocked:
@@ -271,4 +342,4 @@ def link_requirements_to_evidence(
                 if v_link:
                     validated_links.append(v_link)
 
-    return candidate_sets, validated_links, rejected_claims
+    return all_candidate_sets, validated_links, rejected_claims

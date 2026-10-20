@@ -39,6 +39,7 @@ class Budget:
 
     # Accumulators
     calls: int = 0
+    cache_hits: int = 0
     tokens_in: int = 0
     tokens_out: int = 0
     wall_start: float = field(default_factory=time.monotonic)
@@ -82,7 +83,9 @@ class Budget:
         cache_hit: bool = False,
     ) -> None:
         """Record a completed (or cached) LLM call."""
-        if not cache_hit:
+        if cache_hit:
+            self.cache_hits += 1
+        else:
             self.calls += 1
             self.tokens_in += tokens_in
             self.tokens_out += tokens_out
@@ -102,6 +105,7 @@ class Budget:
     def to_dict(self) -> dict:
         return {
             "calls": self.calls,
+            "cache_hits": self.cache_hits,
             "tokens_in": self.tokens_in,
             "tokens_out": self.tokens_out,
             "elapsed_s": round(self.elapsed_seconds(), 2),

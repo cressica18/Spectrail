@@ -7,36 +7,33 @@ expansion, and Reciprocal Rank Fusion.
 
 from __future__ import annotations
 
-from pydantic import BaseModel, Field
-
 from backend.app.inspector.ast_inspector import RepositoryIndex
+from backend.app.limits import JobLimits, DEFAULT_LIMITS
 from backend.app.retrieval.bm25 import BM25Index, build_field_weighted_tokens
 from backend.app.retrieval.fusion import filter_and_cap_candidates, reciprocal_rank_fusion
 from backend.app.retrieval.structural import (
     score_structural_links,
     score_symbols_from_tests,
 )
-from backend.app.schemas import Condition, EvidenceItem, EvidenceKind, Requirement
+from backend.app.schemas import (
+    CandidateSet,
+    Condition,
+    EvidenceItem,
+    EvidenceKind,
+    Requirement,
+)
 
 CAP_TESTS = 6
 CAP_SYMBOLS = 5
 CAP_DOCS = 3
 
 
-class CandidateSet(BaseModel):
-    condition_id: str
-    test_ids: list[str] = Field(default_factory=list)
-    symbol_ids: list[str] = Field(default_factory=list)
-    doc_ids: list[str] = Field(default_factory=list)
-    scores: dict[str, float] = Field(default_factory=dict)
-    all_candidate_ids: list[str] = Field(default_factory=list)
-
-
 class HybridRetriever:
     """Orchestrates multi-index lexical search, AST structural expansion, and fusion."""
 
-    def __init__(self, index: RepositoryIndex) -> None:
+    def __init__(self, index: RepositoryIndex, limits: JobLimits | None = None) -> None:
         self.index = index
+        self.limits = limits or DEFAULT_LIMITS
         self.test_index = BM25Index()
         self.symbol_index = BM25Index()
         self.doc_index = BM25Index()
@@ -94,10 +91,14 @@ class HybridRetriever:
             weights=[1.0, 0.4],
         )
 
-        # 4. Filter and cap
-        capped_tests = filter_and_cap_candidates(fused_tests, cap=CAP_TESTS)
-        capped_symbols = filter_and_cap_candidates(fused_symbols, cap=CAP_SYMBOLS)
-        capped_docs = filter_and_cap_candidates(lexical_docs, cap=CAP_DOCS)
+        # 4. Filter and cap using configured job limits
+        cap_tests = getattr(self.limits, "max_candidates_tests", CAP_TESTS)
+        cap_symbols = getattr(self.limits, "max_candidates_symbols", CAP_SYMBOLS)
+        cap_docs = getattr(self.limits, "max_candidates_docs", CAP_DOCS)
+
+        capped_tests = filter_and_cap_candidates(fused_tests, cap=cap_tests)
+        capped_symbols = filter_and_cap_candidates(fused_symbols, cap=cap_symbols)
+        capped_docs = filter_and_cap_candidates(lexical_docs, cap=cap_docs)
 
         scores_map: dict[str, float] = {}
         for ev_id, score in capped_tests:
@@ -111,16 +112,23 @@ class HybridRetriever:
         symbol_ids = [s[0] for s in capped_symbols]
         doc_ids = [d[0] for d in capped_docs]
 
-        # Interleave candidates (test, symbol, doc) so both tests and symbols surface in top ranks
+        # Prioritize test and symbol candidates, then contextual docs, with deduplication
         all_ids: list[str] = []
-        max_len = max(len(test_ids), len(symbol_ids), len(doc_ids)) if (test_ids or symbol_ids or doc_ids) else 0
-        for i in range(max_len):
-            if i < len(test_ids):
+        seen: set[str] = set()
+
+        max_code_len = max(len(test_ids), len(symbol_ids)) if (test_ids or symbol_ids) else 0
+        for i in range(max_code_len):
+            if i < len(test_ids) and test_ids[i] not in seen:
                 all_ids.append(test_ids[i])
-            if i < len(symbol_ids):
+                seen.add(test_ids[i])
+            if i < len(symbol_ids) and symbol_ids[i] not in seen:
                 all_ids.append(symbol_ids[i])
-            if i < len(doc_ids):
-                all_ids.append(doc_ids[i])
+                seen.add(symbol_ids[i])
+
+        for doc_id in doc_ids:
+            if doc_id not in seen:
+                all_ids.append(doc_id)
+                seen.add(doc_id)
 
         return CandidateSet(
             condition_id=condition.id,
@@ -130,3 +138,30 @@ class HybridRetriever:
             scores=scores_map,
             all_candidate_ids=all_ids,
         )
+
+    def format_candidate_snippets(
+        self,
+        candidate_set: CandidateSet,
+        max_lines: int | None = None,
+    ) -> list[dict[str, Any]]:
+        """Return structured, bounded evidence snippets for candidate IDs."""
+        max_lines = max_lines or getattr(self.limits, "max_snippet_lines", 80)
+        results: list[dict[str, Any]] = []
+        for ev_id in candidate_set.all_candidate_ids:
+            item = self.index.items.get(ev_id)
+            if not item:
+                continue
+            content = item.content
+            lines = content.splitlines()
+            if len(lines) > max_lines:
+                content = "\n".join(lines[:max_lines]) + f"\n... [{len(lines) - max_lines} more lines]"
+            results.append({
+                "evidence_id": item.id,
+                "kind": item.kind.value,
+                "path": item.path,
+                "line_range": (item.start_line, item.end_line) if item.start_line and item.end_line else None,
+                "score": candidate_set.scores.get(item.id, 0.0),
+                "content": content,
+            })
+        return results
+

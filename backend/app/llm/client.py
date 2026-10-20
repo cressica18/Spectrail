@@ -197,7 +197,15 @@ def _call_with_retries(
 
         try:
             resp = client.chat.completions.create(**kwargs)
-            content = resp.choices[0].message.content or ""
+            choice = resp.choices[0]
+            content = choice.message.content or ""
+            finish_reason = getattr(choice, "finish_reason", None)
+            if finish_reason == "length":
+                logger.warning(
+                    "LLM response was truncated (finish_reason='length') at max_tokens=%d in stage '%s'",
+                    max_tokens,
+                    stage,
+                )
             usage = resp.usage
             tokens_in = usage.prompt_tokens if usage else 0
             tokens_out = usage.completion_tokens if usage else 0

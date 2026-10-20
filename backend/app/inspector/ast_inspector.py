@@ -305,18 +305,28 @@ def inspect_repository(repo_dir: Path) -> RepositoryIndex:
             elif fn.lower().endswith(".md") and fn.lower() not in {"license.md", "expected.md"}:
                 try:
                     doc_content = full_path.read_text(encoding="utf-8", errors="replace")
+                    doc_lines = doc_content.splitlines()
                     chunks = [c.strip() for c in doc_content.split("\n\n") if c.strip()]
+                    cur_line = 1
                     for c_idx, chunk in enumerate(chunks[:20], start=1):
+                        first_line = chunk.splitlines()[0] if chunk.splitlines() else ""
+                        for l_idx in range(cur_line - 1, len(doc_lines)):
+                            if first_line and first_line in doc_lines[l_idx]:
+                                cur_line = l_idx + 1
+                                break
+                        chunk_line_count = len(chunk.splitlines())
+                        end_line = cur_line + max(1, chunk_line_count) - 1
                         index.add_item(
                             EvidenceItem(
                                 id=f"D:{rel_path}#{c_idx}",
                                 kind=EvidenceKind.DOC,
                                 path=rel_path,
-                                start_line=1,
-                                end_line=len(chunk.splitlines()),
+                                start_line=cur_line,
+                                end_line=end_line,
                                 content=chunk[:400],
                             )
                         )
+                        cur_line = end_line + 1
                 except Exception as exc:
                     index.warnings.append(InspectionWarning(rel_path, f"Failed to read doc: {exc}"))
 

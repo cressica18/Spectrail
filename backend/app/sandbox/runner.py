@@ -156,6 +156,12 @@ def run_tests(
             )
 
         if results_file.exists():
+            if results_file.stat().st_size > limits.max_results_size_bytes:
+                return TestResults(
+                    executed=False,
+                    exec_mode="trusted_only",
+                    raw_error=f"results.json exceeds maximum allowed size ({results_file.stat().st_size} > {limits.max_results_size_bytes} bytes)",
+                )
             try:
                 with open(results_file, "r", encoding="utf-8") as f:
                     data = json.load(f)
@@ -225,6 +231,12 @@ def run_tests(
             )
 
         if results_file.exists():
+            if results_file.stat().st_size > limits.max_results_size_bytes:
+                return TestResults(
+                    executed=False,
+                    exec_mode="docker",
+                    raw_error=f"results.json exceeds maximum allowed size ({results_file.stat().st_size} > {limits.max_results_size_bytes} bytes)",
+                )
             try:
                 with open(results_file, "r", encoding="utf-8") as f:
                     data = json.load(f)

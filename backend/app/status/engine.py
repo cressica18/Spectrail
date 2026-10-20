@@ -122,8 +122,15 @@ def compute_condition_status(
         elif r.outcome == TestOutcome.FAILED:
             # Check if this failure is an assertion failure AT the linked assertion's line range
             if r.is_assertion_failure:
-                # Check line range
-                if link.line_range and r.failing_line is not None:
+                # Check that failure occurred in the test file itself, not an external fixture/helper
+                test_file = ev_key.split("::")[0].replace("\\", "/")
+                failing_f = (r.failing_file or "").replace("\\", "/")
+                if failing_f and not (failing_f.endswith(test_file) or test_file.endswith(failing_f)):
+                    unresolved_reasons.append((
+                        ReasonCode.UNV_FAILURE_AT_OTHER_ASSERTION,
+                        f"Test '{r.nodeid}' failed at assertion in external file '{r.failing_file}', outside linked test file '{test_file}'.",
+                    ))
+                elif link.line_range and r.failing_line is not None:
                     start_l, end_l = link.line_range
                     if start_l <= r.failing_line <= end_l:
                         has_failed_at_assertion = True
@@ -133,7 +140,6 @@ def compute_condition_status(
                             f"Test '{r.nodeid}' failed at assertion on line {r.failing_line}, which is outside linked assertion range [{start_l}, {end_l}].",
                         ))
                 else:
-                    # If line range not bounded, consider as failed assertion
                     has_failed_at_assertion = True
             else:
                 unresolved_reasons.append((

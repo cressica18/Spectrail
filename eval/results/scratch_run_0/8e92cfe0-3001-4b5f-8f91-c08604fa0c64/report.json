@@ -1,0 +1,761 @@
+{
+  "job_id": "8e92cfe0-3001-4b5f-8f91-c08604fa0c64",
+  "created_at": "2026-10-20T16:58:27.019577+00:00",
+  "exec_mode": "trusted_only",
+  "summary": {
+    "total_requirements": 6,
+    "verified_count": 1,
+    "failed_count": 0,
+    "unverified_count": 5,
+    "total_tests": 5,
+    "tests_passed": 1,
+    "tests_failed": 1
+  },
+  "requirements": [
+    {
+      "req_id": "REQ-001",
+      "title": "Skipped Feature Support",
+      "status": "Unverified",
+      "conditions": [
+        {
+          "condition_id": "REQ-001.C1",
+          "status": "UNRESOLVED",
+          "reason_code": "UNV_TEST_SKIPPED",
+          "evidence_ids": [
+            "T:tests/test_operations.py::test_legacy_batch"
+          ],
+          "candidate_evidence_ids": [
+            "T:tests/test_operations.py::test_legacy_batch",
+            "S:app.py::legacy_batch_operation"
+          ],
+          "explanation": "Test 'eval/cases/G02/repo/tests/test_operations.py::test_legacy_batch' was skipped."
+        }
+      ],
+      "reason_code": "UNV_TEST_SKIPPED",
+      "explanation": "Test 'eval/cases/G02/repo/tests/test_operations.py::test_legacy_batch' was skipped.",
+      "suspected_issue": null
+    },
+    {
+      "req_id": "REQ-002",
+      "title": "Fixture-dependent Integration",
+      "status": "Unverified",
+      "conditions": [
+        {
+          "condition_id": "REQ-002.C1",
+          "status": "UNRESOLVED",
+          "reason_code": "UNV_TEST_ERROR",
+          "evidence_ids": [
+            "T:tests/test_operations.py::test_db_sync"
+          ],
+          "candidate_evidence_ids": [
+            "T:tests/test_operations.py::test_db_sync",
+            "S:app.py::sync_data",
+            "T:tests/test_unimportable.py::test_cloud_sync_import",
+            "S:conftest.py::broken_db_session",
+            "T:tests/test_operations.py::test_calculate_metric_type_error",
+            "S:app.py::calculate_metric"
+          ],
+          "explanation": "Test 'eval/cases/G02/repo/tests/test_operations.py::test_db_sync' encountered an execution error."
+        }
+      ],
+      "reason_code": "UNV_TEST_ERROR",
+      "explanation": "Test 'eval/cases/G02/repo/tests/test_operations.py::test_db_sync' encountered an execution error.",
+      "suspected_issue": null
+    },
+    {
+      "req_id": "REQ-003",
+      "title": "Type-safe Metric Calculation",
+      "status": "Unverified",
+      "conditions": [
+        {
+          "condition_id": "REQ-003.C1",
+          "status": "UNRESOLVED",
+          "reason_code": "UNV_NON_ASSERTION_FAILURE",
+          "evidence_ids": [
+            "T:tests/test_operations.py::test_calculate_metric_type_error"
+          ],
+          "candidate_evidence_ids": [
+            "T:tests/test_operations.py::test_calculate_metric_type_error",
+            "S:app.py::calculate_metric"
+          ],
+          "explanation": "Test 'eval/cases/G02/repo/tests/test_operations.py::test_calculate_metric_type_error' failed with non-assertion exception (TypeError): TypeError: unsupported operand type(s) for +: 'int' and 'str'"
+        }
+      ],
+      "reason_code": "UNV_NON_ASSERTION_FAILURE",
+      "explanation": "Test 'eval/cases/G02/repo/tests/test_operations.py::test_calculate_metric_type_error' failed with non-assertion exception (TypeError): TypeError: unsupported operand type(s) for +: 'int' and 'str'",
+      "suspected_issue": null
+    },
+    {
+      "req_id": "REQ-004",
+      "title": "Responsive Computation Limits",
+      "status": "Unverified",
+      "conditions": [
+        {
+          "condition_id": "REQ-004.C1",
+          "status": "UNRESOLVED",
+          "reason_code": "UNV_TEST_TIMEOUT",
+          "evidence_ids": [
+            "T:tests/test_operations.py::test_computation_timeout"
+          ],
+          "candidate_evidence_ids": [
+            "T:tests/test_operations.py::test_computation_timeout",
+            "S:app.py::execute_slow",
+            "T:tests/test_operations.py::test_calculate_metric_type_error",
+            "S:app.py::calculate_metric"
+          ],
+          "explanation": "Test 'eval/cases/G02/repo/tests/test_operations.py::test_computation_timeout' timed out."
+        }
+      ],
+      "reason_code": "UNV_TEST_TIMEOUT",
+      "explanation": "Test 'eval/cases/G02/repo/tests/test_operations.py::test_computation_timeout' timed out.",
+      "suspected_issue": null
+    },
+    {
+      "req_id": "REQ-005",
+      "title": "External Integration Loading",
+      "status": "Unverified",
+      "conditions": [
+        {
+          "condition_id": "REQ-005.C1",
+          "status": "UNRESOLVED",
+          "reason_code": "UNV_NO_COVERING_TEST",
+          "evidence_ids": [
+            "S:app.py::calculate_metric"
+          ],
+          "candidate_evidence_ids": [
+            "T:tests/test_unimportable.py::test_cloud_sync_import",
+            "S:app.py::calculate_metric",
+            "T:tests/test_operations.py::test_calculate_metric_type_error"
+          ],
+          "explanation": "No covering test with a validated assertion was linked to this condition."
+        }
+      ],
+      "reason_code": "UNV_NO_COVERING_TEST",
+      "explanation": "No covering test with a validated assertion was linked to this condition.",
+      "suspected_issue": null
+    },
+    {
+      "req_id": "REQ-006",
+      "title": "Health Ping Response",
+      "status": "Verified",
+      "conditions": [
+        {
+          "condition_id": "REQ-006.C1",
+          "status": "PASSED",
+          "reason_code": null,
+          "evidence_ids": [
+            "T:tests/test_operations.py::test_ping_control"
+          ],
+          "candidate_evidence_ids": [
+            "T:tests/test_operations.py::test_ping_control",
+            "S:app.py::ping",
+            "T:tests/test_operations.py::test_calculate_metric_type_error",
+            "S:app.py::calculate_metric"
+          ],
+          "explanation": "All linked covering tests passed in sandbox execution."
+        }
+      ],
+      "reason_code": null,
+      "explanation": "All acceptance conditions have verified passing test evidence.",
+      "suspected_issue": null
+    }
+  ],
+  "test_results": {
+    "executed": true,
+    "exec_mode": "trusted_only",
+    "total": 5,
+    "passed": 1,
+    "failed": 1,
+    "errors": 2,
+    "skipped": 1,
+    "items": [
+      {
+        "nodeid": "eval/cases/G02/repo/tests/test_operations.py::test_legacy_batch",
+        "outcome": "skipped",
+        "phase": "setup",
+        "exc_type": null,
+        "is_assertion_failure": false,
+        "failing_file": null,
+        "failing_line": null,
+        "message_tail": null,
+        "duration": 0.0001
+      },
+      {
+        "nodeid": "eval/cases/G02/repo/tests/test_operations.py::test_db_sync",
+        "outcome": "error",
+        "phase": "setup",
+        "exc_type": "E   RuntimeError",
+        "is_assertion_failure": false,
+        "failing_file": "/Users/dell/Documents/Spectrail/eval/cases/G02/repo/conftest.py",
+        "failing_line": 11,
+        "message_tail": "RuntimeError: Database connection failed during fixture initialization",
+        "duration": 0.0001
+      },
+      {
+        "nodeid": "eval/cases/G02/repo/tests/test_operations.py::test_calculate_metric_type_error",
+        "outcome": "failed",
+        "phase": "call",
+        "exc_type": "TypeError",
+        "is_assertion_failure": false,
+        "failing_file": "/Users/dell/Documents/Spectrail/eval/cases/G02/repo/app.py",
+        "failing_line": 17,
+        "message_tail": "TypeError: unsupported operand type(s) for +: 'int' and 'str'",
+        "duration": 0.0001
+      },
+      {
+        "nodeid": "eval/cases/G02/repo/tests/test_operations.py::test_computation_timeout",
+        "outcome": "timeout",
+        "phase": "call",
+        "exc_type": "TimeoutError",
+        "is_assertion_failure": false,
+        "failing_file": null,
+        "failing_line": null,
+        "message_tail": null,
+        "duration": 0.0
+      },
+      {
+        "nodeid": "eval/cases/G02/repo/tests/test_operations.py::test_ping_control",
+        "outcome": "passed",
+        "phase": "call",
+        "exc_type": null,
+        "is_assertion_failure": false,
+        "failing_file": null,
+        "failing_line": null,
+        "message_tail": null,
+        "duration": 0.0
+      }
+    ],
+    "collection_errors": [
+      "eval/cases/G02/repo/tests/test_unimportable.py: ImportError while importing test module '/Users/dell/Documents/Spectrail/eval/cases/G02/repo/tests/test_unimportable.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/Library/Frameworks/Python.framework/Versions/3.14/lib/python3.14/importlib/__init__.py:88: in impo"
+    ],
+    "raw_error": null
+  },
+  "evidence_items": [
+    {
+      "id": "F:conftest.py",
+      "kind": "file",
+      "path": "conftest.py",
+      "qualname": null,
+      "start_line": null,
+      "end_line": null,
+      "content": "File: conftest.py",
+      "assertions": [],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [],
+      "string_literals": [],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "S:conftest.py::broken_db_session",
+      "kind": "symbol",
+      "path": "conftest.py",
+      "qualname": "broken_db_session",
+      "start_line": 9,
+      "end_line": 11,
+      "content": "def broken_db_session():\n    \"\"\"Fixture that deliberately raises an error during setup to test UNV_TEST_ERROR.\"\"\"\n    raise RuntimeError(\"Database connection failed during fixture initialization\")",
+      "assertions": [],
+      "docstring": "Fixture that deliberately raises an error during setup to test UNV_TEST_ERROR.",
+      "decorators": [
+        "pytest.fixture"
+      ],
+      "called_names": [
+        "RuntimeError"
+      ],
+      "string_literals": [
+        "Database connection failed during fixture initialization",
+        "Fixture that deliberately raises an error during setup to test UNV_TEST_ERROR."
+      ],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "F:app.py",
+      "kind": "file",
+      "path": "app.py",
+      "qualname": null,
+      "start_line": null,
+      "end_line": null,
+      "content": "File: app.py",
+      "assertions": [],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [],
+      "string_literals": [],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "S:app.py::legacy_batch_operation",
+      "kind": "symbol",
+      "path": "app.py",
+      "qualname": "legacy_batch_operation",
+      "start_line": 5,
+      "end_line": 7,
+      "content": "def legacy_batch_operation():\n    \"\"\"Archive cleanup task.\"\"\"\n    return {\"archived\": True}",
+      "assertions": [],
+      "docstring": "Archive cleanup task.",
+      "decorators": [],
+      "called_names": [],
+      "string_literals": [
+        "Archive cleanup task.",
+        "archived"
+      ],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "S:app.py::sync_data",
+      "kind": "symbol",
+      "path": "app.py",
+      "qualname": "sync_data",
+      "start_line": 10,
+      "end_line": 12,
+      "content": "def sync_data(session):\n    \"\"\"Database sync task requiring a valid session.\"\"\"\n    return {\"synced\": True}",
+      "assertions": [],
+      "docstring": "Database sync task requiring a valid session.",
+      "decorators": [],
+      "called_names": [],
+      "string_literals": [
+        "Database sync task requiring a valid session.",
+        "synced"
+      ],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "S:app.py::calculate_metric",
+      "kind": "symbol",
+      "path": "app.py",
+      "qualname": "calculate_metric",
+      "start_line": 15,
+      "end_line": 17,
+      "content": "def calculate_metric(base, factor):\n    \"\"\"Calculate metric by adding base and factor. Raises TypeError if factor is wrong type.\"\"\"\n    return base + factor",
+      "assertions": [],
+      "docstring": "Calculate metric by adding base and factor. Raises TypeError if factor is wrong type.",
+      "decorators": [],
+      "called_names": [],
+      "string_literals": [
+        "Calculate metric by adding base and factor. Raises TypeError if factor is wrong type."
+      ],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "S:app.py::execute_slow",
+      "kind": "symbol",
+      "path": "app.py",
+      "qualname": "execute_slow",
+      "start_line": 20,
+      "end_line": 22,
+      "content": "def execute_slow():\n    \"\"\"Simulates a task exceeding execution time limit.\"\"\"\n    raise TimeoutError(\"Test execution exceeded 15.0s time limit\")",
+      "assertions": [],
+      "docstring": "Simulates a task exceeding execution time limit.",
+      "decorators": [],
+      "called_names": [
+        "TimeoutError"
+      ],
+      "string_literals": [
+        "Simulates a task exceeding execution time limit.",
+        "Test execution exceeded 15.0s time limit"
+      ],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "S:app.py::ping",
+      "kind": "symbol",
+      "path": "app.py",
+      "qualname": "ping",
+      "start_line": 25,
+      "end_line": 27,
+      "content": "def ping():\n    \"\"\"Health check ping.\"\"\"\n    return \"pong\"",
+      "assertions": [],
+      "docstring": "Health check ping.",
+      "decorators": [],
+      "called_names": [],
+      "string_literals": [
+        "Health check ping.",
+        "pong"
+      ],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "F:tests/test_operations.py",
+      "kind": "file",
+      "path": "tests/test_operations.py",
+      "qualname": null,
+      "start_line": null,
+      "end_line": null,
+      "content": "File: tests/test_operations.py",
+      "assertions": [],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [],
+      "string_literals": [],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "T:tests/test_operations.py::test_legacy_batch",
+      "kind": "test",
+      "path": "tests/test_operations.py",
+      "qualname": "test_legacy_batch",
+      "start_line": 6,
+      "end_line": 8,
+      "content": "def test_legacy_batch():\n    res = legacy_batch_operation()\n    assert res[\"archived\"] is True",
+      "assertions": [
+        {
+          "line": 8,
+          "end_line": 8,
+          "source": "assert res[\"archived\"] is True",
+          "quote": "assert res[\"archived\"] is True"
+        }
+      ],
+      "docstring": null,
+      "decorators": [
+        "pytest.mark.skip(reason='Legacy batch processing is currently disabled')"
+      ],
+      "called_names": [
+        "legacy_batch_operation",
+        "skip"
+      ],
+      "string_literals": [
+        "Legacy batch processing is currently disabled",
+        "archived"
+      ],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "T:tests/test_operations.py::test_db_sync",
+      "kind": "test",
+      "path": "tests/test_operations.py",
+      "qualname": "test_db_sync",
+      "start_line": 11,
+      "end_line": 13,
+      "content": "def test_db_sync(broken_db_session):\n    res = sync_data(broken_db_session)\n    assert res[\"synced\"] is True",
+      "assertions": [
+        {
+          "line": 13,
+          "end_line": 13,
+          "source": "assert res[\"synced\"] is True",
+          "quote": "assert res[\"synced\"] is True"
+        }
+      ],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [
+        "sync_data"
+      ],
+      "string_literals": [
+        "synced"
+      ],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "T:tests/test_operations.py::test_calculate_metric_type_error",
+      "kind": "test",
+      "path": "tests/test_operations.py",
+      "qualname": "test_calculate_metric_type_error",
+      "start_line": 16,
+      "end_line": 19,
+      "content": "def test_calculate_metric_type_error():\n    # Calling calculate_metric with mismatched types raises TypeError at call time\n    res = calculate_metric(10, \"invalid_factor\")\n    assert res == 10",
+      "assertions": [
+        {
+          "line": 19,
+          "end_line": 19,
+          "source": "assert res == 10",
+          "quote": "assert res == 10"
+        }
+      ],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [
+        "calculate_metric"
+      ],
+      "string_literals": [
+        "invalid_factor"
+      ],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "T:tests/test_operations.py::test_computation_timeout",
+      "kind": "test",
+      "path": "tests/test_operations.py",
+      "qualname": "test_computation_timeout",
+      "start_line": 22,
+      "end_line": 25,
+      "content": "def test_computation_timeout():\n    # Simulates test execution exceeding time limit\n    res = execute_slow()\n    assert res == 42",
+      "assertions": [
+        {
+          "line": 25,
+          "end_line": 25,
+          "source": "assert res == 42",
+          "quote": "assert res == 42"
+        }
+      ],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [
+        "execute_slow"
+      ],
+      "string_literals": [],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "T:tests/test_operations.py::test_ping_control",
+      "kind": "test",
+      "path": "tests/test_operations.py",
+      "qualname": "test_ping_control",
+      "start_line": 28,
+      "end_line": 30,
+      "content": "def test_ping_control():\n    res = ping()\n    assert res == \"pong\"",
+      "assertions": [
+        {
+          "line": 30,
+          "end_line": 30,
+          "source": "assert res == \"pong\"",
+          "quote": "assert res == \"pong\""
+        }
+      ],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [
+        "ping"
+      ],
+      "string_literals": [
+        "pong"
+      ],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "F:tests/test_unimportable.py",
+      "kind": "file",
+      "path": "tests/test_unimportable.py",
+      "qualname": null,
+      "start_line": null,
+      "end_line": null,
+      "content": "File: tests/test_unimportable.py",
+      "assertions": [],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [],
+      "string_literals": [],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "T:tests/test_unimportable.py::test_cloud_sync_import",
+      "kind": "test",
+      "path": "tests/test_unimportable.py",
+      "qualname": "test_cloud_sync_import",
+      "start_line": 5,
+      "end_line": 6,
+      "content": "def test_cloud_sync_import():\n    assert True",
+      "assertions": [
+        {
+          "line": 6,
+          "end_line": 6,
+          "source": "assert True",
+          "quote": "assert True"
+        }
+      ],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [],
+      "string_literals": [],
+      "http_endpoints": [],
+      "http_status_codes": []
+    }
+  ],
+  "candidate_sets": {
+    "REQ-001.C1": [
+      "T:tests/test_operations.py::test_legacy_batch",
+      "S:app.py::legacy_batch_operation"
+    ],
+    "REQ-002.C1": [
+      "T:tests/test_operations.py::test_db_sync",
+      "S:app.py::sync_data",
+      "T:tests/test_unimportable.py::test_cloud_sync_import",
+      "S:conftest.py::broken_db_session",
+      "T:tests/test_operations.py::test_calculate_metric_type_error",
+      "S:app.py::calculate_metric"
+    ],
+    "REQ-003.C1": [
+      "T:tests/test_operations.py::test_calculate_metric_type_error",
+      "S:app.py::calculate_metric"
+    ],
+    "REQ-004.C1": [
+      "T:tests/test_operations.py::test_computation_timeout",
+      "S:app.py::execute_slow",
+      "T:tests/test_operations.py::test_calculate_metric_type_error",
+      "S:app.py::calculate_metric"
+    ],
+    "REQ-005.C1": [
+      "T:tests/test_unimportable.py::test_cloud_sync_import",
+      "S:app.py::calculate_metric",
+      "T:tests/test_operations.py::test_calculate_metric_type_error"
+    ],
+    "REQ-006.C1": [
+      "T:tests/test_operations.py::test_ping_control",
+      "S:app.py::ping",
+      "T:tests/test_operations.py::test_calculate_metric_type_error",
+      "S:app.py::calculate_metric"
+    ]
+  },
+  "validated_links": [
+    {
+      "condition_id": "REQ-001.C1",
+      "evidence_id": "T:tests/test_operations.py::test_legacy_batch",
+      "relation": "asserts",
+      "assertion_quote": "assert res[\"archived\"] is True",
+      "line_range": [
+        8,
+        8
+      ]
+    },
+    {
+      "condition_id": "REQ-001.C1",
+      "evidence_id": "S:app.py::legacy_batch_operation",
+      "relation": "context",
+      "assertion_quote": null,
+      "line_range": [
+        5,
+        7
+      ]
+    },
+    {
+      "condition_id": "REQ-002.C1",
+      "evidence_id": "T:tests/test_operations.py::test_db_sync",
+      "relation": "asserts",
+      "assertion_quote": "assert res[\"synced\"] is True",
+      "line_range": [
+        13,
+        13
+      ]
+    },
+    {
+      "condition_id": "REQ-002.C1",
+      "evidence_id": "S:app.py::sync_data",
+      "relation": "context",
+      "assertion_quote": null,
+      "line_range": [
+        10,
+        12
+      ]
+    },
+    {
+      "condition_id": "REQ-002.C1",
+      "evidence_id": "S:conftest.py::broken_db_session",
+      "relation": "context",
+      "assertion_quote": null,
+      "line_range": [
+        9,
+        11
+      ]
+    },
+    {
+      "condition_id": "REQ-003.C1",
+      "evidence_id": "T:tests/test_operations.py::test_calculate_metric_type_error",
+      "relation": "asserts",
+      "assertion_quote": "assert res == 10",
+      "line_range": [
+        19,
+        19
+      ]
+    },
+    {
+      "condition_id": "REQ-003.C1",
+      "evidence_id": "S:app.py::calculate_metric",
+      "relation": "context",
+      "assertion_quote": null,
+      "line_range": [
+        15,
+        17
+      ]
+    },
+    {
+      "condition_id": "REQ-004.C1",
+      "evidence_id": "T:tests/test_operations.py::test_computation_timeout",
+      "relation": "asserts",
+      "assertion_quote": "assert res == 42",
+      "line_range": [
+        25,
+        25
+      ]
+    },
+    {
+      "condition_id": "REQ-004.C1",
+      "evidence_id": "S:app.py::execute_slow",
+      "relation": "context",
+      "assertion_quote": null,
+      "line_range": [
+        20,
+        22
+      ]
+    },
+    {
+      "condition_id": "REQ-004.C1",
+      "evidence_id": "S:app.py::calculate_metric",
+      "relation": "context",
+      "assertion_quote": null,
+      "line_range": [
+        15,
+        17
+      ]
+    },
+    {
+      "condition_id": "REQ-005.C1",
+      "evidence_id": "S:app.py::calculate_metric",
+      "relation": "context",
+      "assertion_quote": null,
+      "line_range": [
+        15,
+        17
+      ]
+    },
+    {
+      "condition_id": "REQ-006.C1",
+      "evidence_id": "T:tests/test_operations.py::test_ping_control",
+      "relation": "asserts",
+      "assertion_quote": "assert res == \"pong\"",
+      "line_range": [
+        30,
+        30
+      ]
+    },
+    {
+      "condition_id": "REQ-006.C1",
+      "evidence_id": "S:app.py::ping",
+      "relation": "context",
+      "assertion_quote": null,
+      "line_range": [
+        25,
+        27
+      ]
+    },
+    {
+      "condition_id": "REQ-006.C1",
+      "evidence_id": "S:app.py::calculate_metric",
+      "relation": "context",
+      "assertion_quote": null,
+      "line_range": [
+        15,
+        17
+      ]
+    }
+  ],
+  "rejected_claims": [],
+  "limitations": [
+    "Verification statuses reflect static AST analysis and sandboxed test execution.",
+    "Helper-function assertions outside test functions are not traced.",
+    "Untested quality/performance statements remain Unverified."
+  ]
+}

@@ -23,6 +23,18 @@ class JobLimits(BaseModel):
     )
     max_requirements_size_bytes: int = Field(default=1024 * 1024, description="Max 1 MB requirements file")
 
+    # Retrieval caps & limits
+    max_candidates_tests: int = Field(default=6, description="Max test candidates per condition")
+    max_candidates_symbols: int = Field(default=5, description="Max symbol candidates per condition")
+    max_candidates_docs: int = Field(default=3, description="Max doc candidates per condition")
+    max_total_retrieval_items: int = Field(default=400, description="Total retrieval items sent per job")
+    max_snippet_lines: int = Field(default=80, description="Max lines for bounded code snippets")
+
+    # LLM limits
+    max_llm_calls: int = Field(default=30, description="Total LLM calls per job")
+    max_tokens_in: int = Field(default=150_000, description="Max input tokens per job")
+    max_tokens_out: int = Field(default=40_000, description="Max output tokens per job")
+
     # Execution limits
     test_timeout_seconds: float = Field(default=15.0, description="Max execution time per pytest suite")
     max_job_duration_seconds: float = Field(default=60.0, description="Max wall-clock job duration")
