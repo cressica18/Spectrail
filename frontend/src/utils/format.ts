@@ -101,7 +101,9 @@ export function conditionStatusColorClasses(status: ConditionStatus): string {
 
 export function formatDate(iso: string): string {
   try {
-    return new Date(iso).toLocaleString(undefined, {
+    const d = new Date(iso)
+    if (Number.isNaN(d.getTime())) return iso
+    return d.toLocaleString(undefined, {
       dateStyle: 'medium',
       timeStyle: 'short',
     })

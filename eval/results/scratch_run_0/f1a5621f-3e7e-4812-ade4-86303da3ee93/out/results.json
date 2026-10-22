@@ -1,0 +1,77 @@
+{
+  "executed": true,
+  "total": 6,
+  "passed": 5,
+  "failed": 1,
+  "errors": 0,
+  "skipped": 0,
+  "items": [
+    {
+      "nodeid": "eval/cases/G03/repo/tests/test_weak.py::test_token_weak_assert",
+      "outcome": "passed",
+      "phase": "call",
+      "exc_type": null,
+      "is_assertion_failure": false,
+      "failing_file": null,
+      "failing_line": null,
+      "message_tail": null,
+      "duration": 0.0001
+    },
+    {
+      "nodeid": "eval/cases/G03/repo/tests/test_weak.py::test_register_user_wrong_endpoint",
+      "outcome": "passed",
+      "phase": "call",
+      "exc_type": null,
+      "is_assertion_failure": false,
+      "failing_file": null,
+      "failing_line": null,
+      "message_tail": null,
+      "duration": 0.0
+    },
+    {
+      "nodeid": "eval/cases/G03/repo/tests/test_weak.py::test_calculate_tax_control",
+      "outcome": "passed",
+      "phase": "call",
+      "exc_type": null,
+      "is_assertion_failure": false,
+      "failing_file": null,
+      "failing_line": null,
+      "message_tail": null,
+      "duration": 0.0
+    },
+    {
+      "nodeid": "eval/cases/G03/repo/tests/test_weak.py::test_mfa_key_success",
+      "outcome": "passed",
+      "phase": "call",
+      "exc_type": null,
+      "is_assertion_failure": false,
+      "failing_file": null,
+      "failing_line": null,
+      "message_tail": null,
+      "duration": 0.0
+    },
+    {
+      "nodeid": "eval/cases/G03/repo/tests/test_weak.py::test_cancel_releases_inventory",
+      "outcome": "passed",
+      "phase": "call",
+      "exc_type": null,
+      "is_assertion_failure": false,
+      "failing_file": null,
+      "failing_line": null,
+      "message_tail": null,
+      "duration": 0.0
+    },
+    {
+      "nodeid": "eval/cases/G03/repo/tests/test_weak.py::test_cancel_prevents_fulfillment",
+      "outcome": "failed",
+      "phase": "call",
+      "exc_type": "AssertionError",
+      "is_assertion_failure": true,
+      "failing_file": "/Users/dell/Documents/Spectrail/eval/cases/G03/repo/tests/test_weak.py",
+      "failing_line": 46,
+      "message_tail": "assert 200 == 400",
+      "duration": 0.0001
+    }
+  ],
+  "collection_errors": []
+}

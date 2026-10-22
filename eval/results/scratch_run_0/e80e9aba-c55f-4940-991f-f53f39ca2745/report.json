@@ -1,0 +1,428 @@
+{
+  "job_id": "e80e9aba-c55f-4940-991f-f53f39ca2745",
+  "created_at": "2026-10-22T21:55:39.903906+00:00",
+  "exec_mode": "trusted_only",
+  "summary": {
+    "total_requirements": 4,
+    "verified_count": 1,
+    "failed_count": 0,
+    "unverified_count": 3,
+    "total_tests": 1,
+    "tests_passed": 1,
+    "tests_failed": 0
+  },
+  "requirements": [
+    {
+      "req_id": "REQ-001",
+      "title": "Intuitive User Interface",
+      "status": "Unverified",
+      "conditions": [
+        {
+          "condition_id": "REQ-001.C1",
+          "status": "UNRESOLVED",
+          "reason_code": "UNV_NOT_TESTABLE",
+          "evidence_ids": [
+            "S:app.py::render_ui",
+            "S:app.py::handle_error"
+          ],
+          "candidate_evidence_ids": [
+            "S:app.py::render_ui",
+            "S:app.py::handle_error",
+            "S:app.py::execute_query"
+          ],
+          "explanation": "Condition is flagged as subjective, non-measurable, or non-verifiable."
+        }
+      ],
+      "reason_code": "UNV_NOT_TESTABLE",
+      "explanation": "Contains subjective, non-measurable quality criteria",
+      "suspected_issue": null
+    },
+    {
+      "req_id": "REQ-002",
+      "title": "Graceful Error Handling",
+      "status": "Unverified",
+      "conditions": [
+        {
+          "condition_id": "REQ-002.C1",
+          "status": "UNRESOLVED",
+          "reason_code": "UNV_NOT_TESTABLE",
+          "evidence_ids": [
+            "S:app.py::handle_error"
+          ],
+          "candidate_evidence_ids": [
+            "S:app.py::handle_error"
+          ],
+          "explanation": "Condition is flagged as subjective, non-measurable, or non-verifiable."
+        }
+      ],
+      "reason_code": "UNV_NOT_TESTABLE",
+      "explanation": "Contains subjective, non-measurable quality criteria",
+      "suspected_issue": null
+    },
+    {
+      "req_id": "REQ-003",
+      "title": "High Performance Query Latency",
+      "status": "Unverified",
+      "conditions": [
+        {
+          "condition_id": "REQ-003.C1",
+          "status": "UNRESOLVED",
+          "reason_code": "UNV_NOT_TESTABLE",
+          "evidence_ids": [
+            "S:app.py::execute_query",
+            "S:app.py::render_ui"
+          ],
+          "candidate_evidence_ids": [
+            "T:tests/test_ambiguous.py::test_health_check_passes",
+            "S:app.py::execute_query",
+            "S:app.py::render_ui",
+            "S:app.py::get_health"
+          ],
+          "explanation": "Condition is flagged as subjective, non-measurable, or non-verifiable."
+        }
+      ],
+      "reason_code": "UNV_NOT_TESTABLE",
+      "explanation": "Contains subjective, non-measurable quality criteria",
+      "suspected_issue": null
+    },
+    {
+      "req_id": "REQ-004",
+      "title": "Health Check Response",
+      "status": "Verified",
+      "conditions": [
+        {
+          "condition_id": "REQ-004.C1",
+          "status": "PASSED",
+          "reason_code": null,
+          "evidence_ids": [
+            "T:tests/test_ambiguous.py::test_health_check_passes"
+          ],
+          "candidate_evidence_ids": [
+            "T:tests/test_ambiguous.py::test_health_check_passes",
+            "S:app.py::get_health",
+            "S:app.py::handle_error",
+            "S:app.py::execute_query"
+          ],
+          "explanation": "All linked covering tests passed in sandbox execution."
+        }
+      ],
+      "reason_code": null,
+      "explanation": "All acceptance conditions have verified passing test evidence.",
+      "suspected_issue": null
+    }
+  ],
+  "test_results": {
+    "executed": true,
+    "exec_mode": "trusted_only",
+    "total": 1,
+    "passed": 1,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "items": [
+      {
+        "nodeid": "eval/cases/G04/repo/tests/test_ambiguous.py::test_health_check_passes",
+        "outcome": "passed",
+        "phase": "call",
+        "exc_type": null,
+        "is_assertion_failure": false,
+        "failing_file": null,
+        "failing_line": null,
+        "message_tail": null,
+        "duration": 0.0001
+      }
+    ],
+    "collection_errors": [],
+    "raw_error": null
+  },
+  "evidence_items": [
+    {
+      "id": "F:conftest.py",
+      "kind": "file",
+      "path": "conftest.py",
+      "qualname": null,
+      "start_line": null,
+      "end_line": null,
+      "content": "File: conftest.py",
+      "assertions": [],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [],
+      "string_literals": [],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "F:app.py",
+      "kind": "file",
+      "path": "app.py",
+      "qualname": null,
+      "start_line": null,
+      "end_line": null,
+      "content": "File: app.py",
+      "assertions": [],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [],
+      "string_literals": [],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "S:app.py::render_ui",
+      "kind": "symbol",
+      "path": "app.py",
+      "qualname": "render_ui",
+      "start_line": 5,
+      "end_line": 7,
+      "content": "def render_ui():\n    \"\"\"Renders user interface markup.\"\"\"\n    return \"<div>Clean Modern UI</div>\"",
+      "assertions": [],
+      "docstring": "Renders user interface markup.",
+      "decorators": [],
+      "called_names": [],
+      "string_literals": [
+        "<div>Clean Modern UI</div>",
+        "Renders user interface markup."
+      ],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "S:app.py::handle_error",
+      "kind": "symbol",
+      "path": "app.py",
+      "qualname": "handle_error",
+      "start_line": 10,
+      "end_line": 12,
+      "content": "def handle_error(exc: Exception):\n    \"\"\"Logs error and returns friendly response.\"\"\"\n    return {\"error\": \"Internal Error\", \"code\": 500}",
+      "assertions": [],
+      "docstring": "Logs error and returns friendly response.",
+      "decorators": [],
+      "called_names": [],
+      "string_literals": [
+        "Internal Error",
+        "Logs error and returns friendly response.",
+        "code",
+        "error"
+      ],
+      "http_endpoints": [],
+      "http_status_codes": [
+        500
+      ]
+    },
+    {
+      "id": "S:app.py::execute_query",
+      "kind": "symbol",
+      "path": "app.py",
+      "qualname": "execute_query",
+      "start_line": 15,
+      "end_line": 17,
+      "content": "def execute_query(q: str):\n    \"\"\"Executes query and returns data.\"\"\"\n    return [{\"id\": 1, \"name\": \"Item\"}]",
+      "assertions": [],
+      "docstring": "Executes query and returns data.",
+      "decorators": [],
+      "called_names": [],
+      "string_literals": [
+        "Executes query and returns data.",
+        "Item",
+        "id",
+        "name"
+      ],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "S:app.py::get_health",
+      "kind": "symbol",
+      "path": "app.py",
+      "qualname": "get_health",
+      "start_line": 20,
+      "end_line": 22,
+      "content": "def get_health():\n    \"\"\"Returns service health status.\"\"\"\n    return {\"status\": \"ok\", \"status_code\": 200}",
+      "assertions": [],
+      "docstring": "Returns service health status.",
+      "decorators": [],
+      "called_names": [],
+      "string_literals": [
+        "Returns service health status.",
+        "ok",
+        "status",
+        "status_code"
+      ],
+      "http_endpoints": [],
+      "http_status_codes": [
+        200
+      ]
+    },
+    {
+      "id": "F:tests/test_ambiguous.py",
+      "kind": "file",
+      "path": "tests/test_ambiguous.py",
+      "qualname": null,
+      "start_line": null,
+      "end_line": null,
+      "content": "File: tests/test_ambiguous.py",
+      "assertions": [],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [],
+      "string_literals": [],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "T:tests/test_ambiguous.py::test_health_check_passes",
+      "kind": "test",
+      "path": "tests/test_ambiguous.py",
+      "qualname": "test_health_check_passes",
+      "start_line": 4,
+      "end_line": 7,
+      "content": "def test_health_check_passes():\n    res = get_health()\n    assert res[\"status_code\"] == 200\n    assert res[\"status\"] == \"ok\"",
+      "assertions": [
+        {
+          "line": 6,
+          "end_line": 6,
+          "source": "assert res[\"status_code\"] == 200",
+          "quote": "assert res[\"status_code\"] == 200"
+        },
+        {
+          "line": 7,
+          "end_line": 7,
+          "source": "assert res[\"status\"] == \"ok\"",
+          "quote": "assert res[\"status\"] == \"ok\""
+        }
+      ],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [
+        "get_health"
+      ],
+      "string_literals": [
+        "ok",
+        "status",
+        "status_code"
+      ],
+      "http_endpoints": [],
+      "http_status_codes": [
+        200
+      ]
+    }
+  ],
+  "candidate_sets": {
+    "REQ-001.C1": [
+      "S:app.py::render_ui",
+      "S:app.py::handle_error",
+      "S:app.py::execute_query"
+    ],
+    "REQ-002.C1": [
+      "S:app.py::handle_error"
+    ],
+    "REQ-003.C1": [
+      "T:tests/test_ambiguous.py::test_health_check_passes",
+      "S:app.py::execute_query",
+      "S:app.py::render_ui",
+      "S:app.py::get_health"
+    ],
+    "REQ-004.C1": [
+      "T:tests/test_ambiguous.py::test_health_check_passes",
+      "S:app.py::get_health",
+      "S:app.py::handle_error",
+      "S:app.py::execute_query"
+    ]
+  },
+  "validated_links": [
+    {
+      "condition_id": "REQ-001.C1",
+      "evidence_id": "S:app.py::render_ui",
+      "relation": "context",
+      "assertion_quote": null,
+      "line_range": [
+        5,
+        7
+      ]
+    },
+    {
+      "condition_id": "REQ-001.C1",
+      "evidence_id": "S:app.py::handle_error",
+      "relation": "context",
+      "assertion_quote": null,
+      "line_range": [
+        10,
+        12
+      ]
+    },
+    {
+      "condition_id": "REQ-002.C1",
+      "evidence_id": "S:app.py::handle_error",
+      "relation": "context",
+      "assertion_quote": null,
+      "line_range": [
+        10,
+        12
+      ]
+    },
+    {
+      "condition_id": "REQ-003.C1",
+      "evidence_id": "S:app.py::execute_query",
+      "relation": "context",
+      "assertion_quote": null,
+      "line_range": [
+        15,
+        17
+      ]
+    },
+    {
+      "condition_id": "REQ-003.C1",
+      "evidence_id": "S:app.py::render_ui",
+      "relation": "context",
+      "assertion_quote": null,
+      "line_range": [
+        5,
+        7
+      ]
+    },
+    {
+      "condition_id": "REQ-004.C1",
+      "evidence_id": "T:tests/test_ambiguous.py::test_health_check_passes",
+      "relation": "asserts",
+      "assertion_quote": "assert res[\"status_code\"] == 200",
+      "line_range": [
+        6,
+        6
+      ]
+    },
+    {
+      "condition_id": "REQ-004.C1",
+      "evidence_id": "S:app.py::get_health",
+      "relation": "context",
+      "assertion_quote": null,
+      "line_range": [
+        20,
+        22
+      ]
+    },
+    {
+      "condition_id": "REQ-004.C1",
+      "evidence_id": "S:app.py::handle_error",
+      "relation": "context",
+      "assertion_quote": null,
+      "line_range": [
+        10,
+        12
+      ]
+    }
+  ],
+  "rejected_claims": [],
+  "limitations": [
+    "Verification statuses reflect static AST analysis and sandboxed test execution.",
+    "Helper-function assertions outside test functions are not extracted.",
+    "Untested quality/performance statements remain Unverified.",
+    "Execution mode: trusted_only.",
+    "Pipeline encountered 1 error(s) — see trace for details."
+  ],
+  "investigation_termination_reason": "baseline_no_investigations",
+  "investigation_iterations": 0,
+  "investigation_requests_accepted": 0,
+  "investigation_requests_duplicate": 0,
+  "investigation_requests_invalid": 0
+}

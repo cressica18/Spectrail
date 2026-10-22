@@ -23,6 +23,7 @@ import type {
   Report,
   RequirementStatus,
   RequirementVerification,
+  TestResults,
   TraceEvent,
 } from '../types/api'
 import { formatDate, reasonLabel } from '../utils/format'
@@ -482,8 +483,6 @@ export function ResultsPage({ jobId, onReset }: Props) {
 // ---------------------------------------------------------------------------
 // Test results panel (inline)
 // ---------------------------------------------------------------------------
-
-import type { TestResults } from '../types/api'
 
 function TestResultsPanel({ testResults }: { testResults: TestResults }) {
   const [expanded, setExpanded] = useState(false)

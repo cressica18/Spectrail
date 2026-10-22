@@ -19,11 +19,11 @@ import type {
   Report,
   RequirementVerification,
   ValidatedLink,
-} from '../../types/api'
-import { ConditionStatusDot } from '../ui/ConditionStatusDot'
-import { SourceExcerpt } from '../ui/SourceExcerpt'
-import { StatusBadge } from '../ui/StatusBadge'
-import { evidenceKindLabel, lineRangeText, reasonLabel } from '../../utils/format'
+} from '../types/api'
+import { ConditionStatusDot } from './ui/ConditionStatusDot'
+import { SourceExcerpt } from './ui/SourceExcerpt'
+import { StatusBadge } from './ui/StatusBadge'
+import { evidenceKindLabel, lineRangeText, reasonLabel } from '../utils/format'
 
 interface Props {
   req: RequirementVerification
@@ -237,9 +237,8 @@ export function EvidenceDrawer({ req, report, onClose }: Props) {
                     <ConditionStatusDot status={cond.status} />
                     <div className="flex-1 min-w-0">
                       <span className="text-xs font-mono text-slate-500">{cond.condition_id}</span>
-                      <p className="text-sm text-slate-300 mt-0.5">{cond.description}</p>
                       {cond.explanation && (
-                        <p className="text-xs text-slate-500 mt-1 italic">{cond.explanation}</p>
+                        <p className="text-sm text-slate-300 mt-0.5">{cond.explanation}</p>
                       )}
                     </div>
                   </div>

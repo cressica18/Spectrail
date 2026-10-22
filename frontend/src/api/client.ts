@@ -36,7 +36,7 @@ async function apiFetch<T>(
     signal,
     headers: {
       Accept: 'application/json',
-      ...(options?.headers ?? {}),
+      ...options?.headers,
     },
   })
 

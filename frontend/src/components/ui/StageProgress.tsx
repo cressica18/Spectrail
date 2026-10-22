@@ -4,7 +4,6 @@
 
 import type { JobStage } from '../../types/api'
 import { stageLabel } from '../../utils/format'
-import { TERMINAL_STAGES } from '../../types/api'
 
 const STAGES: JobStage[] = [
   'uploaded',
@@ -39,7 +38,6 @@ export function StageProgress({ stage, progress, error }: Props) {
         {STAGES.map((s, i) => {
           const isPast = i < currentIdx
           const isCurrent = i === currentIdx && !isFailed
-          const isFuture = i > currentIdx
 
           let dotClass = 'w-3 h-3 rounded-full border-2 flex-shrink-0 mt-0.5'
           if (isFailed && i <= currentIdx) {
