@@ -1,9 +1,27 @@
 """
 backend/app/pipeline.py
 =======================
-Deterministic verification pipeline orchestrator.
-Coordinates archive ingestion, AST inspection, test runner, evidence linking,
-status computation, and structured report synthesis.
+SpecTrail verification pipeline entry point (Phase 7: LangGraph backend).
+
+Provides a backward-compatible ``run_verification_pipeline`` function that:
+1. Assembles graph state from caller-provided arguments.
+2. Invokes the LangGraph StateGraph (built by ``build_graph``).
+3. Persists trace events to disk.
+4. Updates the in-memory JOBS_STORE.
+5. Returns the completed (or partial) ``Report``.
+
+The LangGraph graph handles the actual pipeline execution, including:
+- Ingestion and repository extraction
+- AST index building
+- Requirements extraction (with fallback to parsed reqs)
+- Parallel test execution
+- Candidate retrieval
+- Evidence linking and validation
+- Deterministic status computation
+- Report assembly
+
+All internal module interfaces (extractor, inspector, linker, status engine)
+are unchanged. This module is the integration layer only.
 """
 
 from __future__ import annotations
@@ -11,52 +29,37 @@ from __future__ import annotations
 import datetime
 import json
 import os
-import re
 import uuid
 from pathlib import Path
 from typing import Any
 
-from backend.app.ingest.extractor import canonical_tree_hash, safe_extract_zip
+from backend.app.graph.build import build_graph
 from backend.app.ingest.requirements_parser import parse_requirements
-from backend.app.inspector.ast_inspector import inspect_repository, RepositoryIndex
 from backend.app.limits import JobLimits, DEFAULT_LIMITS
 from backend.app.retrieval.linker import link_requirements_to_evidence, validate_proposed_claim
 from backend.app.retrieval.retriever import HybridRetriever
 from backend.app.sandbox.modes import ExecutionMode, get_configured_exec_mode
-from backend.app.sandbox.runner import run_tests
-from backend.app.status.engine import (
-    compute_condition_status,
-    compute_requirement_status,
-)
 from backend.app.schemas import (
-    Condition,
-    EvidenceKind,
     JobStage,
-    JobStatusResponse,
-    ReasonCode,
-    RejectedClaim,
     Report,
-    ReportSummary,
     Requirement,
-    RequirementStatus,
-    RequirementVerification,
-    TestResults,
-    ValidatedLink,
 )
+from backend.app.trace.writer import TraceWriter
 
 
 # In-memory registry for jobs and partial reports
 JOBS_STORE: dict[str, dict[str, Any]] = {}
 
+# Compiled graph singleton (built once per process)
+_GRAPH = None
 
-def link_evidence_deterministically(
-    requirements: list[Requirement],
-    index: RepositoryIndex,
-) -> tuple[list[ValidatedLink], list[RejectedClaim]]:
-    """Convenience wrapper delegating to HybridRetriever and link_requirements_to_evidence."""
-    retriever = HybridRetriever(index)
-    _, v_links, r_claims = link_requirements_to_evidence(requirements, index, retriever)
-    return v_links, r_claims
+
+def _get_graph():
+    """Lazily build and cache the compiled LangGraph pipeline."""
+    global _GRAPH
+    if _GRAPH is None:
+        _GRAPH = build_graph()
+    return _GRAPH
 
 
 def run_verification_pipeline(
@@ -70,169 +73,214 @@ def run_verification_pipeline(
     proposed_claims: list[dict[str, Any]] | None = None,
     trusted_hashes: set[str] | None = None,
     requirements: list[Requirement] | None = None,
+    max_investigations: int = 0,
 ) -> Report:
-    """Execute the end-to-end verification pipeline synchronously and save report."""
+    """
+    Execute the end-to-end verification pipeline via LangGraph and return the Report.
+
+    Backward-compatible with Phase 2–6 callers. All existing keyword arguments
+    are preserved. New arguments:
+        max_investigations: 0 = baseline (Phase 7), >0 = investigation loop (Phase 9).
+
+    Args:
+        requirements_text: Raw requirements document text.
+        zip_bytes: ZIP archive bytes of the project repository.
+        job_id: Optional job ID (auto-generated if not provided).
+        exec_mode: Sandbox execution mode (auto-detected from env if not set).
+        data_dir: Directory for job artefacts (auto-detected if not set).
+        repo_dir_override: Use a pre-existing directory instead of ZIP extraction.
+        limits: Resource and security limits for this job.
+        proposed_claims: Optional pre-computed claim dicts (bypasses linker).
+        trusted_hashes: Allowed repo tree hashes for trusted_only mode.
+        requirements: Pre-parsed requirements (skips parsing from text).
+        max_investigations: 0 = baseline (no investigation loop).
+
+    Returns:
+        Report: Completed (or partial on error) verification report.
+
+    Raises:
+        ValueError: If neither zip_bytes nor repo_dir_override is provided,
+                    or if requirements_text is missing when requirements is None.
+    """
     job_id = job_id or str(uuid.uuid4())
     exec_mode = exec_mode or get_configured_exec_mode()
     data_dir = data_dir or Path(os.environ.get("SPECTRAIL_DATA_DIR", "data/jobs"))
     job_dir = (data_dir / job_id).resolve()
     job_dir.mkdir(parents=True, exist_ok=True)
 
-    repo_dir = job_dir / "repo"
-    out_dir = job_dir / "out"
-
-    # Track job status in store
+    # Register job in memory store with initial state
     JOBS_STORE[job_id] = {
         "stage": JobStage.INDEXING,
-        "progress": 0.1,
+        "progress": 0.05,
         "error": None,
         "report": None,
-        "trace": [f"[{datetime.datetime.now(datetime.timezone.utc).isoformat()}] Job created. Mode={exec_mode.value}"],
+        "trace": [],
     }
 
-    # 1. Ingestion / Extraction
-    if repo_dir_override:
-        # Use existing directory directly (e.g. bundled example)
-        repo_dir = repo_dir_override
-    elif zip_bytes:
-        JOBS_STORE[job_id]["trace"].append("Extracting uploaded ZIP archive...")
-        safe_extract_zip(zip_bytes, repo_dir, limits=limits)
-    else:
-        raise ValueError("Either zip_bytes or repo_dir_override must be provided")
+    trace_writer = TraceWriter(job_dir)
+    trace_writer.emit("job_start", stage="pipeline", job_id=job_id, exec_mode=exec_mode.value)
 
-    if requirements is None:
-        if requirements_text is None:
-            raise ValueError("Either requirements or requirements_text must be provided")
-        requirements = parse_requirements(requirements_text)
-    JOBS_STORE[job_id]["trace"].append(f"Loaded {len(requirements)} requirements.")
-
-    # 2. Static AST Inspection
-    JOBS_STORE[job_id]["stage"] = JobStage.INDEXING
-    JOBS_STORE[job_id]["progress"] = 0.3
-    index = inspect_repository(repo_dir)
-    JOBS_STORE[job_id]["trace"].append(
-        f"AST Index built: {len(index.get_symbols())} symbols, {len(index.get_tests())} tests, {len(index.get_docs())} docs."
-    )
-
-    # 3. Isolated Pytest Execution
-    JOBS_STORE[job_id]["stage"] = JobStage.RUNNING_TESTS
-    JOBS_STORE[job_id]["progress"] = 0.5
-    test_results = run_tests(
-        repo_dir=repo_dir,
-        out_dir=out_dir,
-        mode=exec_mode,
-        trusted_hashes=trusted_hashes,
-        limits=limits,
-    )
-    JOBS_STORE[job_id]["trace"].append(
-        f"Test execution finished: executed={test_results.executed}, passed={test_results.passed}, failed={test_results.failed}."
-    )
-
-    # 4. Evidence Retrieval & Linking (Hybrid BM25 + Structural + Quote Validation)
-    JOBS_STORE[job_id]["stage"] = JobStage.LINKING_EVIDENCE
-    JOBS_STORE[job_id]["progress"] = 0.7
-
-    retriever = HybridRetriever(index, limits=limits)
-    # Per-condition candidate retrieval (Node 4)
-    from backend.app.graph.nodes.retrieve import retrieve_candidates
-    candidate_sets = retrieve_candidates(requirements, index, retriever=retriever, limits=limits)
-
-    if proposed_claims is not None:
-        known_cond_ids = {c.id for req in requirements for c in req.conditions}
-        validated_links = []
-        rejected_claims = []
-        for claim in proposed_claims:
-            v_l, r_c = validate_proposed_claim(
-                condition_id=claim.get("condition_id", ""),
-                evidence_id=claim.get("evidence_id", ""),
-                relation=claim.get("relation", "asserts"),
-                assertion_quote=claim.get("assertion_quote"),
-                index=index,
-                known_condition_ids=known_cond_ids,
-                proposed_line_range=claim.get("line_range"),
-            )
-            if v_l:
-                validated_links.append(v_l)
-            if r_c:
-                rejected_claims.append(r_c)
-    else:
-        candidate_sets, validated_links, rejected_claims = link_requirements_to_evidence(
-            requirements=requirements,
-            index=index,
-            retriever=retriever,
-            candidate_sets=candidate_sets,
+    # If requirements provided pre-parsed, also need text for LLM extraction
+    if requirements is not None and requirements_text is None:
+        # Build synthetic text from requirements for extraction fallback
+        requirements_text = "\n\n".join(
+            f"## {r.title}\n{r.text}" for r in requirements
         )
-    JOBS_STORE[job_id]["trace"].append(
-        f"Evidence linking: {len(validated_links)} validated links, {len(rejected_claims)} rejected claims."
-    )
 
-    # 5. Deterministic Status Computation
-    JOBS_STORE[job_id]["stage"] = JobStage.COMPUTING_STATUS
-    JOBS_STORE[job_id]["progress"] = 0.9
+    # Validate inputs before graph invocation
+    if repo_dir_override is None and not zip_bytes:
+        raise ValueError("Either zip_bytes or repo_dir_override must be provided")
+    if requirements is None and (requirements_text is None or not requirements_text.strip()):
+        raise ValueError("Either requirements or requirements_text must be provided")
 
-    links_by_cond: dict[str, list[ValidatedLink]] = {}
-    for l in validated_links:
-        links_by_cond.setdefault(l.condition_id, []).append(l)
+    # Parse requirements eagerly (ingest node will use these as fallback)
+    parsed_requirements = requirements
+    if parsed_requirements is None and requirements_text:
+        parsed_requirements = parse_requirements(requirements_text)
 
-    verified_reqs: list[RequirementVerification] = []
-    for req in requirements:
-        cond_verifs = []
-        for cond in req.conditions:
-            cond_links = links_by_cond.get(cond.id, [])
-            c_cand = candidate_sets.get(cond.id)
-            cand_ids = c_cand.all_candidate_ids if c_cand else []
+    # Build initial state for the graph
+    initial_state: dict[str, Any] = {
+        "job_id": job_id,
+        "job_dir": job_dir,
+        "exec_mode": exec_mode,
+        "limits": limits,
+        "max_investigations": max_investigations,
+        "requirements_text": requirements_text or "",
+        "requirements": parsed_requirements or [],
+        "has_pre_extracted_requirements": requirements is not None,
+        "trusted_hashes": trusted_hashes,
+        "zip_bytes": zip_bytes,
+        "repo_dir": repo_dir_override,
+        "index": None,
+        "test_results": None,
+        "candidate_sets": {},
+        "proposed_claims": proposed_claims,
+        "validated_links": [],
+        "rejected_claims": [],
+        "requirement_verifications": [],
+        "report": None,
+        "failed_stage": None,
+        "errors": [],
+        "trace_events": [],
+        "completed_stages": [],
+    }
 
-            c_verif = compute_condition_status(
-                condition=cond,
-                links=cond_links,
-                test_results=test_results,
-                is_ambiguous=req.ambiguity_blocked,
-            )
-            c_verif.candidate_evidence_ids = cand_ids
-            cond_verifs.append(c_verif)
+    # --- Invoke the LangGraph pipeline ---
+    JOBS_STORE[job_id]["stage"] = JobStage.INDEXING
+    JOBS_STORE[job_id]["progress"] = 0.1
 
-        req_verif = compute_requirement_status(req, cond_verifs)
-        verified_reqs.append(req_verif)
+    try:
+        graph = _get_graph()
+        final_state = graph.invoke(initial_state)
+    except Exception as exc:
+        # Graph-level crash (should not happen — nodes handle their own errors)
+        error_msg = f"Graph invocation error: {exc}"
+        JOBS_STORE[job_id]["stage"] = JobStage.FAILED
+        JOBS_STORE[job_id]["error"] = error_msg
+        trace_writer.emit("graph_error", stage="pipeline", error=error_msg)
+        raise
 
-    # 6. Report Generation
-    summary = ReportSummary(
-        total_requirements=len(verified_reqs),
-        verified_count=sum(1 for r in verified_reqs if r.status == RequirementStatus.VERIFIED),
-        failed_count=sum(1 for r in verified_reqs if r.status == RequirementStatus.FAILED),
-        unverified_count=sum(1 for r in verified_reqs if r.status == RequirementStatus.UNVERIFIED),
-        total_tests=test_results.total,
-        tests_passed=test_results.passed,
-        tests_failed=test_results.failed,
-    )
+    # --- Extract and persist trace events ---
+    trace_events: list[dict] = final_state.get("trace_events") or []
+    for event in trace_events:
+        # Write each graph trace event to the trace.jsonl file
+        event_type = event.get("type", "event")
+        stage = event.get("stage", "")
+        extras = {k: v for k, v in event.items() if k not in ("type", "stage", "ts")}
+        try:
+            trace_writer.emit(event_type, stage=stage, **extras)
+        except Exception:
+            pass  # Trace writes are non-fatal
 
-    report_candidates = {cid: c.all_candidate_ids for cid, c in candidate_sets.items()}
+    # --- Update JOBS_STORE with final state ---
+    report: Report | None = final_state.get("report")
+    failed_stage: str | None = final_state.get("failed_stage")
+    errors: list[dict] = final_state.get("errors") or []
 
-    report = Report(
-        job_id=job_id,
-        created_at=datetime.datetime.now(datetime.timezone.utc).isoformat(),
-        exec_mode=exec_mode.value,
-        summary=summary,
-        requirements=verified_reqs,
-        test_results=test_results,
-        evidence_items=list(index.items.values()),
-        candidate_sets=report_candidates,
-        validated_links=validated_links,
-        rejected_claims=rejected_claims,
-        limitations=[
-            "Verification statuses reflect static AST analysis and sandboxed test execution.",
-            "Helper-function assertions outside test functions are not traced.",
-            "Untested quality/performance statements remain Unverified.",
-        ],
-    )
+    # Update progress based on completed stages
+    completed = final_state.get("completed_stages") or []
+    _update_progress(job_id, completed, failed_stage)
 
-    # Save report to disk and in memory
-    report_path = job_dir / "report.json"
-    with open(report_path, "w", encoding="utf-8") as f:
-        f.write(report.model_dump_json(indent=2))
+    if report is not None:
+        JOBS_STORE[job_id]["report"] = report
+        if failed_stage:
+            JOBS_STORE[job_id]["stage"] = JobStage.FAILED
+            JOBS_STORE[job_id]["error"] = f"Partial report — pipeline failed at '{failed_stage}'"
+        else:
+            JOBS_STORE[job_id]["stage"] = JobStage.COMPLETED
+            JOBS_STORE[job_id]["progress"] = 1.0
 
-    JOBS_STORE[job_id]["stage"] = JobStage.COMPLETED
-    JOBS_STORE[job_id]["progress"] = 1.0
-    JOBS_STORE[job_id]["report"] = report
-    JOBS_STORE[job_id]["trace"].append("Verification pipeline completed successfully.")
+        trace_writer.emit(
+            "job_end",
+            stage="pipeline",
+            outcome="partial" if failed_stage else "success",
+            failed_stage=failed_stage,
+            error_count=len(errors),
+        )
+        return report
 
-    return report
+    # Edge case: graph completed but no report (finalize_partial itself failed)
+    JOBS_STORE[job_id]["stage"] = JobStage.FAILED
+    JOBS_STORE[job_id]["error"] = "Pipeline produced no report (check trace for details)"
+    trace_writer.emit("job_end", stage="pipeline", outcome="no_report")
+    raise RuntimeError("Pipeline completed but produced no report — check trace")
+
+
+def _update_progress(job_id: str, completed_stages: list[str], failed_stage: str | None) -> None:
+    """Update JOBS_STORE progress based on completed stages."""
+    stage_weights = {
+        "ingest": 0.1,
+        "index_repo": 0.25,
+        "extract_requirements": 0.4,
+        "run_tests": 0.5,
+        "retrieve_candidates": 0.6,
+        "link_evidence": 0.7,
+        "validate_evidence": 0.75,
+        "assess_sufficiency": 0.8,
+        "compute_status": 0.9,
+        "build_report": 1.0,
+        "finalize_partial": 0.95,
+    }
+
+    # Map stage names to JobStage enum values
+    stage_to_job_stage = {
+        "ingest": JobStage.INDEXING,
+        "index_repo": JobStage.INDEXING,
+        "extract_requirements": JobStage.LINKING_EVIDENCE,
+        "run_tests": JobStage.RUNNING_TESTS,
+        "retrieve_candidates": JobStage.LINKING_EVIDENCE,
+        "link_evidence": JobStage.LINKING_EVIDENCE,
+        "validate_evidence": JobStage.LINKING_EVIDENCE,
+        "assess_sufficiency": JobStage.COMPUTING_STATUS,
+        "compute_status": JobStage.COMPUTING_STATUS,
+        "build_report": JobStage.COMPLETED,
+        "finalize_partial": JobStage.FAILED,
+    }
+
+    max_progress = 0.0
+    last_stage = None
+    for stage in completed_stages:
+        weight = stage_weights.get(stage, 0.0)
+        if weight > max_progress:
+            max_progress = weight
+            last_stage = stage
+
+    if last_stage:
+        JOBS_STORE[job_id]["progress"] = max_progress
+        job_stage = stage_to_job_stage.get(last_stage)
+        if job_stage and not failed_stage:
+            JOBS_STORE[job_id]["stage"] = job_stage
+
+
+# ---------------------------------------------------------------------------
+# Convenience wrapper (kept for backward compatibility with Phase 2–6 tests)
+# ---------------------------------------------------------------------------
+
+def link_evidence_deterministically(
+    requirements,
+    index,
+) -> tuple:
+    """Backward-compatible convenience wrapper."""
+    retriever = HybridRetriever(index)
+    _, v_links, r_claims = link_requirements_to_evidence(requirements, index, retriever)
+    return v_links, r_claims

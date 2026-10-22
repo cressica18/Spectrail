@@ -1,0 +1,31 @@
+{"ts": "2026-10-21T06:17:11.883+00:00", "type": "job_start", "stage": "pipeline", "job_id": "6e464aed-56ea-4993-9263-5e6f93d854b5", "exec_mode": "trusted_only"}
+{"ts": "2026-10-21T06:17:12.330+00:00", "type": "node_start", "stage": "ingest"}
+{"ts": "2026-10-21T06:17:12.330+00:00", "type": "repo_dir_override", "stage": "ingest", "repo_dir": "/Users/dell/Documents/Spectrail/eval/cases/G03/repo"}
+{"ts": "2026-10-21T06:17:12.330+00:00", "type": "node_end", "stage": "ingest", "outcome": "success", "requirements_count": 5}
+{"ts": "2026-10-21T06:17:12.330+00:00", "type": "node_start", "stage": "index_repo"}
+{"ts": "2026-10-21T06:17:12.330+00:00", "type": "node_end", "stage": "index_repo", "outcome": "success", "symbols": 8, "tests": 6, "docs": 0}
+{"ts": "2026-10-21T06:17:12.330+00:00", "type": "node_start", "stage": "extract_requirements"}
+{"ts": "2026-10-21T06:17:12.331+00:00", "type": "stage_error", "stage": "extract_requirements", "error": "LLM call failed: NEBIUS_MODEL_ID is not set", "stage_error": "UNV_PIPELINE_ERROR", "fallback": "parsed_requirements"}
+{"ts": "2026-10-21T06:17:12.331+00:00", "type": "node_end", "stage": "extract_requirements", "outcome": "fallback", "requirements_count": 5}
+{"ts": "2026-10-21T06:17:12.331+00:00", "type": "node_start", "stage": "run_tests"}
+{"ts": "2026-10-21T06:17:12.331+00:00", "type": "node_end", "stage": "run_tests", "outcome": "success", "executed": true, "passed": 5, "failed": 1, "total": 6, "exec_mode": "trusted_only"}
+{"ts": "2026-10-21T06:17:12.331+00:00", "type": "node_start", "stage": "retrieve_candidates"}
+{"ts": "2026-10-21T06:17:12.331+00:00", "type": "candidates_retrieved", "stage": "retrieve_candidates", "req_id": "REQ-001", "condition_id": "REQ-001.C1", "test_count": 4, "symbol_count": 4, "doc_count": 0, "top_candidates": ["T:tests/test_weak.py::test_token_weak_assert", "S:app.py::generate_token", "T:tests/test_weak.py::test_mfa_key_success", "S:app.py::generate_mfa_key", "T:tests/test_weak.py::test_calculate_tax_control"]}
+{"ts": "2026-10-21T06:17:12.331+00:00", "type": "candidates_retrieved", "stage": "retrieve_candidates", "req_id": "REQ-002", "condition_id": "REQ-002.C1", "test_count": 5, "symbol_count": 5, "doc_count": 0, "top_candidates": ["T:tests/test_weak.py::test_register_user_wrong_endpoint", "S:app.py::health_check", "T:tests/test_weak.py::test_cancel_prevents_fulfillment", "S:app.py::fulfill_order", "T:tests/test_weak.py::test_token_weak_assert"]}
+{"ts": "2026-10-21T06:17:12.331+00:00", "type": "candidates_retrieved", "stage": "retrieve_candidates", "req_id": "REQ-003", "condition_id": "REQ-003.C1", "test_count": 2, "symbol_count": 3, "doc_count": 0, "top_candidates": ["T:tests/test_weak.py::test_calculate_tax_control", "S:app.py::calculate_tax", "T:tests/test_weak.py::test_cancel_prevents_fulfillment", "S:app.py::cancel_order", "S:app.py::fulfill_order"]}
+{"ts": "2026-10-21T06:17:12.331+00:00", "type": "candidates_retrieved", "stage": "retrieve_candidates", "req_id": "REQ-004", "condition_id": "REQ-004.C1", "test_count": 3, "symbol_count": 5, "doc_count": 0, "top_candidates": ["T:tests/test_weak.py::test_mfa_key_success", "S:app.py::generate_mfa_key", "T:tests/test_weak.py::test_token_weak_assert", "S:app.py::generate_token", "T:tests/test_weak.py::test_register_user_wrong_endpoint"]}
+{"ts": "2026-10-21T06:17:12.331+00:00", "type": "candidates_retrieved", "stage": "retrieve_candidates", "req_id": "REQ-004", "condition_id": "REQ-004.C2", "test_count": 3, "symbol_count": 5, "doc_count": 0, "top_candidates": ["T:tests/test_weak.py::test_token_weak_assert", "S:app.py::generate_token", "T:tests/test_weak.py::test_register_user_wrong_endpoint", "S:app.py::generate_mfa_key", "T:tests/test_weak.py::test_mfa_key_success"]}
+{"ts": "2026-10-21T06:17:12.331+00:00", "type": "candidates_retrieved", "stage": "retrieve_candidates", "req_id": "REQ-005", "condition_id": "REQ-005.C1", "test_count": 2, "symbol_count": 2, "doc_count": 0, "top_candidates": ["T:tests/test_weak.py::test_cancel_releases_inventory", "S:app.py::cancel_order", "T:tests/test_weak.py::test_cancel_prevents_fulfillment", "S:app.py::fulfill_order"]}
+{"ts": "2026-10-21T06:17:12.331+00:00", "type": "candidates_retrieved", "stage": "retrieve_candidates", "req_id": "REQ-005", "condition_id": "REQ-005.C2", "test_count": 2, "symbol_count": 2, "doc_count": 0, "top_candidates": ["T:tests/test_weak.py::test_cancel_releases_inventory", "S:app.py::fulfill_order", "T:tests/test_weak.py::test_cancel_prevents_fulfillment", "S:app.py::cancel_order"]}
+{"ts": "2026-10-21T06:17:12.331+00:00", "type": "node_end", "stage": "retrieve_candidates", "outcome": "success", "conditions": 7, "total_candidates": 47}
+{"ts": "2026-10-21T06:17:12.331+00:00", "type": "node_start", "stage": "link_evidence"}
+{"ts": "2026-10-21T06:17:12.331+00:00", "type": "node_end", "stage": "link_evidence", "outcome": "success", "proposed_count": 18, "pre_rejected_count": 0}
+{"ts": "2026-10-21T06:17:12.331+00:00", "type": "node_start", "stage": "validate_evidence"}
+{"ts": "2026-10-21T06:17:12.331+00:00", "type": "node_end", "stage": "validate_evidence", "outcome": "success", "validated_count": 18, "rejected_count": 0}
+{"ts": "2026-10-21T06:17:12.331+00:00", "type": "node_start", "stage": "assess_sufficiency"}
+{"ts": "2026-10-21T06:17:12.331+00:00", "type": "node_end", "stage": "assess_sufficiency", "outcome": "done", "termination_reason": "baseline_no_investigations", "unresolved_count": 3, "covered_count": 4}
+{"ts": "2026-10-21T06:17:12.331+00:00", "type": "node_start", "stage": "compute_status"}
+{"ts": "2026-10-21T06:17:12.331+00:00", "type": "node_end", "stage": "compute_status", "outcome": "success", "verified": 1, "failed": 1, "unverified": 3}
+{"ts": "2026-10-21T06:17:12.331+00:00", "type": "node_start", "stage": "build_report"}
+{"ts": "2026-10-21T06:17:12.331+00:00", "type": "node_end", "stage": "build_report", "outcome": "success", "report_path": "/Users/dell/Documents/Spectrail/eval/results/scratch_run_0/6e464aed-56ea-4993-9263-5e6f93d854b5/report.json"}
+{"ts": "2026-10-21T06:17:12.331+00:00", "type": "job_end", "stage": "pipeline", "outcome": "success", "failed_stage": null, "error_count": 1}

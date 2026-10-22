@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import time
 from pathlib import Path
 from typing import Any
 
@@ -118,59 +119,49 @@ def compute_linking_metrics(
     }
 
 
-def compute_status_metrics(
-    predicted_statuses: dict[str, str],
-    gold_statuses: dict[str, str],
-) -> dict[str, Any]:
-    """Compute classification accuracy, 3x3 confusion matrix, and safety-critical failure metrics.
-
-    Evaluates across classes: Verified, Failed, Unverified.
-    Safety-critical metrics:
-    - false_verified_count: predicted Verified, gold was not Verified
-    - false_verified_rate: false_verified_count / total predicted Verified
-    - false_failed_count: predicted Failed, gold was not Failed
-    - false_failed_rate: false_failed_count / total predicted Failed
-    """
-    req_ids = sorted(list(gold_statuses.keys()))
-    total = len(req_ids)
+def compute_metrics_from_confusion_matrix(matrix: dict[str, dict[str, int]]) -> dict[str, Any]:
+    """Compute classification accuracy, per-class F1, and dual-denominator false rates from a 3x3 matrix."""
+    total = sum(matrix[g][p] for g in STATUS_CLASSES for p in STATUS_CLASSES)
     if total == 0:
         return {
             "total_requirements": 0,
             "correct_count": 0,
             "accuracy": 1.0,
-            "confusion_matrix": {g: {p: 0 for p in STATUS_CLASSES} for g in STATUS_CLASSES},
+            "confusion_matrix": matrix,
             "false_verified_count": 0,
             "false_verified_rate": 0.0,
+            "false_verified_rate_over_non_verified": 0.0,
             "false_failed_count": 0,
             "false_failed_rate": 0.0,
-            "per_class": {},
+            "false_failed_rate_over_non_failed": 0.0,
+            "per_class": {
+                cls: {"precision": 1.0, "recall": 1.0, "f1": 1.0, "support": 0}
+                for cls in STATUS_CLASSES
+            },
         }
 
-    matrix: dict[str, dict[str, int]] = {g: {p: 0 for p in STATUS_CLASSES} for g in STATUS_CLASSES}
-    correct = 0
-
-    for req_id in req_ids:
-        gold = gold_statuses[req_id]
-        pred = predicted_statuses.get(req_id, "Unverified")
-
-        gold_norm = gold.capitalize() if gold.capitalize() in STATUS_CLASSES else "Unverified"
-        pred_norm = pred.capitalize() if pred.capitalize() in STATUS_CLASSES else "Unverified"
-
-        matrix[gold_norm][pred_norm] += 1
-        if gold_norm == pred_norm:
-            correct += 1
-
+    correct = sum(matrix[c][c] for c in STATUS_CLASSES)
     accuracy = correct / total
 
     # Safety-critical: False Verified
+    # 1. Rate over predicted-Verified (precision-oriented)
     total_pred_verified = sum(matrix[g]["Verified"] for g in STATUS_CLASSES)
     false_verified_count = sum(matrix[g]["Verified"] for g in STATUS_CLASSES if g != "Verified")
     false_verified_rate = (false_verified_count / total_pred_verified) if total_pred_verified > 0 else 0.0
 
+    # 2. Rate over actual non-Verified (recall-oriented)
+    total_gold_non_verified = sum(matrix[g][p] for g in STATUS_CLASSES if g != "Verified" for p in STATUS_CLASSES)
+    false_verified_rate_over_non_verified = (false_verified_count / total_gold_non_verified) if total_gold_non_verified > 0 else 0.0
+
     # Safety-critical: False Failed
+    # 1. Rate over predicted-Failed (precision-oriented)
     total_pred_failed = sum(matrix[g]["Failed"] for g in STATUS_CLASSES)
     false_failed_count = sum(matrix[g]["Failed"] for g in STATUS_CLASSES if g != "Failed")
     false_failed_rate = (false_failed_count / total_pred_failed) if total_pred_failed > 0 else 0.0
+
+    # 2. Rate over actual non-Failed (recall-oriented)
+    total_gold_non_failed = sum(matrix[g][p] for g in STATUS_CLASSES if g != "Failed" for p in STATUS_CLASSES)
+    false_failed_rate_over_non_failed = (false_failed_count / total_gold_non_failed) if total_gold_non_failed > 0 else 0.0
 
     # Per-class precision, recall, F1
     per_class = {}
@@ -196,10 +187,42 @@ def compute_status_metrics(
         "confusion_matrix": matrix,
         "false_verified_count": false_verified_count,
         "false_verified_rate": round(false_verified_rate, 4),
+        "false_verified_rate_over_non_verified": round(false_verified_rate_over_non_verified, 4),
         "false_failed_count": false_failed_count,
         "false_failed_rate": round(false_failed_rate, 4),
+        "false_failed_rate_over_non_failed": round(false_failed_rate_over_non_failed, 4),
         "per_class": per_class,
     }
+
+
+def compute_status_metrics(
+    predicted_statuses: dict[str, str],
+    gold_statuses: dict[str, str],
+) -> dict[str, Any]:
+    """Compute classification accuracy, 3x3 confusion matrix, and safety-critical failure metrics.
+
+    Evaluates across classes: Verified, Failed, Unverified.
+    Safety-critical metrics:
+    - false_verified_count: predicted Verified, gold was not Verified
+    - false_verified_rate: false_verified_count / total predicted Verified
+    - false_verified_rate_over_non_verified: false_verified_count / total gold non-Verified
+    - false_failed_count: predicted Failed, gold was not Failed
+    - false_failed_rate: false_failed_count / total predicted Failed
+    - false_failed_rate_over_non_failed: false_failed_count / total gold non-Failed
+    """
+    req_ids = sorted(list(gold_statuses.keys()))
+    matrix: dict[str, dict[str, int]] = {g: {p: 0 for p in STATUS_CLASSES} for g in STATUS_CLASSES}
+
+    for req_id in req_ids:
+        gold = gold_statuses[req_id]
+        pred = predicted_statuses.get(req_id, "Unverified")
+
+        gold_norm = gold.capitalize() if gold.capitalize() in STATUS_CLASSES else "Unverified"
+        pred_norm = pred.capitalize() if pred.capitalize() in STATUS_CLASSES else "Unverified"
+
+        matrix[gold_norm][pred_norm] += 1
+
+    return compute_metrics_from_confusion_matrix(matrix)
 
 
 def evaluate_case_retrieval(case_dir: Path) -> dict[str, Any]:
@@ -334,6 +357,8 @@ def evaluate_case(
         with open(claims_file, "r", encoding="utf-8") as f:
             proposed_claims = json.load(f)
 
+    t_start = time.perf_counter()
+
     # 1. Run pipeline
     report = run_verification_pipeline(
         requirements_text=req_text,
@@ -343,6 +368,7 @@ def evaluate_case(
         data_dir=work_dir,
         proposed_claims=proposed_claims,
     )
+    duration_seconds = round(time.perf_counter() - t_start, 4)
 
     # 2. Retrieval metrics
     retrieval_summary = evaluate_case_retrieval(case_dir)
@@ -372,6 +398,7 @@ def evaluate_case(
     return {
         "case_id": expected_data.get("case_id", case_dir.name),
         "title": expected_data.get("title", case_dir.name),
+        "duration_seconds": duration_seconds,
         "retrieval": retrieval_summary,
         "linking": linking_summary,
         "status": status_summary,
@@ -402,6 +429,7 @@ def evaluate_all_cases(
     work_dir: Path | None = None,
 ) -> dict[str, Any]:
     """Run full evaluation suite across all golden cases and compute micro/macro aggregates."""
+    t_start_all = time.perf_counter()
     case_subdirs = sorted([d for d in cases_dir.iterdir() if d.is_dir() and (d / "expected.json").exists()])
 
     case_results: list[dict[str, Any]] = []
@@ -417,6 +445,8 @@ def evaluate_all_cases(
     all_retrieval_p5 = []
     all_retrieval_mrr = []
     all_linking_f1 = []
+    overall_rejections: dict[str, int] = {}
+    overall_matrix: dict[str, dict[str, int]] = {g: {p: 0 for p in STATUS_CLASSES} for g in STATUS_CLASSES}
 
     for c_dir in case_subdirs:
         res = evaluate_case(c_dir, exec_mode=exec_mode, work_dir=work_dir)
@@ -428,10 +458,18 @@ def evaluate_all_cases(
         total_false_v += status_met["false_verified_count"]
         total_false_f += status_met["false_failed_count"]
 
-        # Pred V and F totals from confusion matrix
+        # Aggregate confusion matrix
         cm = status_met["confusion_matrix"]
+        for g in STATUS_CLASSES:
+            for p in STATUS_CLASSES:
+                overall_matrix[g][p] += cm[g][p]
+
         total_pred_v += sum(cm[g]["Verified"] for g in STATUS_CLASSES)
         total_pred_f += sum(cm[g]["Failed"] for g in STATUS_CLASSES)
+
+        # Aggregate rejection counts
+        for rk, rv in res["linking"].get("rejection_counts", {}).items():
+            overall_rejections[rk] = overall_rejections.get(rk, 0) + rv
 
         ret = res["retrieval"]
         all_retrieval_r5.append(ret["combined_mean_recall@5"])
@@ -441,10 +479,12 @@ def evaluate_all_cases(
 
         all_linking_f1.append(res["linking"]["f1"])
 
+    aggregate_status = compute_metrics_from_confusion_matrix(overall_matrix)
     macro_accuracy = sum(c["status"]["accuracy"] for c in case_results) / len(case_results) if case_results else 0.0
     micro_accuracy = (total_correct / total_reqs) if total_reqs > 0 else 0.0
     false_v_rate = (total_false_v / total_pred_v) if total_pred_v > 0 else 0.0
     false_f_rate = (total_false_f / total_pred_f) if total_pred_f > 0 else 0.0
+    total_duration = round(time.perf_counter() - t_start_all, 4)
 
     return {
         "total_cases": len(case_results),
@@ -452,16 +492,128 @@ def evaluate_all_cases(
         "total_correct": total_correct,
         "micro_accuracy": round(micro_accuracy, 4),
         "macro_accuracy": round(macro_accuracy, 4),
+        "confusion_matrix": overall_matrix,
+        "per_class": aggregate_status["per_class"],
         "total_false_verified": total_false_v,
         "false_verified_rate": round(false_v_rate, 4),
+        "false_verified_rate_over_non_verified": aggregate_status["false_verified_rate_over_non_verified"],
         "total_false_failed": total_false_f,
         "false_failed_rate": round(false_f_rate, 4),
+        "false_failed_rate_over_non_failed": aggregate_status["false_failed_rate_over_non_failed"],
         "mean_combined_recall@5": round(sum(all_retrieval_r5) / len(all_retrieval_r5), 4) if all_retrieval_r5 else 0.0,
         "mean_combined_recall@8": round(sum(all_retrieval_r8) / len(all_retrieval_r8), 4) if all_retrieval_r8 else 0.0,
         "mean_combined_precision@5": round(sum(all_retrieval_p5) / len(all_retrieval_p5), 4) if all_retrieval_p5 else 0.0,
         "mean_combined_mrr": round(sum(all_retrieval_mrr) / len(all_retrieval_mrr), 4) if all_retrieval_mrr else 0.0,
         "mean_linking_f1": round(sum(all_linking_f1) / len(all_linking_f1), 4) if all_linking_f1 else 0.0,
+        "rejection_breakdown": overall_rejections,
+        "duration_seconds": total_duration,
         "cases": case_results,
+    }
+
+
+def validate_golden_dataset(cases_dir: Path) -> dict[str, Any]:
+    """Audit and validate all golden evaluation cases (G01..G08).
+
+    Verifies:
+    1. Directory structure (requirements.md, expected.json, EXPECTED.md, repo/).
+    2. JSON parseability and schema conformance of expected.json.
+    3. Requirement ID alignment between requirements.md and expected.json.
+    4. AST index resolution: every referenced test and symbol ID exists in repo/.
+    5. Adversarial claims integrity (if present, e.g. G07).
+
+    Raises:
+        ValueError: If any integrity constraint is violated.
+
+    Returns:
+        Structured audit report dict.
+    """
+    case_subdirs = sorted([d for d in cases_dir.iterdir() if d.is_dir() and d.name.startswith("G")])
+    if not case_subdirs:
+        raise ValueError(f"No golden case directories found in {cases_dir}")
+
+    total_requirements = 0
+    total_conditions = 0
+    audit_cases: list[dict[str, Any]] = []
+
+    for c_dir in case_subdirs:
+        cid = c_dir.name
+        req_file = c_dir / "requirements.md"
+        exp_file = c_dir / "expected.json"
+        exp_md = c_dir / "EXPECTED.md"
+        repo_dir = c_dir / "repo"
+
+        for f_path, label in [(req_file, "requirements.md"), (exp_file, "expected.json"), (exp_md, "EXPECTED.md")]:
+            if not f_path.exists():
+                raise ValueError(f"Case {cid}: missing required file '{label}'")
+
+        if not repo_dir.exists() or not repo_dir.is_dir():
+            raise ValueError(f"Case {cid}: missing required directory 'repo/'")
+
+        try:
+            with open(exp_file, "r", encoding="utf-8") as f:
+                exp_data = json.load(f)
+        except Exception as exc:
+            raise ValueError(f"Case {cid}: expected.json is invalid JSON: {exc}")
+
+        if exp_data.get("case_id") != cid:
+            raise ValueError(f"Case {cid}: case_id mismatch in expected.json ({exp_data.get('case_id')} != {cid})")
+
+        # Parse requirements from markdown and compare IDs
+        reqs = parse_requirements(req_file.read_text(encoding="utf-8"))
+        parsed_ids = [r.id for r in reqs]
+        expected_ids = [r.get("id") for r in exp_data.get("requirements", [])]
+
+        if parsed_ids != expected_ids:
+            raise ValueError(f"Case {cid}: Requirement IDs mismatch between requirements.md and expected.json ({parsed_ids} != {expected_ids})")
+
+        # Check AST index symbol and test resolution
+        index = inspect_repository(repo_dir)
+        index_ids = set(index.items.keys())
+
+        case_cond_count = 0
+        for r_entry in exp_data.get("requirements", []):
+            exp_status = r_entry.get("expected_status")
+            if exp_status not in STATUS_CLASSES:
+                raise ValueError(f"Case {cid}, req {r_entry.get('id')}: invalid expected_status '{exp_status}'")
+
+            for cond in r_entry.get("conditions", []):
+                case_cond_count += 1
+                for t in cond.get("relevant_tests", []):
+                    if t not in index_ids:
+                        raise ValueError(f"Case {cid}: relevant test '{t}' does not resolve in repo AST index")
+                for s in cond.get("relevant_symbols", []):
+                    if s not in index_ids:
+                        raise ValueError(f"Case {cid}: relevant symbol '{s}' does not resolve in repo AST index")
+
+        # Adversarial claims validation (if present)
+        claims_file = c_dir / "adversarial_claims.json"
+        if claims_file.exists():
+            try:
+                with open(claims_file, "r", encoding="utf-8") as f:
+                    claims = json.load(f)
+                if not isinstance(claims, list):
+                    raise ValueError(f"Case {cid}: adversarial_claims.json must be a list of claims")
+            except Exception as exc:
+                raise ValueError(f"Case {cid}: adversarial_claims.json error: {exc}")
+
+        total_requirements += len(expected_ids)
+        total_conditions += case_cond_count
+        audit_cases.append({
+            "case_id": cid,
+            "title": exp_data.get("title", cid),
+            "requirements_count": len(expected_ids),
+            "conditions_count": case_cond_count,
+            "ast_symbols_count": len(index.get_symbols()),
+            "ast_tests_count": len(index.get_tests()),
+            "has_adversarial_claims": claims_file.exists(),
+        })
+
+    return {
+        "valid": True,
+        "total_cases": len(audit_cases),
+        "total_requirements": total_requirements,
+        "total_conditions": total_conditions,
+        "cases": audit_cases,
     }
 
 

@@ -1,11 +1,19 @@
 """
 backend/app/api/routes.py
 =========================
-FastAPI HTTP endpoints for job lifecycle, health checks, config, and reports.
+FastAPI HTTP endpoints for SpecTrail job lifecycle, health checks, config, and reports.
+
+Phase 7 changes:
+  - GET /api/jobs/{id}/trace now reads from disk (trace.jsonl) instead of
+    the in-memory trace list (which is now always empty in the graph-backed pipeline).
+  - Added job ID format validation to all job endpoints.
+  - Execution mode is accurately reported from env, not assumed.
+  - Stack traces, file paths, and secrets are never exposed in responses.
 """
 
 from __future__ import annotations
 
+import json
 import os
 import uuid
 from pathlib import Path
@@ -26,9 +34,46 @@ from backend.app.schemas import (
     JobStatusResponse,
     Report,
 )
+from backend.app.trace.writer import TraceWriter
 
 api_router = APIRouter(prefix="/api")
 
+_DATA_DIR = Path(os.environ.get("SPECTRAIL_DATA_DIR", "data/jobs"))
+
+# UUID format characters for fast validation (no full regex needed)
+_UUID_LEN = 36
+
+
+def _validate_job_id(job_id: str) -> None:
+    """Raise 404 if job_id is not a valid UUID string (prevents path traversal)."""
+    if len(job_id) != _UUID_LEN:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Job not found",
+        )
+    try:
+        uuid.UUID(job_id)
+    except ValueError:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Job not found",
+        )
+
+
+def _get_job_or_404(job_id: str) -> dict[str, Any]:
+    """Retrieve job from store or raise 404."""
+    job = JOBS_STORE.get(job_id)
+    if not job:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Job not found",  # Do not echo the job_id back (path injection risk)
+        )
+    return job
+
+
+# ---------------------------------------------------------------------------
+# Health & Config
+# ---------------------------------------------------------------------------
 
 @api_router.get("/health")
 def get_health() -> dict[str, str]:
@@ -48,6 +93,10 @@ def get_config() -> ConfigResponse:
         version="0.2.0",
     )
 
+
+# ---------------------------------------------------------------------------
+# Job creation
+# ---------------------------------------------------------------------------
 
 @api_router.post("/jobs/example", response_model=CreateJobResponse, status_code=status.HTTP_201_CREATED)
 def create_example_job() -> CreateJobResponse:
@@ -72,10 +121,10 @@ def create_example_job() -> CreateJobResponse:
             job_id=job_id,
             repo_dir_override=fixture_dir,
         )
-    except Exception as exc:
+    except Exception:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to execute example verification pipeline: {exc}",
+            detail="Failed to execute example verification pipeline",
         )
 
     return CreateJobResponse(
@@ -107,12 +156,26 @@ async def create_job(
             detail=f"Archive file exceeds size limit of {DEFAULT_LIMITS.max_upload_size_bytes} bytes",
         )
 
+    # Validate requirements encoding
     try:
         req_text = req_bytes.decode("utf-8")
     except UnicodeDecodeError:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Requirements file must be valid UTF-8 text",
+        )
+
+    if not req_text.strip():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Requirements file is empty",
+        )
+
+    # Validate ZIP magic bytes (PK header)
+    if len(zip_bytes) < 4 or zip_bytes[:2] != b"PK":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Uploaded file does not appear to be a valid ZIP archive",
         )
 
     job_id = str(uuid.uuid4())
@@ -123,28 +186,36 @@ async def create_job(
             zip_bytes=zip_bytes,
             job_id=job_id,
         )
-    except Exception as exc:
+    except ValueError as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Pipeline execution error: {exc}",
+            detail=f"Invalid input: {exc}",
         )
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Pipeline execution error — check server logs for details",
+        )
+
+    job = JOBS_STORE.get(job_id)
+    stage = job["stage"] if job else JobStage.COMPLETED
 
     return CreateJobResponse(
         job_id=job_id,
-        stage=JobStage.COMPLETED,
+        stage=stage,
         message="Verification completed",
     )
 
 
+# ---------------------------------------------------------------------------
+# Job status, report, and trace
+# ---------------------------------------------------------------------------
+
 @api_router.get("/jobs/{job_id}", response_model=JobStatusResponse)
 def get_job_status(job_id: str) -> JobStatusResponse:
     """Get the current stage and progress of a verification job."""
-    job = JOBS_STORE.get(job_id)
-    if not job:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Job '{job_id}' not found",
-        )
+    _validate_job_id(job_id)
+    job = _get_job_or_404(job_id)
 
     return JobStatusResponse(
         job_id=job_id,
@@ -158,18 +229,28 @@ def get_job_status(job_id: str) -> JobStatusResponse:
 @api_router.get("/jobs/{job_id}/report", response_model=Report)
 def get_job_report(job_id: str) -> Report:
     """Retrieve the completed JSON verification report."""
-    job = JOBS_STORE.get(job_id)
-    if not job:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Job '{job_id}' not found",
-        )
+    _validate_job_id(job_id)
+    job = _get_job_or_404(job_id)
 
     report = job.get("report")
     if not report:
+        # Try loading from disk (in case process restarted)
+        data_dir = Path(os.environ.get("SPECTRAIL_DATA_DIR", "data/jobs"))
+        report_path = data_dir / job_id / "report.json"
+        partial_path = data_dir / job_id / "report.partial.json"
+        for p in (report_path, partial_path):
+            if p.exists():
+                try:
+                    report = Report.model_validate_json(p.read_text(encoding="utf-8"))
+                    job["report"] = report
+                    break
+                except Exception:
+                    pass
+
+    if not report:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail=f"Job '{job_id}' is currently in stage '{job['stage'].value}' and report is not yet ready",
+            detail=f"Report not yet available (stage: {job['stage'].value})",
         )
 
     return report
@@ -177,19 +258,29 @@ def get_job_report(job_id: str) -> Report:
 
 @api_router.get("/jobs/{job_id}/trace")
 def get_job_trace(job_id: str) -> dict[str, Any]:
-    """Retrieve execution trace events for a job."""
-    job = JOBS_STORE.get(job_id)
-    if not job:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Job '{job_id}' not found",
-        )
+    """Retrieve execution trace events for a job (reads from trace.jsonl on disk)."""
+    _validate_job_id(job_id)
+    _get_job_or_404(job_id)  # Ensure job exists
+
+    # Read trace from disk (Phase 7: trace is written to trace.jsonl by TraceWriter)
+    data_dir = Path(os.environ.get("SPECTRAIL_DATA_DIR", "data/jobs"))
+    job_dir = data_dir / job_id
+    trace_path = job_dir / "trace.jsonl"
+
+    events: list[dict[str, Any]] = []
+    if trace_path.exists():
+        writer = TraceWriter(job_dir)
+        events = writer.read_events()
 
     return {
         "job_id": job_id,
-        "events": job.get("trace", []),
+        "events": events,
     }
 
+
+# ---------------------------------------------------------------------------
+# Evaluation results
+# ---------------------------------------------------------------------------
 
 @api_router.get("/evaluation/latest")
 def get_latest_evaluation() -> dict[str, Any]:
@@ -202,11 +293,10 @@ def get_latest_evaluation() -> dict[str, Any]:
             detail="No evaluation results available yet. Run 'python -m eval.run' to generate benchmark results.",
         )
     try:
-        import json
         with open(latest_file, "r", encoding="utf-8") as f:
             return json.load(f)
-    except Exception as exc:
+    except Exception:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to read evaluation results: {exc}",
+            detail="Failed to read evaluation results",
         )
