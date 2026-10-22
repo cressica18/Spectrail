@@ -90,6 +90,12 @@ class GraphState(TypedDict, total=False):
 
     # --- Proposed LLM claims (from link_evidence node) ---
     proposed_claims: list[dict[str, Any]]
+    # Injected pre-computed claims (adversarial evaluation / pre-computed).
+    # Immutable and preserved across investigation iterations; never wiped by
+    # the investigate node. link_evidence keys off this field for the injection
+    # path so injected adversarial claims are re-validated (not re-derived by
+    # the deterministic linker) on every loop iteration.
+    injected_proposed_claims: Optional[list[dict[str, Any]]] = None
 
     # --- Validated linking outputs ---
     validated_links: list[ValidatedLink]
@@ -107,3 +113,12 @@ class GraphState(TypedDict, total=False):
     errors: Annotated[list[dict], _merge_errors]  # All stage errors (append-only)
     trace_events: Annotated[list[dict], _merge_trace]  # Structured trace events
     completed_stages: list[str]         # Ordered list of successfully completed nodes
+
+    # --- Investigation loop state (Phase 9) ---
+    # max_investigations=0 means baseline (no loop); >0 enables bounded investigation.
+    investigation_iteration: int            # Current investigation iteration (0-based)
+    investigation_termination_reason: Optional[str]  # Why the loop stopped (None = continue)
+    seen_request_hashes: list[str]          # Deduplicated request hashes
+    seen_evidence_ids: list[str]            # Evidence IDs already seen / proposed
+    investigation_requests: list[dict]      # All requests made (for trace/report)
+    investigation_fulfilled: list[dict]     # Fulfilment results (for trace/report)

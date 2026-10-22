@@ -1,6 +1,6 @@
 """
 backend/app/graph/nodes/assess_sufficiency.py
-==============================================
+=============================================
 Graph node 7: Deterministic sufficiency router.
 
 Inspects validated_links and test_results to determine whether the
@@ -8,8 +8,9 @@ investigation loop should be triggered (Phase 9) or whether we should
 proceed directly to compute_status (Phase 7 baseline).
 
 In Phase 7 (max_investigations=0), this ALWAYS routes to "done".
-In Phase 9, this will route to "continue" when unresolved conditions exist
-and the iteration budget allows.
+In Phase 9 (max_investigations > 0), this routes to "continue" when
+verifiable conditions remain unresolved and the iteration budget allows,
+respecting any termination reason recorded by the investigate node.
 
 This is a pure deterministic function: no LLM calls.
 
@@ -36,11 +37,19 @@ def node_assess_sufficiency(state: dict[str, Any]) -> dict[str, Any]:
     """
     Node 7: Assess evidence sufficiency and record termination reason.
 
-    Reads:  validated_links, test_results, max_investigations, requirements
-    Writes: trace_events (appended)
+    Reads:  validated_links, test_results, max_investigations, requirements,
+            investigation_iteration, investigation_termination_reason
+    Writes: trace_events (appended), _assess_route
 
     The conditional edge on this node reads state["_assess_route"] to decide
     where to go. In Phase 7 baseline (max_investigations=0), always "done".
+
+    Routing logic:
+      1. If investigate already recorded a termination reason -> done.
+      2. If max_investigations == 0 -> done (baseline).
+      3. If no unresolved verifiable conditions -> done.
+      4. If iteration cap reached -> done.
+      5. Otherwise -> continue (investigation loop).
     """
     stage = "assess_sufficiency"
     trace_events: list[dict] = []
@@ -54,6 +63,8 @@ def node_assess_sufficiency(state: dict[str, Any]) -> dict[str, Any]:
     max_investigations: int = state.get("max_investigations", 0)
     validated_links: list[ValidatedLink] = state.get("validated_links") or []
     requirements = state.get("requirements") or []
+    investigation_termination_reason = state.get("investigation_termination_reason")
+    iteration: int = state.get("investigation_iteration", 0)
 
     # Determine unresolved conditions (those with no asserts-relation link)
     covered_cond_ids = {l.condition_id for l in validated_links if l.relation == "asserts"}
@@ -68,21 +79,36 @@ def node_assess_sufficiency(state: dict[str, Any]) -> dict[str, Any]:
     termination_reason: str
     route: str
 
-    if max_investigations == 0:
+    # 1. If the investigate node already decided to stop, respect it.
+    if investigation_termination_reason is not None:
+        termination_reason = f"investigation_stopped:{investigation_termination_reason}"
+        route = ROUTE_DONE
+
+    # 2. Baseline: no investigation budget.
+    elif max_investigations == 0:
         termination_reason = "baseline_no_investigations"
         route = ROUTE_DONE
+
+    # 3. No unresolved conditions.
     elif not unresolved:
         termination_reason = "all_resolved"
         route = ROUTE_DONE
-    else:
-        # Phase 9: would check iteration budget, stall detection, etc.
-        # For Phase 7: always done (max_investigations guard above handles it)
-        termination_reason = "baseline_fallthrough"
+
+    # 4. Iteration cap reached.
+    elif iteration >= max_investigations:
+        termination_reason = "iteration_cap"
         route = ROUTE_DONE
 
+    # 5. Phase 9: unresolved conditions remain and budget allows -> continue.
+    else:
+        termination_reason = None
+        route = ROUTE_CONTINUE
+
     logger.info(
-        "assess_sufficiency: route=%s, reason=%s, unresolved=%d, covered=%d",
+        "assess_sufficiency: route=%s, reason=%s, unresolved=%d, covered=%d, "
+        "iteration=%d, max_investigations=%d",
         route, termination_reason, len(unresolved), len(covered_cond_ids),
+        iteration, max_investigations,
     )
 
     trace_events.append({
@@ -93,10 +119,13 @@ def node_assess_sufficiency(state: dict[str, Any]) -> dict[str, Any]:
         "termination_reason": termination_reason,
         "unresolved_count": len(unresolved),
         "covered_count": len(covered_cond_ids),
+        "iteration": iteration,
+        "max_investigations": max_investigations,
     })
 
     return {
         "_assess_route": route,
+        "investigation_termination_reason": termination_reason,
         "trace_events": trace_events,
         "completed_stages": state.get("completed_stages", []) + [stage],
         "errors": [],

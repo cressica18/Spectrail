@@ -1,0 +1,265 @@
+/**
+ * frontend/src/types/api.ts
+ * =========================
+ * TypeScript types mirroring backend/app/schemas.py (Pydantic v2 models).
+ * Keep in sync with backend schema changes. Do NOT add business logic here.
+ */
+
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
+
+export type EvidenceKind = 'symbol' | 'test' | 'doc' | 'file'
+
+export type TestOutcome = 'passed' | 'failed' | 'error' | 'skipped' | 'timeout'
+
+export type ConditionStatus = 'PASSED' | 'FAILED' | 'CONFLICT' | 'UNRESOLVED'
+
+export type RequirementStatus = 'Verified' | 'Failed' | 'Unverified'
+
+export type ReasonCode =
+  | 'UNV_NO_COVERING_TEST'
+  | 'UNV_CONFLICTING_EVIDENCE'
+  | 'UNV_FAILURE_AT_OTHER_ASSERTION'
+  | 'UNV_NON_ASSERTION_FAILURE'
+  | 'UNV_TEST_SKIPPED'
+  | 'UNV_TEST_ERROR'
+  | 'UNV_TEST_TIMEOUT'
+  | 'UNV_EXECUTION_UNAVAILABLE'
+  | 'UNV_EXECUTION_DISABLED'
+  | 'UNV_NOT_TESTABLE'
+  | 'UNV_PARTIAL_COVERAGE'
+  | 'UNV_BUDGET_EXHAUSTED'
+  | 'UNV_PIPELINE_ERROR'
+
+export type JobStage =
+  | 'uploaded'
+  | 'indexing'
+  | 'running_tests'
+  | 'linking_evidence'
+  | 'computing_status'
+  | 'completed'
+  | 'failed'
+
+export const TERMINAL_STAGES: ReadonlySet<JobStage> = new Set(['completed', 'failed'])
+
+// ---------------------------------------------------------------------------
+// Requirements and Acceptance Conditions
+// ---------------------------------------------------------------------------
+
+export interface Condition {
+  id: string           // e.g. REQ-001.C1
+  description: string
+  source_phrase: string | null
+}
+
+export interface Requirement {
+  id: string           // e.g. REQ-001
+  title: string
+  text: string
+  conditions: Condition[]
+  ambiguity_blocked: boolean
+  ambiguity_note: string | null
+}
+
+// ---------------------------------------------------------------------------
+// AST Evidence Records
+// ---------------------------------------------------------------------------
+
+export interface AssertionStatement {
+  line: number
+  end_line: number
+  source: string
+  quote: string
+}
+
+export interface EvidenceItem {
+  id: string
+  kind: EvidenceKind
+  path: string
+  qualname: string | null
+  start_line: number | null
+  end_line: number | null
+  content: string
+  assertions: AssertionStatement[]
+  docstring: string | null
+  decorators: string[]
+  called_names: string[]
+  string_literals: string[]
+  http_endpoints: string[]
+  http_status_codes: number[]
+}
+
+// ---------------------------------------------------------------------------
+// Evidence Linking and Claims
+// ---------------------------------------------------------------------------
+
+export interface ValidatedLink {
+  condition_id: string
+  evidence_id: string
+  relation: string      // 'asserts' | 'context'
+  assertion_quote: string | null
+  line_range: [number, number] | null
+}
+
+export interface RejectedClaim {
+  condition_id: string
+  evidence_id: string
+  reason_code: string
+  detail: string
+}
+
+// ---------------------------------------------------------------------------
+// Test Execution
+// ---------------------------------------------------------------------------
+
+export interface TestResultItem {
+  nodeid: string
+  outcome: TestOutcome
+  phase: string
+  exc_type: string | null
+  is_assertion_failure: boolean
+  failing_file: string | null
+  failing_line: number | null
+  message_tail: string | null
+  duration: number
+}
+
+export interface TestResults {
+  executed: boolean
+  exec_mode: string
+  total: number
+  passed: number
+  failed: number
+  errors: number
+  skipped: number
+  items: TestResultItem[]
+  collection_errors: string[]
+  raw_error: string | null
+}
+
+// ---------------------------------------------------------------------------
+// Status Computation
+// ---------------------------------------------------------------------------
+
+export interface ConditionVerification {
+  condition_id: string
+  status: ConditionStatus
+  reason_code: ReasonCode | null
+  evidence_ids: string[]
+  candidate_evidence_ids: string[]
+  explanation: string
+}
+
+export interface RequirementVerification {
+  req_id: string
+  title: string
+  status: RequirementStatus
+  conditions: ConditionVerification[]
+  reason_code: ReasonCode | null
+  explanation: string
+  suspected_issue: string | null
+}
+
+// ---------------------------------------------------------------------------
+// Report and API Responses
+// ---------------------------------------------------------------------------
+
+export interface ReportSummary {
+  total_requirements: number
+  verified_count: number
+  failed_count: number
+  unverified_count: number
+  total_tests: number
+  tests_passed: number
+  tests_failed: number
+}
+
+export interface Report {
+  job_id: string
+  created_at: string
+  exec_mode: string
+  summary: ReportSummary
+  requirements: RequirementVerification[]
+  test_results: TestResults
+  evidence_items: EvidenceItem[]
+  candidate_sets: Record<string, string[]>
+  validated_links: ValidatedLink[]
+  rejected_claims: RejectedClaim[]
+  limitations: string[]
+  investigation_termination_reason: string | null
+  investigation_iterations: number
+  investigation_requests_accepted: number
+  investigation_requests_duplicate: number
+  investigation_requests_invalid: number
+}
+
+export interface JobStatusResponse {
+  job_id: string
+  stage: JobStage
+  progress: number
+  error: string | null
+  has_report: boolean
+}
+
+export interface CreateJobResponse {
+  job_id: string
+  stage: JobStage
+  message: string
+}
+
+export interface JobLimits {
+  max_upload_size_bytes: number
+  max_extracted_size_bytes: number
+  max_files: number
+  max_file_size_bytes: number
+  max_nesting_depth: number
+  allowed_extensions: string[]
+  max_requirements_size_bytes: number
+  max_candidates_tests: number
+  max_candidates_symbols: number
+  max_candidates_docs: number
+  max_total_retrieval_items: number
+  max_snippet_lines: number
+  max_llm_calls: number
+  max_tokens_in: number
+  max_tokens_out: number
+  test_timeout_seconds: number
+  max_job_duration_seconds: number
+  docker_memory_limit: string
+  docker_cpus: string
+  docker_pids_limit: number
+  max_results_size_bytes: number
+}
+
+export interface ConfigResponse {
+  exec_mode: string
+  limits: JobLimits
+  model_id: string | null
+  version: string
+}
+
+// ---------------------------------------------------------------------------
+// Trace events
+// ---------------------------------------------------------------------------
+
+export interface TraceEvent {
+  ts: string
+  type: string
+  stage: string
+  [key: string]: unknown
+}
+
+export interface TraceResponse {
+  job_id: string
+  events: TraceEvent[]
+}
+
+// ---------------------------------------------------------------------------
+// API error shape
+// ---------------------------------------------------------------------------
+
+export interface ApiError {
+  status: number
+  detail: string
+}

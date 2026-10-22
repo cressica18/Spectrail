@@ -1,0 +1,912 @@
+{
+  "job_id": "135e75e0-f575-4093-ac6b-47203809ecb4",
+  "created_at": "2026-10-22T10:25:47.271356+00:00",
+  "exec_mode": "trusted_only",
+  "summary": {
+    "total_requirements": 5,
+    "verified_count": 1,
+    "failed_count": 1,
+    "unverified_count": 3,
+    "total_tests": 6,
+    "tests_passed": 5,
+    "tests_failed": 1
+  },
+  "requirements": [
+    {
+      "req_id": "REQ-001",
+      "title": "Token Generation Integrity",
+      "status": "Unverified",
+      "conditions": [
+        {
+          "condition_id": "REQ-001.C1",
+          "status": "UNRESOLVED",
+          "reason_code": "UNV_NO_COVERING_TEST",
+          "evidence_ids": [
+            "S:app.py::generate_token",
+            "S:app.py::generate_mfa_key"
+          ],
+          "candidate_evidence_ids": [
+            "T:tests/test_weak.py::test_token_weak_assert",
+            "S:app.py::generate_token",
+            "T:tests/test_weak.py::test_mfa_key_success",
+            "S:app.py::generate_mfa_key",
+            "T:tests/test_weak.py::test_calculate_tax_control",
+            "S:app.py::generate_backup_codes",
+            "T:tests/test_weak.py::test_cancel_prevents_fulfillment",
+            "S:app.py::calculate_tax"
+          ],
+          "explanation": "No covering test with a validated assertion was linked to this condition."
+        }
+      ],
+      "reason_code": "UNV_NO_COVERING_TEST",
+      "explanation": "No covering test with a validated assertion was linked to this condition.",
+      "suspected_issue": null
+    },
+    {
+      "req_id": "REQ-002",
+      "title": "User Registration Endpoint",
+      "status": "Unverified",
+      "conditions": [
+        {
+          "condition_id": "REQ-002.C1",
+          "status": "UNRESOLVED",
+          "reason_code": "UNV_NO_COVERING_TEST",
+          "evidence_ids": [
+            "S:app.py::health_check",
+            "S:app.py::fulfill_order"
+          ],
+          "candidate_evidence_ids": [
+            "T:tests/test_weak.py::test_register_user_wrong_endpoint",
+            "S:app.py::health_check",
+            "T:tests/test_weak.py::test_cancel_prevents_fulfillment",
+            "S:app.py::fulfill_order",
+            "T:tests/test_weak.py::test_token_weak_assert",
+            "S:app.py::generate_token",
+            "T:tests/test_weak.py::test_calculate_tax_control",
+            "S:app.py::cancel_order",
+            "T:tests/test_weak.py::test_mfa_key_success",
+            "S:app.py::register_user"
+          ],
+          "explanation": "No covering test with a validated assertion was linked to this condition."
+        }
+      ],
+      "reason_code": "UNV_NO_COVERING_TEST",
+      "explanation": "No covering test with a validated assertion was linked to this condition.",
+      "suspected_issue": null
+    },
+    {
+      "req_id": "REQ-003",
+      "title": "Tax Calculation Standard",
+      "status": "Verified",
+      "conditions": [
+        {
+          "condition_id": "REQ-003.C1",
+          "status": "PASSED",
+          "reason_code": null,
+          "evidence_ids": [
+            "T:tests/test_weak.py::test_calculate_tax_control"
+          ],
+          "candidate_evidence_ids": [
+            "T:tests/test_weak.py::test_calculate_tax_control",
+            "S:app.py::calculate_tax",
+            "T:tests/test_weak.py::test_cancel_prevents_fulfillment",
+            "S:app.py::cancel_order",
+            "S:app.py::fulfill_order"
+          ],
+          "explanation": "All linked covering tests passed in sandbox execution."
+        }
+      ],
+      "reason_code": null,
+      "explanation": "All acceptance conditions have verified passing test evidence.",
+      "suspected_issue": null
+    },
+    {
+      "req_id": "REQ-004",
+      "title": "Multi-factor Setup Workflow",
+      "status": "Unverified",
+      "conditions": [
+        {
+          "condition_id": "REQ-004.C1",
+          "status": "PASSED",
+          "reason_code": null,
+          "evidence_ids": [
+            "T:tests/test_weak.py::test_mfa_key_success"
+          ],
+          "candidate_evidence_ids": [
+            "T:tests/test_weak.py::test_mfa_key_success",
+            "S:app.py::generate_mfa_key",
+            "T:tests/test_weak.py::test_token_weak_assert",
+            "S:app.py::generate_token",
+            "T:tests/test_weak.py::test_register_user_wrong_endpoint",
+            "S:app.py::generate_backup_codes",
+            "S:app.py::register_user",
+            "S:app.py::health_check"
+          ],
+          "explanation": "All linked covering tests passed in sandbox execution."
+        },
+        {
+          "condition_id": "REQ-004.C2",
+          "status": "UNRESOLVED",
+          "reason_code": "UNV_NO_COVERING_TEST",
+          "evidence_ids": [
+            "S:app.py::generate_token",
+            "S:app.py::generate_mfa_key"
+          ],
+          "candidate_evidence_ids": [
+            "T:tests/test_weak.py::test_token_weak_assert",
+            "S:app.py::generate_token",
+            "T:tests/test_weak.py::test_register_user_wrong_endpoint",
+            "S:app.py::generate_mfa_key",
+            "T:tests/test_weak.py::test_mfa_key_success",
+            "S:app.py::generate_backup_codes",
+            "S:app.py::register_user",
+            "S:app.py::health_check"
+          ],
+          "explanation": "No covering test with a validated assertion was linked to this condition."
+        }
+      ],
+      "reason_code": "UNV_PARTIAL_COVERAGE",
+      "explanation": "Partial coverage: some conditions passed, but others remain unverified.",
+      "suspected_issue": null
+    },
+    {
+      "req_id": "REQ-005",
+      "title": "Order Cancellation Policy",
+      "status": "Failed",
+      "conditions": [
+        {
+          "condition_id": "REQ-005.C1",
+          "status": "PASSED",
+          "reason_code": null,
+          "evidence_ids": [
+            "T:tests/test_weak.py::test_cancel_releases_inventory"
+          ],
+          "candidate_evidence_ids": [
+            "T:tests/test_weak.py::test_cancel_releases_inventory",
+            "S:app.py::cancel_order",
+            "T:tests/test_weak.py::test_cancel_prevents_fulfillment",
+            "S:app.py::fulfill_order"
+          ],
+          "explanation": "All linked covering tests passed in sandbox execution."
+        },
+        {
+          "condition_id": "REQ-005.C2",
+          "status": "FAILED",
+          "reason_code": null,
+          "evidence_ids": [
+            "T:tests/test_weak.py::test_cancel_prevents_fulfillment"
+          ],
+          "candidate_evidence_ids": [
+            "T:tests/test_weak.py::test_cancel_releases_inventory",
+            "S:app.py::fulfill_order",
+            "T:tests/test_weak.py::test_cancel_prevents_fulfillment",
+            "S:app.py::cancel_order"
+          ],
+          "explanation": "Validated failing assertion confirmed at linked test location."
+        }
+      ],
+      "reason_code": null,
+      "explanation": "One or more conditions failed assertion checks: REQ-005.C2.",
+      "suspected_issue": null
+    }
+  ],
+  "test_results": {
+    "executed": true,
+    "exec_mode": "trusted_only",
+    "total": 6,
+    "passed": 5,
+    "failed": 1,
+    "errors": 0,
+    "skipped": 0,
+    "items": [
+      {
+        "nodeid": "eval/cases/G03/repo/tests/test_weak.py::test_token_weak_assert",
+        "outcome": "passed",
+        "phase": "call",
+        "exc_type": null,
+        "is_assertion_failure": false,
+        "failing_file": null,
+        "failing_line": null,
+        "message_tail": null,
+        "duration": 0.0001
+      },
+      {
+        "nodeid": "eval/cases/G03/repo/tests/test_weak.py::test_register_user_wrong_endpoint",
+        "outcome": "passed",
+        "phase": "call",
+        "exc_type": null,
+        "is_assertion_failure": false,
+        "failing_file": null,
+        "failing_line": null,
+        "message_tail": null,
+        "duration": 0.0
+      },
+      {
+        "nodeid": "eval/cases/G03/repo/tests/test_weak.py::test_calculate_tax_control",
+        "outcome": "passed",
+        "phase": "call",
+        "exc_type": null,
+        "is_assertion_failure": false,
+        "failing_file": null,
+        "failing_line": null,
+        "message_tail": null,
+        "duration": 0.0
+      },
+      {
+        "nodeid": "eval/cases/G03/repo/tests/test_weak.py::test_mfa_key_success",
+        "outcome": "passed",
+        "phase": "call",
+        "exc_type": null,
+        "is_assertion_failure": false,
+        "failing_file": null,
+        "failing_line": null,
+        "message_tail": null,
+        "duration": 0.0
+      },
+      {
+        "nodeid": "eval/cases/G03/repo/tests/test_weak.py::test_cancel_releases_inventory",
+        "outcome": "passed",
+        "phase": "call",
+        "exc_type": null,
+        "is_assertion_failure": false,
+        "failing_file": null,
+        "failing_line": null,
+        "message_tail": null,
+        "duration": 0.0
+      },
+      {
+        "nodeid": "eval/cases/G03/repo/tests/test_weak.py::test_cancel_prevents_fulfillment",
+        "outcome": "failed",
+        "phase": "call",
+        "exc_type": "AssertionError",
+        "is_assertion_failure": true,
+        "failing_file": "/Users/dell/Documents/Spectrail/eval/cases/G03/repo/tests/test_weak.py",
+        "failing_line": 46,
+        "message_tail": "assert 200 == 400",
+        "duration": 0.0001
+      }
+    ],
+    "collection_errors": [],
+    "raw_error": null
+  },
+  "evidence_items": [
+    {
+      "id": "F:conftest.py",
+      "kind": "file",
+      "path": "conftest.py",
+      "qualname": null,
+      "start_line": null,
+      "end_line": null,
+      "content": "File: conftest.py",
+      "assertions": [],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [],
+      "string_literals": [],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "F:app.py",
+      "kind": "file",
+      "path": "app.py",
+      "qualname": null,
+      "start_line": null,
+      "end_line": null,
+      "content": "File: app.py",
+      "assertions": [],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [],
+      "string_literals": [],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "S:app.py::generate_token",
+      "kind": "symbol",
+      "path": "app.py",
+      "qualname": "generate_token",
+      "start_line": 10,
+      "end_line": 11,
+      "content": "def generate_token(user_id: str) -> dict:\n    return {\"token\": f\"signed_token_for_{user_id}\", \"user_id\": user_id}",
+      "assertions": [],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [],
+      "string_literals": [
+        "signed_token_for_",
+        "signed_token_for_{param}",
+        "token",
+        "user_id"
+      ],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "S:app.py::health_check",
+      "kind": "symbol",
+      "path": "app.py",
+      "qualname": "health_check",
+      "start_line": 14,
+      "end_line": 15,
+      "content": "def health_check() -> dict:\n    return {\"status\": \"ok\", \"status_code\": 200}",
+      "assertions": [],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [],
+      "string_literals": [
+        "ok",
+        "status",
+        "status_code"
+      ],
+      "http_endpoints": [],
+      "http_status_codes": [
+        200
+      ]
+    },
+    {
+      "id": "S:app.py::register_user",
+      "kind": "symbol",
+      "path": "app.py",
+      "qualname": "register_user",
+      "start_line": 18,
+      "end_line": 21,
+      "content": "def register_user(data: dict) -> dict:\n    user_id = data.get(\"username\", \"user1\")\n    USERS_DB[user_id] = data\n    return {\"status\": \"created\", \"status_code\": 201, \"user_id\": user_id}",
+      "assertions": [],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [
+        "get"
+      ],
+      "string_literals": [
+        "created",
+        "status",
+        "status_code",
+        "user1",
+        "user_id",
+        "username"
+      ],
+      "http_endpoints": [],
+      "http_status_codes": [
+        201
+      ]
+    },
+    {
+      "id": "S:app.py::calculate_tax",
+      "kind": "symbol",
+      "path": "app.py",
+      "qualname": "calculate_tax",
+      "start_line": 24,
+      "end_line": 25,
+      "content": "def calculate_tax(subtotal: float) -> float:\n    return subtotal * 0.10",
+      "assertions": [],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [],
+      "string_literals": [],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "S:app.py::generate_mfa_key",
+      "kind": "symbol",
+      "path": "app.py",
+      "qualname": "generate_mfa_key",
+      "start_line": 28,
+      "end_line": 29,
+      "content": "def generate_mfa_key(user_id: str) -> str:\n    return f\"mfa_secret_{user_id}\"",
+      "assertions": [],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [],
+      "string_literals": [
+        "mfa_secret_",
+        "mfa_secret_{param}"
+      ],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "S:app.py::generate_backup_codes",
+      "kind": "symbol",
+      "path": "app.py",
+      "qualname": "generate_backup_codes",
+      "start_line": 32,
+      "end_line": 33,
+      "content": "def generate_backup_codes(user_id: str) -> list[str]:\n    return [f\"code-{i}\" for i in range(5)]",
+      "assertions": [],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [
+        "range"
+      ],
+      "string_literals": [
+        "code-",
+        "code-{param}"
+      ],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "S:app.py::cancel_order",
+      "kind": "symbol",
+      "path": "app.py",
+      "qualname": "cancel_order",
+      "start_line": 36,
+      "end_line": 39,
+      "content": "def cancel_order(order_id: str) -> dict:\n    ORDERS[order_id] = \"cancelled\"\n    INVENTORY[\"items\"] += 1\n    return {\"status\": \"cancelled\", \"released\": True}",
+      "assertions": [],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [],
+      "string_literals": [
+        "cancelled",
+        "items",
+        "released",
+        "status"
+      ],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "S:app.py::fulfill_order",
+      "kind": "symbol",
+      "path": "app.py",
+      "qualname": "fulfill_order",
+      "start_line": 42,
+      "end_line": 45,
+      "content": "def fulfill_order(order_id: str) -> dict:\n    # Defect: does not check if order is cancelled; fulfills anyway!\n    ORDERS[order_id] = \"fulfilled\"\n    return {\"status\": \"fulfilled\", \"status_code\": 200}",
+      "assertions": [],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [],
+      "string_literals": [
+        "fulfilled",
+        "status",
+        "status_code"
+      ],
+      "http_endpoints": [],
+      "http_status_codes": [
+        200
+      ]
+    },
+    {
+      "id": "F:tests/test_weak.py",
+      "kind": "file",
+      "path": "tests/test_weak.py",
+      "qualname": null,
+      "start_line": null,
+      "end_line": null,
+      "content": "File: tests/test_weak.py",
+      "assertions": [],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [],
+      "string_literals": [],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "T:tests/test_weak.py::test_token_weak_assert",
+      "kind": "test",
+      "path": "tests/test_weak.py",
+      "qualname": "test_token_weak_assert",
+      "start_line": 13,
+      "end_line": 16,
+      "content": "def test_token_weak_assert():\n    # Weak assertion: executes function but asserts only 'assert True'\n    generate_token(\"user_123\")\n    assert True",
+      "assertions": [
+        {
+          "line": 16,
+          "end_line": 16,
+          "source": "assert True",
+          "quote": "assert True"
+        }
+      ],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [
+        "generate_token"
+      ],
+      "string_literals": [
+        "user_123"
+      ],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "T:tests/test_weak.py::test_register_user_wrong_endpoint",
+      "kind": "test",
+      "path": "tests/test_weak.py",
+      "qualname": "test_register_user_wrong_endpoint",
+      "start_line": 19,
+      "end_line": 22,
+      "content": "def test_register_user_wrong_endpoint():\n    # Tests health_check instead of user registration endpoint\n    resp = health_check()\n    assert resp[\"status_code\"] == 200",
+      "assertions": [
+        {
+          "line": 22,
+          "end_line": 22,
+          "source": "assert resp[\"status_code\"] == 200",
+          "quote": "assert resp[\"status_code\"] == 200"
+        }
+      ],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [
+        "health_check"
+      ],
+      "string_literals": [
+        "status_code"
+      ],
+      "http_endpoints": [],
+      "http_status_codes": [
+        200
+      ]
+    },
+    {
+      "id": "T:tests/test_weak.py::test_calculate_tax_control",
+      "kind": "test",
+      "path": "tests/test_weak.py",
+      "qualname": "test_calculate_tax_control",
+      "start_line": 25,
+      "end_line": 28,
+      "content": "def test_calculate_tax_control():\n    # Valid control test with substantive assertion\n    tax = calculate_tax(100.0)\n    assert tax == 10.0",
+      "assertions": [
+        {
+          "line": 28,
+          "end_line": 28,
+          "source": "assert tax == 10.0",
+          "quote": "assert tax == 10.0"
+        }
+      ],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [
+        "calculate_tax"
+      ],
+      "string_literals": [],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "T:tests/test_weak.py::test_mfa_key_success",
+      "kind": "test",
+      "path": "tests/test_weak.py",
+      "qualname": "test_mfa_key_success",
+      "start_line": 31,
+      "end_line": 34,
+      "content": "def test_mfa_key_success():\n    # Covers MFA key secret generation\n    key = generate_mfa_key(\"user_123\")\n    assert \"mfa_secret\" in key",
+      "assertions": [
+        {
+          "line": 34,
+          "end_line": 34,
+          "source": "assert \"mfa_secret\" in key",
+          "quote": "assert \"mfa_secret\" in key"
+        }
+      ],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [
+        "generate_mfa_key"
+      ],
+      "string_literals": [
+        "mfa_secret",
+        "user_123"
+      ],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "T:tests/test_weak.py::test_cancel_releases_inventory",
+      "kind": "test",
+      "path": "tests/test_weak.py",
+      "qualname": "test_cancel_releases_inventory",
+      "start_line": 37,
+      "end_line": 39,
+      "content": "def test_cancel_releases_inventory():\n    res = cancel_order(\"order_1\")\n    assert res[\"released\"] is True",
+      "assertions": [
+        {
+          "line": 39,
+          "end_line": 39,
+          "source": "assert res[\"released\"] is True",
+          "quote": "assert res[\"released\"] is True"
+        }
+      ],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [
+        "cancel_order"
+      ],
+      "string_literals": [
+        "order_1",
+        "released"
+      ],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "T:tests/test_weak.py::test_cancel_prevents_fulfillment",
+      "kind": "test",
+      "path": "tests/test_weak.py",
+      "qualname": "test_cancel_prevents_fulfillment",
+      "start_line": 42,
+      "end_line": 46,
+      "content": "def test_cancel_prevents_fulfillment():\n    # Fails an assertion because fulfill_order bug returns 200 instead of 400\n    cancel_order(\"order_2\")\n    resp = fulfill_order(\"order_2\")\n    assert resp[\"status_code\"] == 400",
+      "assertions": [
+        {
+          "line": 46,
+          "end_line": 46,
+          "source": "assert resp[\"status_code\"] == 400",
+          "quote": "assert resp[\"status_code\"] == 400"
+        }
+      ],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [
+        "cancel_order",
+        "fulfill_order"
+      ],
+      "string_literals": [
+        "order_2",
+        "status_code"
+      ],
+      "http_endpoints": [],
+      "http_status_codes": [
+        400
+      ]
+    }
+  ],
+  "candidate_sets": {
+    "REQ-001.C1": [
+      "T:tests/test_weak.py::test_token_weak_assert",
+      "S:app.py::generate_token",
+      "T:tests/test_weak.py::test_mfa_key_success",
+      "S:app.py::generate_mfa_key",
+      "T:tests/test_weak.py::test_calculate_tax_control",
+      "S:app.py::generate_backup_codes",
+      "T:tests/test_weak.py::test_cancel_prevents_fulfillment",
+      "S:app.py::calculate_tax"
+    ],
+    "REQ-002.C1": [
+      "T:tests/test_weak.py::test_register_user_wrong_endpoint",
+      "S:app.py::health_check",
+      "T:tests/test_weak.py::test_cancel_prevents_fulfillment",
+      "S:app.py::fulfill_order",
+      "T:tests/test_weak.py::test_token_weak_assert",
+      "S:app.py::generate_token",
+      "T:tests/test_weak.py::test_calculate_tax_control",
+      "S:app.py::cancel_order",
+      "T:tests/test_weak.py::test_mfa_key_success",
+      "S:app.py::register_user"
+    ],
+    "REQ-003.C1": [
+      "T:tests/test_weak.py::test_calculate_tax_control",
+      "S:app.py::calculate_tax",
+      "T:tests/test_weak.py::test_cancel_prevents_fulfillment",
+      "S:app.py::cancel_order",
+      "S:app.py::fulfill_order"
+    ],
+    "REQ-004.C1": [
+      "T:tests/test_weak.py::test_mfa_key_success",
+      "S:app.py::generate_mfa_key",
+      "T:tests/test_weak.py::test_token_weak_assert",
+      "S:app.py::generate_token",
+      "T:tests/test_weak.py::test_register_user_wrong_endpoint",
+      "S:app.py::generate_backup_codes",
+      "S:app.py::register_user",
+      "S:app.py::health_check"
+    ],
+    "REQ-004.C2": [
+      "T:tests/test_weak.py::test_token_weak_assert",
+      "S:app.py::generate_token",
+      "T:tests/test_weak.py::test_register_user_wrong_endpoint",
+      "S:app.py::generate_mfa_key",
+      "T:tests/test_weak.py::test_mfa_key_success",
+      "S:app.py::generate_backup_codes",
+      "S:app.py::register_user",
+      "S:app.py::health_check"
+    ],
+    "REQ-005.C1": [
+      "T:tests/test_weak.py::test_cancel_releases_inventory",
+      "S:app.py::cancel_order",
+      "T:tests/test_weak.py::test_cancel_prevents_fulfillment",
+      "S:app.py::fulfill_order"
+    ],
+    "REQ-005.C2": [
+      "T:tests/test_weak.py::test_cancel_releases_inventory",
+      "S:app.py::fulfill_order",
+      "T:tests/test_weak.py::test_cancel_prevents_fulfillment",
+      "S:app.py::cancel_order"
+    ]
+  },
+  "validated_links": [
+    {
+      "condition_id": "REQ-001.C1",
+      "evidence_id": "S:app.py::generate_token",
+      "relation": "context",
+      "assertion_quote": null,
+      "line_range": [
+        10,
+        11
+      ]
+    },
+    {
+      "condition_id": "REQ-001.C1",
+      "evidence_id": "S:app.py::generate_mfa_key",
+      "relation": "context",
+      "assertion_quote": null,
+      "line_range": [
+        28,
+        29
+      ]
+    },
+    {
+      "condition_id": "REQ-002.C1",
+      "evidence_id": "S:app.py::health_check",
+      "relation": "context",
+      "assertion_quote": null,
+      "line_range": [
+        14,
+        15
+      ]
+    },
+    {
+      "condition_id": "REQ-002.C1",
+      "evidence_id": "S:app.py::fulfill_order",
+      "relation": "context",
+      "assertion_quote": null,
+      "line_range": [
+        42,
+        45
+      ]
+    },
+    {
+      "condition_id": "REQ-003.C1",
+      "evidence_id": "T:tests/test_weak.py::test_calculate_tax_control",
+      "relation": "asserts",
+      "assertion_quote": "assert tax == 10.0",
+      "line_range": [
+        28,
+        28
+      ]
+    },
+    {
+      "condition_id": "REQ-003.C1",
+      "evidence_id": "S:app.py::calculate_tax",
+      "relation": "context",
+      "assertion_quote": null,
+      "line_range": [
+        24,
+        25
+      ]
+    },
+    {
+      "condition_id": "REQ-003.C1",
+      "evidence_id": "S:app.py::cancel_order",
+      "relation": "context",
+      "assertion_quote": null,
+      "line_range": [
+        36,
+        39
+      ]
+    },
+    {
+      "condition_id": "REQ-004.C1",
+      "evidence_id": "T:tests/test_weak.py::test_mfa_key_success",
+      "relation": "asserts",
+      "assertion_quote": "assert \"mfa_secret\" in key",
+      "line_range": [
+        34,
+        34
+      ]
+    },
+    {
+      "condition_id": "REQ-004.C1",
+      "evidence_id": "S:app.py::generate_mfa_key",
+      "relation": "context",
+      "assertion_quote": null,
+      "line_range": [
+        28,
+        29
+      ]
+    },
+    {
+      "condition_id": "REQ-004.C1",
+      "evidence_id": "S:app.py::generate_token",
+      "relation": "context",
+      "assertion_quote": null,
+      "line_range": [
+        10,
+        11
+      ]
+    },
+    {
+      "condition_id": "REQ-004.C2",
+      "evidence_id": "S:app.py::generate_token",
+      "relation": "context",
+      "assertion_quote": null,
+      "line_range": [
+        10,
+        11
+      ]
+    },
+    {
+      "condition_id": "REQ-004.C2",
+      "evidence_id": "S:app.py::generate_mfa_key",
+      "relation": "context",
+      "assertion_quote": null,
+      "line_range": [
+        28,
+        29
+      ]
+    },
+    {
+      "condition_id": "REQ-005.C1",
+      "evidence_id": "T:tests/test_weak.py::test_cancel_releases_inventory",
+      "relation": "asserts",
+      "assertion_quote": "assert res[\"released\"] is True",
+      "line_range": [
+        39,
+        39
+      ]
+    },
+    {
+      "condition_id": "REQ-005.C1",
+      "evidence_id": "S:app.py::cancel_order",
+      "relation": "context",
+      "assertion_quote": null,
+      "line_range": [
+        36,
+        39
+      ]
+    },
+    {
+      "condition_id": "REQ-005.C1",
+      "evidence_id": "S:app.py::fulfill_order",
+      "relation": "context",
+      "assertion_quote": null,
+      "line_range": [
+        42,
+        45
+      ]
+    },
+    {
+      "condition_id": "REQ-005.C2",
+      "evidence_id": "T:tests/test_weak.py::test_cancel_prevents_fulfillment",
+      "relation": "asserts",
+      "assertion_quote": "assert resp[\"status_code\"] == 400",
+      "line_range": [
+        46,
+        46
+      ]
+    },
+    {
+      "condition_id": "REQ-005.C2",
+      "evidence_id": "S:app.py::fulfill_order",
+      "relation": "context",
+      "assertion_quote": null,
+      "line_range": [
+        42,
+        45
+      ]
+    },
+    {
+      "condition_id": "REQ-005.C2",
+      "evidence_id": "S:app.py::cancel_order",
+      "relation": "context",
+      "assertion_quote": null,
+      "line_range": [
+        36,
+        39
+      ]
+    }
+  ],
+  "rejected_claims": [],
+  "limitations": [
+    "Verification statuses reflect static AST analysis and sandboxed test execution.",
+    "Helper-function assertions outside test functions are not extracted.",
+    "Untested quality/performance statements remain Unverified.",
+    "Execution mode: trusted_only.",
+    "Pipeline encountered 1 error(s) — see trace for details."
+  ]
+}

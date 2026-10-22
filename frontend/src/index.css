@@ -1,0 +1,92 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --focus-ring: 0 0 0 3px rgba(43, 96, 240, 0.4);
+  }
+
+  html {
+    @apply antialiased;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-slate-950 text-slate-100 font-sans text-sm leading-relaxed;
+  }
+
+  *:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+  }
+}
+
+@layer components {
+  /* Status badges */
+  .badge-verified {
+    @apply inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold
+           bg-emerald-900/60 text-emerald-300 border border-emerald-700/50;
+  }
+  .badge-failed {
+    @apply inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold
+           bg-red-900/60 text-red-300 border border-red-700/50;
+  }
+  .badge-unverified {
+    @apply inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold
+           bg-amber-900/60 text-amber-300 border border-amber-700/50;
+  }
+
+  /* Code blocks */
+  .code-block {
+    @apply font-mono text-xs bg-slate-900 border border-slate-700/50 rounded-lg p-4
+           overflow-x-auto whitespace-pre-wrap break-words leading-relaxed;
+  }
+
+  /* Panel card */
+  .card {
+    @apply bg-slate-900 border border-slate-800 rounded-xl;
+  }
+
+  /* Section label */
+  .section-label {
+    @apply text-xs font-semibold uppercase tracking-widest text-slate-500;
+  }
+
+  /* Subtle divider */
+  .divider {
+    @apply border-t border-slate-800;
+  }
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  @apply bg-slate-700 rounded-full;
+}
+::-webkit-scrollbar-thumb:hover {
+  @apply bg-slate-600;
+}
+
+/* Upload drop zone animations */
+.drop-zone-active {
+  animation: pulse-border 1s ease-in-out infinite;
+}
+@keyframes pulse-border {
+  0%, 100% { border-color: rgb(43, 96, 240); }
+  50%       { border-color: rgb(91, 131, 255); }
+}
+
+/* Stage progress bar */
+.progress-track {
+  @apply h-1.5 bg-slate-800 rounded-full overflow-hidden;
+}
+.progress-fill {
+  @apply h-full bg-brand-500 rounded-full transition-all duration-500 ease-out;
+}

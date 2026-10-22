@@ -229,6 +229,12 @@ class Report(BaseModel):
     validated_links: list[ValidatedLink] = Field(default_factory=list, description="Validated requirement-to-code links")
     rejected_claims: list[RejectedClaim] = Field(default_factory=list)
     limitations: list[str] = Field(default_factory=list)
+    # Phase 9 investigation loop (recorded in trace and report)
+    investigation_termination_reason: str | None = Field(default=None, description="Why the investigation loop stopped (None = baseline / no loop)")
+    investigation_iterations: int = Field(default=0, description="Number of investigation iterations performed")
+    investigation_requests_accepted: int = Field(default=0, description="Investigation requests accepted and fulfilled")
+    investigation_requests_duplicate: int = Field(default=0, description="Investigation requests rejected as duplicates")
+    investigation_requests_invalid: int = Field(default=0, description="Investigation requests rejected as invalid")
 
 
 class JobStatusResponse(BaseModel):

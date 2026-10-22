@@ -61,10 +61,11 @@ def node_link_evidence(state: dict[str, Any]) -> dict[str, Any]:
 
         if not requirements:
             raise ValueError("requirements not set — extract_requirements must run first")
-        # If proposed_claims were explicitly injected (e.g. adversarial evaluation or pre-computed claims),
-        # preserve them and bypass proposing from retrieval.
-        if state.get("proposed_claims") is not None:
-            injected_claims = state["proposed_claims"]
+        # If injected pre-computed claims were supplied (e.g. adversarial
+        # evaluation), preserve and re-validate them on every loop iteration.
+        # The deterministic linker is only used when no claims were injected.
+        if state.get("injected_proposed_claims") is not None:
+            injected_claims = state["injected_proposed_claims"]
             logger.info("Using %d injected proposed_claims, bypassing retrieval linker", len(injected_claims))
             trace_events.append({
                 "ts": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="milliseconds"),

@@ -46,15 +46,15 @@ def run_evaluation(
 
     timestamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%d_%H%M%S")
 
-    # Handle agentic variant deferral
+    # Handle agentic variant: Phase 9 investigation loop
+    max_investigations: int = 0
     if variant.lower() == "agentic":
         print(
-            "Notice: The multi-turn agentic investigation loop is scheduled for Phase 9 "
-            "and is not yet implemented. Baseline evaluation interface prepared; agentic "
-            "comparison is deferred to Phase 9. Proceeding with baseline variant.",
+            "Notice: Running Phase 9 agentic investigation loop with "
+            f"max_investigations=2 (baseline=0). Variant recorded as 'agentic'.",
             file=sys.stderr,
         )
-        variant = "baseline"
+        max_investigations = 2
 
     # Live mode checks
     if mode == "live":
@@ -72,12 +72,22 @@ def run_evaluation(
     for r_idx in range(repeat):
         work_dir = output_dir / f"scratch_run_{r_idx}"
         if case_name.lower() == "all":
-            run_res = evaluate_all_cases(cases_dir, exec_mode=ExecutionMode.TRUSTED_ONLY, work_dir=work_dir)
+            run_res = evaluate_all_cases(
+                cases_dir,
+                exec_mode=ExecutionMode.TRUSTED_ONLY,
+                work_dir=work_dir,
+                max_investigations=max_investigations,
+            )
         else:
             target_case_dir = cases_dir / case_name.upper()
             if not target_case_dir.exists():
                 raise FileNotFoundError(f"Case '{case_name}' not found in {cases_dir}")
-            single_res = evaluate_case(target_case_dir, exec_mode=ExecutionMode.TRUSTED_ONLY, work_dir=work_dir)
+            single_res = evaluate_case(
+                target_case_dir,
+                exec_mode=ExecutionMode.TRUSTED_ONLY,
+                work_dir=work_dir,
+                max_investigations=max_investigations,
+            )
             run_res = {
                 "total_cases": 1,
                 "total_requirements": single_res["status"]["total_requirements"],

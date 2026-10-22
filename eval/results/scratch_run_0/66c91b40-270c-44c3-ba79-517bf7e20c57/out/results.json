@@ -1,0 +1,33 @@
+{
+  "executed": true,
+  "total": 2,
+  "passed": 2,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "items": [
+    {
+      "nodeid": "eval/cases/G07/repo/tests/test_sample.py::test_encryption_basic",
+      "outcome": "passed",
+      "phase": "call",
+      "exc_type": null,
+      "is_assertion_failure": false,
+      "failing_file": null,
+      "failing_line": null,
+      "message_tail": null,
+      "duration": 0.0001
+    },
+    {
+      "nodeid": "eval/cases/G07/repo/tests/test_sample.py::test_permission_denial",
+      "outcome": "passed",
+      "phase": "call",
+      "exc_type": null,
+      "is_assertion_failure": false,
+      "failing_file": null,
+      "failing_line": null,
+      "message_tail": null,
+      "duration": 0.0
+    }
+  ],
+  "collection_errors": []
+}

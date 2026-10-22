@@ -38,10 +38,12 @@ from backend.app.graph.nodes.assess_sufficiency import (
     node_assess_sufficiency,
     route_after_assess,
     ROUTE_DONE,
+    ROUTE_CONTINUE,
 )
 from backend.app.graph.nodes.compute_status import node_compute_status
 from backend.app.graph.nodes.build_report import node_build_report
 from backend.app.graph.nodes.finalize_partial import node_finalize_partial
+from backend.app.graph.nodes.investigate import node_investigate
 
 logger = logging.getLogger(__name__)
 
@@ -60,13 +62,13 @@ def build_graph() -> Any:
     """
     Build and compile the SpecTrail verification StateGraph.
 
-    Topology (Phase 7 baseline — investigation loop wired in Phase 9):
+    Topology (Phase 7 baseline; Phase 9 investigation loop wired below):
 
         START
           │
         ingest ──(error)──────────────────────────────────────────┐
           │                                                        │
-        index_repo ──(error)──────────────────────────────────────┤
+        index_repo ──(error)─────────────────────────────────────┤
           │                                                        │
           ├──── extract_requirements ──(error / join)───┐         │
           │                                             ▼         │
@@ -74,22 +76,36 @@ def build_graph() -> Any:
                                                         ▼         │
                                             retrieve_candidates   │
                                                         │         │
-                                                link_evidence     │
+                                                    link_evidence   │
                                                         │         │
-                                             validate_evidence    │
+                                               validate_evidence    │
                                                         │         │
-                                            assess_sufficiency    │
-                                              (done route only)   │
+                                              assess_sufficiency    │
+                                                (done/continue)     │
                                                         │         │
-                                            compute_status        │
+                                              compute_status    ◄───┘ (done)
                                                         │         │
-                                            build_report          │
+                                              build_report      │
                                                         │         │
                                                        END        │
-                                                                  │
-                                            finalize_partial  ◄───┘
+                                                                   │
+                                              investigate   ◄─────┘ (continue)
+                                                        │
+                                                    link_evidence   (loop back)
+                                                        │
+                                               validate_evidence    │
+                                                        │
+                                              assess_sufficiency   (re-check)
+                                                        │
+                                              finalize_partial  ◄───┘ (error from any node)
                                                         │
                                                        END
+                                                        │
+                                                link_evidence       │
+                                                        │
+                                               validate_evidence    │
+                                                        │
+                                              assess_sufficiency  (loop back)
     """
     builder = StateGraph(GraphState)
 
@@ -102,6 +118,7 @@ def build_graph() -> Any:
     builder.add_node("link_evidence", node_link_evidence)
     builder.add_node("validate_evidence", node_validate_evidence)
     builder.add_node("assess_sufficiency", node_assess_sufficiency)
+    builder.add_node("investigate", node_investigate)
     builder.add_node("compute_status", node_compute_status)
     builder.add_node("build_report", node_build_report)
     builder.add_node("finalize_partial", node_finalize_partial)
@@ -170,8 +187,15 @@ def build_graph() -> Any:
         route_after_assess,
         {
             ROUTE_DONE: "compute_status",
-            # "continue": "investigate",  # Phase 9: investigation loop
+            ROUTE_CONTINUE: "investigate",  # Phase 9: investigation loop
         },
+    )
+
+    # --- investigate → link_evidence (re-link with new candidates) ---
+    builder.add_conditional_edges(
+        "investigate",
+        _route_on_failure,
+        {"continue": "link_evidence", "finalize_partial": "finalize_partial"},
     )
 
     # --- compute_status → build_report ---

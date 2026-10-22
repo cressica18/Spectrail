@@ -103,15 +103,36 @@ Measured using `python -m eval.run --mode mock --case all`:
 
 Per `SpecTrail_Implementation_Plan_v2.md`:
 - **Baseline Variant:** Single-pass retrieval and verification (`max_investigations=0`).
-- **Agentic Variant:** Multi-turn LangGraph investigation loop with iterative evidence queries.
+- **Agentic Variant:** Multi-turn LangGraph investigation loop with iterative evidence queries (bounded: max 2 iterations, max 5 requests per iteration; all requests backend-validated and deduplicated).
 
-### Current Implementation Status and Deferral Note
-The multi-turn agentic investigation loop is scheduled for **Phase 9** of the implementation plan and has **not yet been implemented**. In accordance with Phase 4 guidelines:
-1. The baseline evaluation harness CLI and metrics interface (`eval/run.py` and `eval/metrics.py`) are fully implemented and verified.
-2. The agentic comparison is explicitly deferred to Phase 9. When `--variant agentic` is passed to `eval/run.py`, the CLI reports that the agentic loop is scheduled for Phase 9 and falls back to baseline measurement.
-3. No speculative performance claims or fabricated improvements are made. When Phase 9 is completed, identical evaluation runs with $N=3$ repeats will compare baseline and agentic variants using the interpretation rule in Section 8 of the plan.
+### Implementation Status
+
+The agentic investigation loop is implemented (Phase 9) and wired into the LangGraph graph:
+`retrieve → link → validate → assess sufficiency → investigate → (repeat within limits) → compute status → report`. It is exercised by `eval/run.py --variant agentic` (`max_investigations=2`) and by `backend/tests/test_graph_p9.py` (all termination reasons, duplicate/invalid/oversized requests, traversal rejection, budget exhaustion, G07/G08, and baseline reproducibility).
+
+### Measured Comparison (mock / CI mode)
+
+Measured using `python -m eval.run --mode mock --case all` for both variants. No live Nebius credentials are configured in this environment, so the investigation loop's `complete_json` call cannot reach the model; the loop makes one attempt, records `llm_error`, and stops within bounds. Consequently the agentic variant cannot add evidence in mock mode, and the measured results are **identical** to baseline:
+
+| Metric | Baseline | Agentic | Delta |
+|---|---|---|---|
+| Total Cases | 8 | 8 | 0 |
+| Total Requirements | 36 | 36 | 0 |
+| Micro Accuracy | 100.00% (36/36) | 100.00% (36/36) | 0 |
+| Macro Accuracy | 100.00% | 100.00% | 0 |
+| False-Verified Count | 0 (0.00%) | 0 (0.00%) | 0 |
+| False-Failed Count | 0 (0.00%) | 0 (0.00%) | 0 |
+| Retrieval Mean Recall@5 | 0.9330 | 0.9330 | 0 |
+| Retrieval Mean MRR | 0.8123 | 0.8123 | 0 |
+| Evidence Linking F1 | 0.9886 | 0.9886 | 0 |
+
+### Interpretation (per plan Section 8)
+
+The plan's interpretation rule: claim improvement only if agentic raises link recall (or correct-status count) on at least one case **and** does not increase False-Verified. On this dataset, agentic does **not** improve on baseline and does not increase False-Verified (both 0). Per the rule, **no performance improvement is claimed**. The loop is implemented as an inspectable, bounded feature with an honest measured result; whether to ship it enabled or disabled by default is a product decision pending live-model measurement (which requires Nebius credentials and an explicit `SPECTRAIL_ALLOW_LIVE_EVAL=1` opt-in).
 
 ---
+
+## 6. Running Evaluation Locally
 
 ## 6. Running Evaluation Locally
 

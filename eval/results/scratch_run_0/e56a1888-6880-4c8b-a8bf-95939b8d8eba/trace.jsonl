@@ -1,0 +1,36 @@
+{"ts": "2026-10-22T21:12:43.457+00:00", "type": "job_start", "stage": "pipeline", "job_id": "e56a1888-6880-4c8b-a8bf-95939b8d8eba", "exec_mode": "trusted_only"}
+{"ts": "2026-10-22T21:12:43.929+00:00", "type": "node_start", "stage": "ingest"}
+{"ts": "2026-10-22T21:12:43.929+00:00", "type": "repo_dir_override", "stage": "ingest", "repo_dir": "/Users/dell/Documents/Spectrail/eval/cases/G06/repo"}
+{"ts": "2026-10-22T21:12:43.929+00:00", "type": "node_end", "stage": "ingest", "outcome": "success", "requirements_count": 4}
+{"ts": "2026-10-22T21:12:43.929+00:00", "type": "node_start", "stage": "index_repo"}
+{"ts": "2026-10-22T21:12:43.929+00:00", "type": "node_end", "stage": "index_repo", "outcome": "success", "symbols": 4, "tests": 4, "docs": 0}
+{"ts": "2026-10-22T21:12:43.929+00:00", "type": "node_start", "stage": "extract_requirements"}
+{"ts": "2026-10-22T21:12:43.929+00:00", "type": "stage_error", "stage": "extract_requirements", "error": "LLM call failed: NEBIUS_MODEL_ID is not set", "stage_error": "UNV_PIPELINE_ERROR", "fallback": "parsed_requirements"}
+{"ts": "2026-10-22T21:12:43.929+00:00", "type": "node_end", "stage": "extract_requirements", "outcome": "fallback", "requirements_count": 4}
+{"ts": "2026-10-22T21:12:43.929+00:00", "type": "node_start", "stage": "run_tests"}
+{"ts": "2026-10-22T21:12:43.929+00:00", "type": "node_end", "stage": "run_tests", "outcome": "success", "executed": true, "passed": 3, "failed": 1, "total": 4, "exec_mode": "trusted_only"}
+{"ts": "2026-10-22T21:12:43.929+00:00", "type": "node_start", "stage": "retrieve_candidates"}
+{"ts": "2026-10-22T21:12:43.929+00:00", "type": "candidates_retrieved", "stage": "retrieve_candidates", "req_id": "REQ-001", "condition_id": "REQ-001.C1", "test_count": 3, "symbol_count": 3, "doc_count": 0, "top_candidates": ["T:tests/integration/test_dispatch.py::test_proc_step_alpha", "S:app.py::ship_package", "T:tests/integration/test_dispatch.py::test_proc_unsettled_fails", "S:app.py::check_dispatch_allowed", "T:tests/integration/test_decoy.py::test_dispatch_latency"]}
+{"ts": "2026-10-22T21:12:43.929+00:00", "type": "candidates_retrieved", "stage": "retrieve_candidates", "req_id": "REQ-002", "condition_id": "REQ-002.C1", "test_count": 3, "symbol_count": 4, "doc_count": 0, "top_candidates": ["T:tests/integration/test_billing.py::test_flow_stage_beta", "S:app.py::mark_payment_cleared", "T:tests/integration/test_dispatch.py::test_proc_unsettled_fails", "S:app.py::check_dispatch_allowed", "T:tests/integration/test_dispatch.py::test_proc_step_alpha"]}
+{"ts": "2026-10-22T21:12:43.929+00:00", "type": "candidates_retrieved", "stage": "retrieve_candidates", "req_id": "REQ-003", "condition_id": "REQ-003.C1", "test_count": 3, "symbol_count": 3, "doc_count": 0, "top_candidates": ["T:tests/integration/test_dispatch.py::test_proc_step_alpha", "S:app.py::ship_package", "T:tests/integration/test_dispatch.py::test_proc_unsettled_fails", "S:app.py::check_dispatch_allowed", "T:tests/integration/test_decoy.py::test_dispatch_latency"]}
+{"ts": "2026-10-22T21:12:43.929+00:00", "type": "candidates_retrieved", "stage": "retrieve_candidates", "req_id": "REQ-004", "condition_id": "REQ-004.C1", "test_count": 4, "symbol_count": 4, "doc_count": 0, "top_candidates": ["T:tests/integration/test_dispatch.py::test_proc_unsettled_fails", "S:app.py::check_dispatch_allowed", "T:tests/integration/test_dispatch.py::test_proc_step_alpha", "S:app.py::ship_package", "T:tests/integration/test_decoy.py::test_dispatch_latency"]}
+{"ts": "2026-10-22T21:12:43.929+00:00", "type": "node_end", "stage": "retrieve_candidates", "outcome": "success", "conditions": 4, "total_candidates": 27}
+{"ts": "2026-10-22T21:12:43.929+00:00", "type": "node_start", "stage": "link_evidence"}
+{"ts": "2026-10-22T21:12:43.929+00:00", "type": "node_end", "stage": "link_evidence", "outcome": "success", "proposed_count": 11, "pre_rejected_count": 3}
+{"ts": "2026-10-22T21:12:43.930+00:00", "type": "node_start", "stage": "validate_evidence"}
+{"ts": "2026-10-22T21:12:43.930+00:00", "type": "node_end", "stage": "validate_evidence", "outcome": "success", "validated_count": 11, "rejected_count": 0}
+{"ts": "2026-10-22T21:12:43.930+00:00", "type": "node_start", "stage": "assess_sufficiency"}
+{"ts": "2026-10-22T21:12:43.930+00:00", "type": "node_end", "stage": "assess_sufficiency", "outcome": "continue", "termination_reason": null, "unresolved_count": 1, "covered_count": 3, "iteration": 0, "max_investigations": 2}
+{"ts": "2026-10-22T21:12:43.930+00:00", "type": "node_start", "stage": "investigate"}
+{"ts": "2026-10-22T21:12:43.930+00:00", "type": "llm_error", "stage": "investigate", "error": "NEBIUS_MODEL_ID is not set"}
+{"ts": "2026-10-22T21:12:43.930+00:00", "type": "node_start", "stage": "link_evidence"}
+{"ts": "2026-10-22T21:12:43.930+00:00", "type": "node_end", "stage": "link_evidence", "outcome": "success", "proposed_count": 11, "pre_rejected_count": 3}
+{"ts": "2026-10-22T21:12:43.930+00:00", "type": "node_start", "stage": "validate_evidence"}
+{"ts": "2026-10-22T21:12:43.930+00:00", "type": "node_end", "stage": "validate_evidence", "outcome": "success", "validated_count": 11, "rejected_count": 0}
+{"ts": "2026-10-22T21:12:43.930+00:00", "type": "node_start", "stage": "assess_sufficiency"}
+{"ts": "2026-10-22T21:12:43.930+00:00", "type": "node_end", "stage": "assess_sufficiency", "outcome": "done", "termination_reason": "investigation_stopped:llm_error", "unresolved_count": 1, "covered_count": 3, "iteration": 0, "max_investigations": 2}
+{"ts": "2026-10-22T21:12:43.930+00:00", "type": "node_start", "stage": "compute_status"}
+{"ts": "2026-10-22T21:12:43.930+00:00", "type": "node_end", "stage": "compute_status", "outcome": "success", "verified": 2, "failed": 1, "unverified": 1}
+{"ts": "2026-10-22T21:12:43.930+00:00", "type": "node_start", "stage": "build_report"}
+{"ts": "2026-10-22T21:12:43.930+00:00", "type": "node_end", "stage": "build_report", "outcome": "success", "report_path": "/Users/dell/Documents/Spectrail/eval/results/scratch_run_0/e56a1888-6880-4c8b-a8bf-95939b8d8eba/report.json"}
+{"ts": "2026-10-22T21:12:43.930+00:00", "type": "job_end", "stage": "pipeline", "outcome": "success", "failed_stage": null, "error_count": 1}

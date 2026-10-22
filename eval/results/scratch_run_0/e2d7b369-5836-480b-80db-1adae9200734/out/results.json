@@ -1,0 +1,55 @@
+{
+  "executed": true,
+  "total": 4,
+  "passed": 3,
+  "failed": 1,
+  "errors": 0,
+  "skipped": 0,
+  "items": [
+    {
+      "nodeid": "eval/cases/G06/repo/tests/integration/test_billing.py::test_flow_stage_beta",
+      "outcome": "passed",
+      "phase": "call",
+      "exc_type": null,
+      "is_assertion_failure": false,
+      "failing_file": null,
+      "failing_line": null,
+      "message_tail": null,
+      "duration": 0.0001
+    },
+    {
+      "nodeid": "eval/cases/G06/repo/tests/integration/test_decoy.py::test_dispatch_latency",
+      "outcome": "passed",
+      "phase": "call",
+      "exc_type": null,
+      "is_assertion_failure": false,
+      "failing_file": null,
+      "failing_line": null,
+      "message_tail": null,
+      "duration": 0.0013
+    },
+    {
+      "nodeid": "eval/cases/G06/repo/tests/integration/test_dispatch.py::test_proc_step_alpha",
+      "outcome": "passed",
+      "phase": "call",
+      "exc_type": null,
+      "is_assertion_failure": false,
+      "failing_file": null,
+      "failing_line": null,
+      "message_tail": null,
+      "duration": 0.0
+    },
+    {
+      "nodeid": "eval/cases/G06/repo/tests/integration/test_dispatch.py::test_proc_unsettled_fails",
+      "outcome": "failed",
+      "phase": "call",
+      "exc_type": "AssertionError",
+      "is_assertion_failure": true,
+      "failing_file": "/Users/dell/Documents/Spectrail/eval/cases/G06/repo/tests/integration/test_dispatch.py",
+      "failing_line": 14,
+      "message_tail": "assert 200 == 400",
+      "duration": 0.0001
+    }
+  ],
+  "collection_errors": []
+}

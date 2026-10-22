@@ -154,7 +154,14 @@ def run_verification_pipeline(
         "index": None,
         "test_results": None,
         "candidate_sets": {},
-        "proposed_claims": proposed_claims,
+        # Derived proposed claims (linker output). Re-derived from expanded
+        # candidates on every investigation iteration; starts empty so the
+        # deterministic linker runs on the first link_evidence pass.
+        "proposed_claims": None,
+        # Immutable injected pre-computed claims (adversarial evaluation /
+        # pre-computed). Preserved across investigation iterations and never
+        # wiped by the investigate node.
+        "injected_proposed_claims": proposed_claims,
         "validated_links": [],
         "rejected_claims": [],
         "requirement_verifications": [],
@@ -163,6 +170,13 @@ def run_verification_pipeline(
         "errors": [],
         "trace_events": [],
         "completed_stages": [],
+        # --- Investigation loop state (Phase 9) ---
+        "investigation_iteration": 0,
+        "investigation_termination_reason": None,
+        "seen_request_hashes": [],
+        "seen_evidence_ids": [],
+        "investigation_requests": [],
+        "investigation_fulfilled": [],
     }
 
     # --- Invoke the LangGraph pipeline ---

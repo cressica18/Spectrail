@@ -65,6 +65,22 @@ def node_build_report(state: dict[str, Any]) -> dict[str, Any]:
         rejected_claims: list[RejectedClaim] = state.get("rejected_claims") or []
         errors_so_far: list[dict] = state.get("errors") or []
 
+        # Phase 9 investigation loop state (accumulated across iterations via reducers)
+        investigation_termination_reason = state.get("investigation_termination_reason")
+        investigation_iteration = state.get("investigation_iteration", 0)
+        trace_events_all: list[dict] = state.get("trace_events") or []
+        investigation_requests_accepted = sum(
+            1 for e in trace_events_all if e.get("type") == "request_fulfilled"
+        )
+        investigation_requests_duplicate = sum(
+            1
+            for e in trace_events_all
+            if e.get("type") == "request_rejected" and e.get("reason_code") == "DUPLICATE_REQUEST"
+        )
+        investigation_requests_invalid = sum(
+            1 for e in trace_events_all if e.get("type") == "request_invalid"
+        )
+
         # Build summary
         summary = ReportSummary(
             total_requirements=len(requirement_verifications),
@@ -108,6 +124,11 @@ def node_build_report(state: dict[str, Any]) -> dict[str, Any]:
             validated_links=validated_links,
             rejected_claims=rejected_claims,
             limitations=limitations,
+            investigation_termination_reason=investigation_termination_reason,
+            investigation_iterations=investigation_iteration,
+            investigation_requests_accepted=investigation_requests_accepted,
+            investigation_requests_duplicate=investigation_requests_duplicate,
+            investigation_requests_invalid=investigation_requests_invalid,
         )
 
         # Persist to disk

@@ -340,6 +340,7 @@ def evaluate_case(
     case_dir: Path,
     exec_mode: ExecutionMode = ExecutionMode.TRUSTED_ONLY,
     work_dir: Path | None = None,
+    max_investigations: int = 0,
 ) -> dict[str, Any]:
     """Execute end-to-end evaluation on a golden case directory and compute all metrics."""
     case_dir = case_dir.resolve()
@@ -367,6 +368,7 @@ def evaluate_case(
         exec_mode=exec_mode,
         data_dir=work_dir,
         proposed_claims=proposed_claims,
+        max_investigations=max_investigations,
     )
     duration_seconds = round(time.perf_counter() - t_start, 4)
 
@@ -427,6 +429,7 @@ def evaluate_all_cases(
     cases_dir: Path,
     exec_mode: ExecutionMode = ExecutionMode.TRUSTED_ONLY,
     work_dir: Path | None = None,
+    max_investigations: int = 0,
 ) -> dict[str, Any]:
     """Run full evaluation suite across all golden cases and compute micro/macro aggregates."""
     t_start_all = time.perf_counter()
@@ -449,7 +452,7 @@ def evaluate_all_cases(
     overall_matrix: dict[str, dict[str, int]] = {g: {p: 0 for p in STATUS_CLASSES} for g in STATUS_CLASSES}
 
     for c_dir in case_subdirs:
-        res = evaluate_case(c_dir, exec_mode=exec_mode, work_dir=work_dir)
+        res = evaluate_case(c_dir, exec_mode=exec_mode, work_dir=work_dir, max_investigations=max_investigations)
         case_results.append(res)
 
         status_met = res["status"]

@@ -16,6 +16,7 @@ from backend.app.graph.nodes.retrieve_candidates import node_retrieve_candidates
 from backend.app.graph.nodes.link_evidence import node_link_evidence
 from backend.app.graph.nodes.validate_evidence import node_validate_evidence
 from backend.app.graph.nodes.assess_sufficiency import node_assess_sufficiency, route_after_assess
+from backend.app.graph.nodes.investigate import node_investigate
 from backend.app.graph.nodes.compute_status import node_compute_status
 from backend.app.graph.nodes.build_report import node_build_report
 from backend.app.graph.nodes.finalize_partial import node_finalize_partial
@@ -33,6 +34,8 @@ __all__ = [
     "node_validate_evidence",
     "node_assess_sufficiency",
     "route_after_assess",
+    # Phase 9 investigation node
+    "node_investigate",
     "node_compute_status",
     "node_build_report",
     "node_finalize_partial",
