@@ -1,0 +1,28 @@
+{"ts": "2026-10-22T22:44:22.273+00:00", "type": "job_start", "stage": "pipeline", "job_id": "834ef0e6-0c52-4d0d-abd9-fbd28b94a63b", "exec_mode": "trusted_only"}
+{"ts": "2026-10-22T22:44:22.748+00:00", "type": "node_start", "stage": "ingest"}
+{"ts": "2026-10-22T22:44:22.748+00:00", "type": "repo_dir_override", "stage": "ingest", "repo_dir": "/Users/dell/Documents/Spectrail/eval/cases/G04/repo"}
+{"ts": "2026-10-22T22:44:22.748+00:00", "type": "node_end", "stage": "ingest", "outcome": "success", "requirements_count": 4}
+{"ts": "2026-10-22T22:44:22.748+00:00", "type": "node_start", "stage": "index_repo"}
+{"ts": "2026-10-22T22:44:22.749+00:00", "type": "node_end", "stage": "index_repo", "outcome": "success", "symbols": 4, "tests": 1, "docs": 0}
+{"ts": "2026-10-22T22:44:22.749+00:00", "type": "node_start", "stage": "extract_requirements"}
+{"ts": "2026-10-22T22:44:22.749+00:00", "type": "llm_call", "stage": "extract_requirements", "cache_hit": true, "prompt_version": "extract-v1", "cache_key": "29b7f7203aad"}
+{"ts": "2026-10-22T22:44:22.749+00:00", "type": "node_end", "stage": "extract_requirements", "outcome": "success", "requirements_count": 4}
+{"ts": "2026-10-22T22:44:22.749+00:00", "type": "node_start", "stage": "run_tests"}
+{"ts": "2026-10-22T22:44:22.749+00:00", "type": "node_end", "stage": "run_tests", "outcome": "success", "executed": true, "passed": 1, "failed": 0, "total": 1, "exec_mode": "trusted_only"}
+{"ts": "2026-10-22T22:44:22.749+00:00", "type": "node_start", "stage": "retrieve_candidates"}
+{"ts": "2026-10-22T22:44:22.749+00:00", "type": "candidates_retrieved", "stage": "retrieve_candidates", "req_id": "REQ-001", "condition_id": "REQ-001.C1", "test_count": 0, "symbol_count": 3, "doc_count": 0, "top_candidates": ["S:app.py::render_ui", "S:app.py::handle_error", "S:app.py::execute_query"]}
+{"ts": "2026-10-22T22:44:22.749+00:00", "type": "candidates_retrieved", "stage": "retrieve_candidates", "req_id": "REQ-002", "condition_id": "REQ-002.C1", "test_count": 0, "symbol_count": 1, "doc_count": 0, "top_candidates": ["S:app.py::handle_error"]}
+{"ts": "2026-10-22T22:44:22.749+00:00", "type": "candidates_retrieved", "stage": "retrieve_candidates", "req_id": "REQ-003", "condition_id": "REQ-003.C1", "test_count": 1, "symbol_count": 3, "doc_count": 0, "top_candidates": ["T:tests/test_ambiguous.py::test_health_check_passes", "S:app.py::execute_query", "S:app.py::render_ui", "S:app.py::get_health"]}
+{"ts": "2026-10-22T22:44:22.749+00:00", "type": "candidates_retrieved", "stage": "retrieve_candidates", "req_id": "REQ-004", "condition_id": "REQ-004.C1", "test_count": 1, "symbol_count": 3, "doc_count": 0, "top_candidates": ["T:tests/test_ambiguous.py::test_health_check_passes", "S:app.py::get_health", "S:app.py::handle_error", "S:app.py::execute_query"]}
+{"ts": "2026-10-22T22:44:22.749+00:00", "type": "node_end", "stage": "retrieve_candidates", "outcome": "success", "conditions": 4, "total_candidates": 12}
+{"ts": "2026-10-22T22:44:22.749+00:00", "type": "node_start", "stage": "link_evidence"}
+{"ts": "2026-10-22T22:44:22.749+00:00", "type": "node_end", "stage": "link_evidence", "outcome": "success", "proposed_count": 8, "pre_rejected_count": 0}
+{"ts": "2026-10-22T22:44:22.749+00:00", "type": "node_start", "stage": "validate_evidence"}
+{"ts": "2026-10-22T22:44:22.749+00:00", "type": "node_end", "stage": "validate_evidence", "outcome": "success", "validated_count": 8, "rejected_count": 0}
+{"ts": "2026-10-22T22:44:22.749+00:00", "type": "node_start", "stage": "assess_sufficiency"}
+{"ts": "2026-10-22T22:44:22.749+00:00", "type": "node_end", "stage": "assess_sufficiency", "outcome": "done", "termination_reason": "baseline_no_investigations", "unresolved_count": 0, "covered_count": 1, "iteration": 0, "max_investigations": 0}
+{"ts": "2026-10-22T22:44:22.749+00:00", "type": "node_start", "stage": "compute_status"}
+{"ts": "2026-10-22T22:44:22.749+00:00", "type": "node_end", "stage": "compute_status", "outcome": "success", "verified": 1, "failed": 0, "unverified": 3}
+{"ts": "2026-10-22T22:44:22.750+00:00", "type": "node_start", "stage": "build_report"}
+{"ts": "2026-10-22T22:44:22.750+00:00", "type": "node_end", "stage": "build_report", "outcome": "success", "report_path": "/Users/dell/Documents/Spectrail/eval/results/scratch_run_0/834ef0e6-0c52-4d0d-abd9-fbd28b94a63b/report.json"}
+{"ts": "2026-10-22T22:44:22.750+00:00", "type": "job_end", "stage": "pipeline", "outcome": "success", "failed_stage": null, "error_count": 0}

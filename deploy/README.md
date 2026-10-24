@@ -1,0 +1,153 @@
+# SpecTrail — Production Deployment Guide (Phase 11)
+
+This guide documents deploying SpecTrail on a single Linux virtual machine (Ubuntu 22.04 LTS / Debian 12) with Docker, systemd, and Caddy reverse proxy with automatic HTTPS.
+
+---
+
+## 1. Architecture Overview
+
+```
+                      HTTPS (Port 443)
+Internet  ──────────────────────────────────────────►  Caddy Reverse Proxy
+                                                            │
+                                                            │ HTTP (127.0.0.1:8000)
+                                                            ▼
+                                                   FastAPI (Single Process)
+                                                  ┌────────────────────────┐
+                                                  │ - Serves /api routes   │
+                                                  │ - Serves frontend/dist │
+                                                  │ - LangGraph Pipeline   │
+                                                  └───────────┬────────────┘
+                                                              │
+                                            Docker API        │
+                                   ┌──────────────────────────┴───────────────┐
+                                   ▼                                          ▼
+                         Isolated Sandbox Runner                     Nebius Token Factory
+                       (docker/runner:spectrail-runner)                 (NVIDIA Nemotron)
+                       - Read-only root                              - Structured extraction
+                       - --network none                              - Investigation requests
+                       - --cap-drop ALL
+```
+
+---
+
+## 2. Server Provisioning Checklist
+
+### Prerequisites
+- 1 Linux VM: 2 vCPU, 2–4 GB RAM, 20 GB disk.
+- Pinned OS: Ubuntu 22.04 LTS or Debian 12.
+- A public DNS record (A record) pointing to the VM IP (or Cloudflare Tunnel).
+- Inbound firewall: Ports 80 and 443 open. Port 22 for SSH.
+
+### Step 1: Install System Packages & Docker
+```bash
+sudo apt update && sudo apt install -y curl git ufw python3-venv python3-pip
+
+# Install Docker Engine
+curl -fsSL https://get.docker.com | sudo sh
+sudo systemctl enable --now docker
+```
+
+### Step 2: Install Caddy
+```bash
+sudo apt install -y debian-keyring debian-archive-keyring apt-transport-https
+curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | sudo gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
+curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' | sudo tee /etc/apt/sources.list.d/caddy-stable.list
+sudo apt update && sudo apt install -y caddy
+```
+
+### Step 3: Create Dedicated Service User
+```bash
+sudo useradd -r -s /bin/false -d /opt/spectrail spectrail
+sudo usermod -aG docker spectrail
+```
+
+### Step 4: Clone Repository & Setup Application
+```bash
+sudo mkdir -p /opt/spectrail /etc/spectrail /var/log/caddy
+sudo git clone https://github.com/cressica18/Spectrail.git /opt/spectrail
+cd /opt/spectrail
+
+# Build frontend production bundle
+cd /opt/spectrail/frontend
+npm ci
+npm run build
+cd /opt/spectrail
+
+# Python environment setup
+python3 -m venv .venv
+.venv/bin/pip install --upgrade pip
+.venv/bin/pip install -r backend/requirements.txt  # or installed dependencies
+```
+
+### Step 5: Build Docker Runner Image
+```bash
+sudo docker build -t spectrail-runner:latest docker/runner/
+# Verify sandbox container runs with --network none
+sudo docker run --rm --network none spectrail-runner:latest pytest --version
+```
+
+### Step 6: Configure Environment Secrets
+```bash
+sudo cp deploy/env.production.example /etc/spectrail/spectrail.env
+sudo chmod 600 /etc/spectrail/spectrail.env
+sudo chown spectrail:spectrail /etc/spectrail/spectrail.env
+
+# Edit with your real Nebius API key
+sudo nano /etc/spectrail/spectrail.env
+```
+
+### Step 7: Configure Systemd Service
+```bash
+sudo cp deploy/systemd/spectrail.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now spectrail.service
+sudo systemctl status spectrail.service
+```
+
+### Step 8: Configure Caddy & Domain
+```bash
+sudo cp deploy/Caddyfile /etc/caddy/Caddyfile
+# Set domain environment variable or edit /etc/caddy/Caddyfile
+sudo systemctl reload caddy
+```
+
+---
+
+## 3. Post-Deployment Verification Checklist
+
+Run these tests directly against the hosted production URL (`https://yourdomain.com`):
+
+1. **Liveness & Config Check**:
+   ```bash
+   curl -i https://yourdomain.com/api/health
+   # Expected: HTTP 200 {"status": "healthy"}
+
+   curl -i https://yourdomain.com/api/config
+   # Expected: HTTP 200 with exec_mode, version, limits
+   ```
+
+2. **Frontend Delivery**:
+   ```bash
+   curl -i https://yourdomain.com/
+   # Expected: HTTP 200 with <!doctype html> and title "SpecTrail — Requirements Verification"
+   ```
+
+3. **Bundled Example Run**:
+   ```bash
+   curl -i -X POST https://yourdomain.com/api/jobs/example
+   # Expected: HTTP 201 with job_id and stage: completed
+   ```
+
+4. **Security Bounds Verification**:
+   - Oversized payload (> 8MB) is rejected with `HTTP 413`.
+   - Path traversal ZIP is rejected with `HTTP 400 Bad Request`.
+   - Sandbox runner container executes with `--network none`, `--cap-drop ALL`, and `--read-only`.
+
+---
+
+## 4. Operational Invariants & Safeguards
+
+- **Key Hygiene**: `NEBIUS_API_KEY` exists exclusively in `/etc/spectrail/spectrail.env` (`chmod 600`). It is never logged, printed, returned in responses, or placed in git.
+- **Single Process**: FastAPI serves the built frontend (`dist/`) directly, eliminating CORS configuration and reducing resource consumption.
+- **Sandbox Fallback**: If Docker is unavailable or non-functional, SpecTrail cleanly falls back to `trusted_only` mode and surfaces this in the UI exec-mode badge.

@@ -115,6 +115,15 @@ def _make_index() -> RepositoryIndex:
         end_line=2,
         content="def bar():\n    return 1\n",
     )
+    index.items["F:app.py"] = EvidenceItem(
+        id="F:app.py",
+        kind=EvidenceKind.FILE,
+        path="app.py",
+        qualname=None,
+        start_line=1,
+        end_line=17,
+        content="def apply_discount(amount, tier):\n    return amount\n\ndef generate_invoice(customer_id, items):\n    return {}\n\ndef process_callback(payload):\n    return {}\n",
+    )
     index.symbol_to_test_links["S:app.py::bar"] = ["T:tests/test_x.py::test_bar"]
     return index
 
@@ -445,6 +454,59 @@ def test_investigate_zero_requests_terminates():
         return_value=response,
     ):
         result = node_investigate(state)
+    assert result["investigation_termination_reason"] == "stalled"
+
+
+# ---------------------------------------------------------------------------
+# Regression: nested args schema alignment (fixes flat-proposal rejection)
+# ---------------------------------------------------------------------------
+
+def test_investigate_valid_nested_args_accepted():
+    """Valid nested {"type": ..., "args": {...}} requests pass schema validation."""
+    state = _base_state(max_investigations=2, iteration=0)
+    state["seen_evidence_ids"] = []  # test_bar not yet seen, so expand is accepted
+    response = {
+        "requests": [
+            {"type": "search", "args": {"query": "discount test", "kind": "test"}},
+            {"type": "expand", "args": {"evidence_id": "T:tests/test_x.py::test_bar"}},
+            {"type": "tests_referencing", "args": {"symbol_id": "S:app.py::bar"}},
+            {"type": "list_file", "args": {"file_id": "F:app.py"}},
+        ]
+    }
+    with patch(
+        "backend.app.graph.nodes.investigate.complete_json",
+        return_value=response,
+    ):
+        result = node_investigate(state)
+    invalid = [e for e in result["trace_events"] if e.get("type") == "request_invalid"]
+    assert len(invalid) == 0, f"Unexpected schema rejections: {invalid}"
+    accepted = [e for e in result["trace_events"] if e.get("type") == "request_fulfilled"]
+    assert len(accepted) >= 1
+    assert result["investigation_termination_reason"] != "stalled"
+
+
+def test_investigate_flat_args_rejected():
+    """Flat top-level fields (missing "args" wrapper) are safely rejected, no network."""
+    state = _base_state(max_investigations=2, iteration=0)
+    response = {
+        "requests": [
+            {"type": "search", "query": "discount test", "kind": "test"},
+            {"type": "expand", "evidence_id": "T:tests/test_x.py::test_bar"},
+            {"type": "tests_referencing", "symbol_id": "S:app.py::bar"},
+            {"type": "list_file", "file_id": "F:app.py"},
+        ]
+    }
+    with patch(
+        "backend.app.graph.nodes.investigate.complete_json",
+        return_value=response,
+    ):
+        result = node_investigate(state)
+    invalid = [e for e in result["trace_events"] if e.get("type") == "request_invalid"]
+    assert len(invalid) == 4
+    for ev in invalid:
+        assert ev.get("reason") is not None
+    accepted = [e for e in result["trace_events"] if e.get("type") == "request_fulfilled"]
+    assert len(accepted) == 0
     assert result["investigation_termination_reason"] == "stalled"
 
 

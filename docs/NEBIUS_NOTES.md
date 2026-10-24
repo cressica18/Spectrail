@@ -1,6 +1,6 @@
 # NEBIUS_NOTES.md — Smoke Test Results
 
-*Last run: 2026-10-19T04:49:35+00:00 UTC*
+*Last run: 2026-10-23T08:21:23+00:00 UTC*
 
 ## Configuration (no secret values)
 
@@ -16,8 +16,8 @@
 {
   "models": {
     "ok": true,
-    "count": 28,
-    "latency_s": 0.838,
+    "count": 29,
+    "latency_s": 1.16,
     "sample_ids": [
       "moonshotai/Kimi-K3",
       "Qwen/Qwen3-235B-A22B-Instruct-2507",
@@ -33,9 +33,9 @@
   },
   "completion": {
     "ok": true,
-    "latency_s": 0.745,
+    "latency_s": 3.93,
     "tokens_in": 19,
-    "tokens_out": 44,
+    "tokens_out": 43,
     "reply_excerpt": "hello"
   }
 }
@@ -43,22 +43,4 @@
 
 ## Notes
 
-- **Date of Test:** 2026-10-19 (04:49:35 UTC)
-- **Model ID:** `nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B`
-- **Base URL:** `https://api.tokenfactory.nebius.com/v1/`
-- **Authentication & Inference Status:** **SUCCEEDED**
-  - Authentication: Successful with configured API key (Bearer token).
-  - Model Discovery (`GET /models`): Successful (28 models listed in 0.84s; `nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B` confirmed present).
-  - Basic Inference (`POST /chat/completions`): Successful (latency 0.745s, 19 prompt tokens, 44 completion tokens, response: `'hello'`).
-- **Verified Capabilities:**
-  - Token-based authentication against Nebius Token Factory.
-  - Model catalog query endpoint (`/models`).
-  - Standard OpenAI-compatible chat completion inference.
-- **Unverified Capabilities / Observed Limitations:**
-  - `response_format={"type": "json_object"}` (JSON mode): Untested in this baseline smoke run.
-  - Native tool calling: Untested in this baseline smoke run (SpecTrail relies on JSON-based evidence collection protocol).
-  - Embeddings (`/embeddings`): Untested.
-- **Configuration & Error Log:**
-  - No errors encountered during authentication or inference.
-  - Secrets excluded per security policy.
-
+- Completion: latency 3.93s, in=19 out=43 tokens

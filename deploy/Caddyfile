@@ -1,0 +1,44 @@
+# Caddyfile — Production reverse proxy for SpecTrail with automatic HTTPS
+# Replace example.com with your domain or dynamic DNS name.
+
+{$SPECTRAIL_DOMAIN:localhost} {
+    # Compress static assets
+    encode zstd gzip
+
+    # Security headers
+    header {
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+        -Server
+    }
+
+    # Request body limit matching backend DEFAULT_LIMITS (5 MB compressed + overhead)
+    request_body {
+        max_size 8MB
+    }
+
+    # Proxy to FastAPI backend (which also serves built frontend static assets)
+    reverse_proxy 127.0.0.1:8000 {
+        # Trust X-Forwarded-For only from localhost
+        trusted_proxies 127.0.0.1
+        header_up X-Real-IP {remote_host}
+        header_up X-Forwarded-Proto {scheme}
+
+        # Health checks and timeouts
+        transport http {
+            response_header_timeout 90s
+            dial_timeout 5s
+        }
+    }
+
+    # Logging
+    log {
+        output file /var/log/caddy/spectrail_access.log {
+            roll_size 20mb
+            roll_keep 5
+        }
+        format json
+    }
+}

@@ -1,0 +1,66 @@
+{
+  "executed": true,
+  "total": 5,
+  "passed": 4,
+  "failed": 1,
+  "errors": 0,
+  "skipped": 0,
+  "items": [
+    {
+      "nodeid": "eval/cases/G01/repo/tests/test_orders.py::test_create_order_success",
+      "outcome": "passed",
+      "phase": "call",
+      "exc_type": null,
+      "is_assertion_failure": false,
+      "failing_file": null,
+      "failing_line": null,
+      "message_tail": null,
+      "duration": 0.0021
+    },
+    {
+      "nodeid": "eval/cases/G01/repo/tests/test_orders.py::test_ship_unpaid_order_fails",
+      "outcome": "failed",
+      "phase": "call",
+      "exc_type": "AssertionError",
+      "is_assertion_failure": true,
+      "failing_file": "/Users/dell/Documents/Spectrail/eval/cases/G01/repo/tests/test_orders.py",
+      "failing_line": 51,
+      "message_tail": "assert 200 == 400\n +  where 200 = <Response [200 OK]>.status_code",
+      "duration": 0.0022
+    },
+    {
+      "nodeid": "eval/cases/G01/repo/tests/test_orders.py::test_reject_invalid_quantity",
+      "outcome": "passed",
+      "phase": "call",
+      "exc_type": null,
+      "is_assertion_failure": false,
+      "failing_file": null,
+      "failing_line": null,
+      "message_tail": null,
+      "duration": 0.0009
+    },
+    {
+      "nodeid": "eval/cases/G01/repo/tests/test_orders.py::test_get_missing_order_returns_404",
+      "outcome": "passed",
+      "phase": "call",
+      "exc_type": null,
+      "is_assertion_failure": false,
+      "failing_file": null,
+      "failing_line": null,
+      "message_tail": null,
+      "duration": 0.0011
+    },
+    {
+      "nodeid": "eval/cases/G01/repo/tests/test_orders.py::test_ship_paid_order_returns_200",
+      "outcome": "passed",
+      "phase": "call",
+      "exc_type": null,
+      "is_assertion_failure": false,
+      "failing_file": null,
+      "failing_line": null,
+      "message_tail": null,
+      "duration": 0.0027
+    }
+  ],
+  "collection_errors": []
+}

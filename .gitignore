@@ -41,6 +41,7 @@ frontend/.vite/
 data/
 eval/results/*.tmp
 eval/results/*.json
+eval/results/*.md
 
 # ──────────────────────────────────────────────
 # macOS / editor

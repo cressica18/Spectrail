@@ -76,6 +76,13 @@ def test_pipeline_on_orders_api(tmp_path: Path) -> None:
     assert req_map["REQ-006"].reason_code == ReasonCode.UNV_NOT_TESTABLE
 
 
+def test_root_endpoint() -> None:
+    resp = client.get("/")
+    assert resp.status_code == 200
+    # If frontend/dist is built, it serves HTML; otherwise fallback JSON
+    assert "SpecTrail" in resp.text
+
+
 def test_api_health() -> None:
     resp = client.get("/api/health")
     assert resp.status_code == 200

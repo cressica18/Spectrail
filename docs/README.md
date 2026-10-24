@@ -4,7 +4,9 @@ This directory contains architecture, evaluation, limitations, and integration n
 
 | File | Status | Description |
 |---|---|---|
-| `ARCHITECTURE.md` | Planned (P7) | System architecture, component diagram, data flow |
-| `EVALUATION.md` | Planned (P8) | Evaluation strategy, golden dataset, metrics |
-| `LIMITATIONS.md` | Planned (P12) | Documented limitations and residual risks |
-| `NEBIUS_NOTES.md` | **Active (P1)** | Nebius API smoke-test results |
+| File | Status | Description |
+|---|---|---|
+| `ARCHITECTURE.md` | **Active** | System architecture, component diagram, data flow |
+| `EVALUATION.md` | **Active** | Evaluation strategy, golden dataset, metrics |
+| `LIMITATIONS.md` | **Active** | Documented limitations and residual risks |
+| `NEBIUS_NOTES.md` | **Active** | Nebius API smoke-test results |

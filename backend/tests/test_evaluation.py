@@ -275,3 +275,83 @@ def test_api_evaluation_latest_endpoint() -> None:
     assert "metrics" in data
     assert "case_summaries" in data
     assert data["metrics"]["micro_accuracy"] == 1.0
+
+
+# ---------------------------------------------------------------------------
+# 5. Live Mode Safeguards, Zero-Denominator Robustness & Budget Enforcement
+# ---------------------------------------------------------------------------
+
+def test_eval_live_mode_safeguards(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Live evaluation must refuse execution if SPECTRAIL_ALLOW_LIVE_EVAL!=1 or max_cost is None."""
+    monkeypatch.delenv("SPECTRAIL_ALLOW_LIVE_EVAL", raising=False)
+
+    with pytest.raises(RuntimeError, match="SPECTRAIL_ALLOW_LIVE_EVAL=1 environment variable is not set"):
+        run_evaluation(mode="live", output_dir=tmp_path)
+
+    monkeypatch.setenv("SPECTRAIL_ALLOW_LIVE_EVAL", "1")
+    with pytest.raises(ValueError, match="Live evaluation requires an explicit --max-cost cap"):
+        run_evaluation(mode="live", max_cost=None, output_dir=tmp_path)
+
+
+def test_eval_zero_denominator_safeguards() -> None:
+    """Evaluation metrics must gracefully handle empty predictions, empty gold sets, and k=0."""
+    # Empty gold should not divide by zero
+    assert compute_recall_at_k(["A", "B"], [], k=5) == 1.0
+    assert compute_precision_at_k([], [], k=5) == 1.0
+    assert compute_precision_at_k(["A"], [], k=5) == 0.0
+    assert compute_reciprocal_rank([], []) == 1.0
+    assert compute_reciprocal_rank(["A", "B"], []) == 1.0
+
+    # k <= 0
+    assert compute_recall_at_k(["A"], ["A"], k=0) == 0.0
+    assert compute_precision_at_k(["A"], ["A"], k=0) == 0.0
+
+    # Linking metrics with empty predicted and gold
+    link_m = compute_linking_metrics([], [])
+    assert link_m["precision"] == 1.0
+    assert link_m["recall"] == 1.0
+    assert link_m["f1"] == 1.0
+
+    # Linking metrics with non-empty gold and empty pred
+    link_m2 = compute_linking_metrics([], [("REQ-1.C1", "T:t1")])
+    assert link_m2["precision"] == 0.0
+    assert link_m2["recall"] == 0.0
+    assert link_m2["f1"] == 0.0
+
+
+def test_eval_run_agentic_variant(tmp_path: Path) -> None:
+    """Test running the agentic variant through eval/run.py."""
+    res = run_evaluation(
+        mode="mock",
+        variant="agentic",
+        case_name="G01",
+        output_dir=tmp_path / "results",
+        repeat=1,
+    )
+
+    assert res["mode"] == "mock"
+    assert res["variant"] == "agentic"
+    assert res["metrics"]["micro_accuracy"] == 1.0
+    assert res["case_summaries"][0]["case_id"] == "G01"
+
+
+def test_budget_enforcement_and_exhaustion() -> None:
+    """Budget must raise BudgetExhausted when call or token limits are exceeded."""
+    from backend.app.llm.budget import Budget, BudgetExhausted
+
+    budget = Budget(max_calls=2, max_tokens_in=100, max_tokens_out=50)
+
+    # Initial check passes
+    budget.check_or_raise("test")
+
+    # Record first call within budget
+    budget.record_call(tokens_in=40, tokens_out=20)
+    budget.check_or_raise("test")
+
+    # Record second call
+    budget.record_call(tokens_in=40, tokens_out=20)
+
+    # Now calls == max_calls (2), next check must raise
+    with pytest.raises(BudgetExhausted, match="max_calls=2 reached"):
+        budget.check_or_raise("test")
+

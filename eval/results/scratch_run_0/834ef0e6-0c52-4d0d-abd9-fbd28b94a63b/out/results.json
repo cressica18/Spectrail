@@ -1,0 +1,22 @@
+{
+  "executed": true,
+  "total": 1,
+  "passed": 1,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "items": [
+    {
+      "nodeid": "eval/cases/G04/repo/tests/test_ambiguous.py::test_health_check_passes",
+      "outcome": "passed",
+      "phase": "call",
+      "exc_type": null,
+      "is_assertion_failure": false,
+      "failing_file": null,
+      "failing_line": null,
+      "message_tail": null,
+      "duration": 0.0001
+    }
+  ],
+  "collection_errors": []
+}

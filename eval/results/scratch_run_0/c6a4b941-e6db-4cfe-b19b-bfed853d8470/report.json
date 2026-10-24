@@ -1,0 +1,1367 @@
+{
+  "job_id": "c6a4b941-e6db-4cfe-b19b-bfed853d8470",
+  "created_at": "2026-10-22T22:44:30.858796+00:00",
+  "exec_mode": "trusted_only",
+  "summary": {
+    "total_requirements": 6,
+    "verified_count": 3,
+    "failed_count": 1,
+    "unverified_count": 2,
+    "total_tests": 5,
+    "tests_passed": 4,
+    "tests_failed": 1
+  },
+  "requirements": [
+    {
+      "req_id": "REQ-001",
+      "title": "Order Creation",
+      "status": "Verified",
+      "conditions": [
+        {
+          "condition_id": "REQ-001.C1",
+          "status": "PASSED",
+          "reason_code": null,
+          "evidence_ids": [
+            "T:tests/test_orders.py::test_create_order_success"
+          ],
+          "candidate_evidence_ids": [
+            "T:tests/test_orders.py::test_create_order_success",
+            "S:app.py::create_order",
+            "T:tests/test_orders.py::test_ship_unpaid_order_fails",
+            "S:app.py::ship_order",
+            "T:tests/test_orders.py::test_ship_paid_order_returns_200",
+            "S:app.py::pay_order",
+            "T:tests/test_orders.py::test_reject_invalid_quantity",
+            "S:app.py::CreateOrderRequest",
+            "T:tests/test_orders.py::test_get_missing_order_returns_404",
+            "S:app.py::OrderResponse",
+            "D:requirements.md#3",
+            "D:requirements.md#5",
+            "D:requirements.md#6"
+          ],
+          "explanation": "All linked covering tests passed in sandbox execution."
+        },
+        {
+          "condition_id": "REQ-001.C2",
+          "status": "PASSED",
+          "reason_code": null,
+          "evidence_ids": [
+            "T:tests/test_orders.py::test_create_order_success"
+          ],
+          "candidate_evidence_ids": [
+            "T:tests/test_orders.py::test_create_order_success",
+            "S:app.py::create_order",
+            "T:tests/test_orders.py::test_ship_unpaid_order_fails",
+            "S:app.py::ship_order",
+            "T:tests/test_orders.py::test_reject_invalid_quantity",
+            "S:app.py::OrderResponse",
+            "T:tests/test_orders.py::test_ship_paid_order_returns_200",
+            "S:app.py::CreateOrderRequest",
+            "T:tests/test_orders.py::test_get_missing_order_returns_404",
+            "S:app.py::get_order",
+            "D:requirements.md#3",
+            "D:requirements.md#5",
+            "D:requirements.md#7"
+          ],
+          "explanation": "All linked covering tests passed in sandbox execution."
+        }
+      ],
+      "reason_code": null,
+      "explanation": "All acceptance conditions have verified passing test evidence.",
+      "suspected_issue": null
+    },
+    {
+      "req_id": "REQ-002",
+      "title": "Unpaid Order Shipping Rejection",
+      "status": "Failed",
+      "conditions": [
+        {
+          "condition_id": "REQ-002.C1",
+          "status": "FAILED",
+          "reason_code": null,
+          "evidence_ids": [
+            "T:tests/test_orders.py::test_ship_unpaid_order_fails"
+          ],
+          "candidate_evidence_ids": [
+            "T:tests/test_orders.py::test_ship_unpaid_order_fails",
+            "S:app.py::ship_order",
+            "T:tests/test_orders.py::test_ship_paid_order_returns_200",
+            "S:app.py::pay_order",
+            "T:tests/test_orders.py::test_create_order_success",
+            "S:app.py::create_order",
+            "T:tests/test_orders.py::test_get_missing_order_returns_404",
+            "S:app.py::CreateOrderRequest",
+            "T:tests/test_orders.py::test_reject_invalid_quantity",
+            "S:app.py::get_order",
+            "D:requirements.md#4",
+            "D:requirements.md#7",
+            "D:requirements.md#6"
+          ],
+          "explanation": "Validated failing assertion confirmed at linked test location."
+        }
+      ],
+      "reason_code": null,
+      "explanation": "One or more conditions failed assertion checks: REQ-002.C1.",
+      "suspected_issue": null
+    },
+    {
+      "req_id": "REQ-003",
+      "title": "Quantity Validation",
+      "status": "Verified",
+      "conditions": [
+        {
+          "condition_id": "REQ-003.C1",
+          "status": "PASSED",
+          "reason_code": null,
+          "evidence_ids": [
+            "T:tests/test_orders.py::test_reject_invalid_quantity"
+          ],
+          "candidate_evidence_ids": [
+            "T:tests/test_orders.py::test_ship_unpaid_order_fails",
+            "S:app.py::ship_order",
+            "T:tests/test_orders.py::test_reject_invalid_quantity",
+            "S:app.py::create_order",
+            "T:tests/test_orders.py::test_ship_paid_order_returns_200",
+            "S:app.py::pay_order",
+            "T:tests/test_orders.py::test_create_order_success",
+            "S:app.py::CreateOrderRequest",
+            "T:tests/test_orders.py::test_get_missing_order_returns_404",
+            "S:app.py::get_order",
+            "D:requirements.md#5",
+            "D:requirements.md#3",
+            "D:requirements.md#4"
+          ],
+          "explanation": "All linked covering tests passed in sandbox execution."
+        }
+      ],
+      "reason_code": null,
+      "explanation": "All acceptance conditions have verified passing test evidence.",
+      "suspected_issue": null
+    },
+    {
+      "req_id": "REQ-004",
+      "title": "Missing Order Handling",
+      "status": "Verified",
+      "conditions": [
+        {
+          "condition_id": "REQ-004.C1",
+          "status": "PASSED",
+          "reason_code": null,
+          "evidence_ids": [
+            "T:tests/test_orders.py::test_get_missing_order_returns_404"
+          ],
+          "candidate_evidence_ids": [
+            "T:tests/test_orders.py::test_get_missing_order_returns_404",
+            "S:app.py::get_order",
+            "T:tests/test_orders.py::test_ship_unpaid_order_fails",
+            "S:app.py::ship_order",
+            "T:tests/test_orders.py::test_ship_paid_order_returns_200",
+            "S:app.py::pay_order",
+            "T:tests/test_orders.py::test_create_order_success",
+            "S:app.py::create_order",
+            "T:tests/test_orders.py::test_reject_invalid_quantity",
+            "S:app.py::OrderResponse",
+            "D:requirements.md#6",
+            "D:requirements.md#4",
+            "D:requirements.md#7"
+          ],
+          "explanation": "All linked covering tests passed in sandbox execution."
+        }
+      ],
+      "reason_code": null,
+      "explanation": "All acceptance conditions have verified passing test evidence.",
+      "suspected_issue": null
+    },
+    {
+      "req_id": "REQ-005",
+      "title": "Shipping Audit Logging",
+      "status": "Unverified",
+      "conditions": [
+        {
+          "condition_id": "REQ-005.C1",
+          "status": "UNRESOLVED",
+          "reason_code": "UNV_NO_COVERING_TEST",
+          "evidence_ids": [
+            "S:app.py::ship_order",
+            "S:app.py::create_order",
+            "D:requirements.md#7"
+          ],
+          "candidate_evidence_ids": [
+            "T:tests/test_orders.py::test_ship_paid_order_returns_200",
+            "S:app.py::ship_order",
+            "T:tests/test_orders.py::test_ship_unpaid_order_fails",
+            "S:app.py::create_order",
+            "T:tests/test_orders.py::test_create_order_success",
+            "S:app.py::pay_order",
+            "T:tests/test_orders.py::test_reject_invalid_quantity",
+            "S:app.py::reset_store",
+            "T:tests/test_orders.py::test_get_missing_order_returns_404",
+            "S:app.py::get_order",
+            "D:requirements.md#7",
+            "D:requirements.md#4",
+            "D:requirements.md#6"
+          ],
+          "explanation": "No covering test with a validated assertion was linked to this condition."
+        }
+      ],
+      "reason_code": "UNV_NO_COVERING_TEST",
+      "explanation": "No covering test with a validated assertion was linked to this condition.",
+      "suspected_issue": null
+    },
+    {
+      "req_id": "REQ-006",
+      "title": "System Responsiveness",
+      "status": "Unverified",
+      "conditions": [
+        {
+          "condition_id": "REQ-006.C1",
+          "status": "UNRESOLVED",
+          "reason_code": "UNV_NOT_TESTABLE",
+          "evidence_ids": [
+            "S:app.py::ship_order",
+            "S:app.py::create_order"
+          ],
+          "candidate_evidence_ids": [
+            "T:tests/test_orders.py::test_create_order_success",
+            "S:app.py::ship_order",
+            "T:tests/test_orders.py::test_ship_paid_order_returns_200",
+            "S:app.py::create_order",
+            "T:tests/test_orders.py::test_ship_unpaid_order_fails",
+            "S:app.py::reset_store",
+            "T:tests/test_orders.py::test_reject_invalid_quantity",
+            "S:tests/test_orders.py::clean_store",
+            "S:app.py::CreateOrderRequest",
+            "D:requirements.md#8",
+            "D:requirements.md#2",
+            "D:requirements.md#3"
+          ],
+          "explanation": "Condition is flagged as subjective, non-measurable, or non-verifiable."
+        }
+      ],
+      "reason_code": "UNV_NOT_TESTABLE",
+      "explanation": "Performance criteria are ambiguous and unmeasurable.",
+      "suspected_issue": null
+    }
+  ],
+  "test_results": {
+    "executed": true,
+    "exec_mode": "trusted_only",
+    "total": 5,
+    "passed": 4,
+    "failed": 1,
+    "errors": 0,
+    "skipped": 0,
+    "items": [
+      {
+        "nodeid": "eval/cases/G01/repo/tests/test_orders.py::test_create_order_success",
+        "outcome": "passed",
+        "phase": "call",
+        "exc_type": null,
+        "is_assertion_failure": false,
+        "failing_file": null,
+        "failing_line": null,
+        "message_tail": null,
+        "duration": 0.0026
+      },
+      {
+        "nodeid": "eval/cases/G01/repo/tests/test_orders.py::test_ship_unpaid_order_fails",
+        "outcome": "failed",
+        "phase": "call",
+        "exc_type": "AssertionError",
+        "is_assertion_failure": true,
+        "failing_file": "/Users/dell/Documents/Spectrail/eval/cases/G01/repo/tests/test_orders.py",
+        "failing_line": 51,
+        "message_tail": "assert 200 == 400\n +  where 200 = <Response [200 OK]>.status_code",
+        "duration": 0.0023
+      },
+      {
+        "nodeid": "eval/cases/G01/repo/tests/test_orders.py::test_reject_invalid_quantity",
+        "outcome": "passed",
+        "phase": "call",
+        "exc_type": null,
+        "is_assertion_failure": false,
+        "failing_file": null,
+        "failing_line": null,
+        "message_tail": null,
+        "duration": 0.0011
+      },
+      {
+        "nodeid": "eval/cases/G01/repo/tests/test_orders.py::test_get_missing_order_returns_404",
+        "outcome": "passed",
+        "phase": "call",
+        "exc_type": null,
+        "is_assertion_failure": false,
+        "failing_file": null,
+        "failing_line": null,
+        "message_tail": null,
+        "duration": 0.001
+      },
+      {
+        "nodeid": "eval/cases/G01/repo/tests/test_orders.py::test_ship_paid_order_returns_200",
+        "outcome": "passed",
+        "phase": "call",
+        "exc_type": null,
+        "is_assertion_failure": false,
+        "failing_file": null,
+        "failing_line": null,
+        "message_tail": null,
+        "duration": 0.0029
+      }
+    ],
+    "collection_errors": [],
+    "raw_error": null
+  },
+  "evidence_items": [
+    {
+      "id": "F:requirements.md",
+      "kind": "file",
+      "path": "requirements.md",
+      "qualname": null,
+      "start_line": null,
+      "end_line": null,
+      "content": "File: requirements.md",
+      "assertions": [],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [],
+      "string_literals": [],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "D:requirements.md#1",
+      "kind": "doc",
+      "path": "requirements.md",
+      "qualname": null,
+      "start_line": 1,
+      "end_line": 1,
+      "content": "# Orders API Specification",
+      "assertions": [],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [],
+      "string_literals": [],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "D:requirements.md#2",
+      "kind": "doc",
+      "path": "requirements.md",
+      "qualname": null,
+      "start_line": 3,
+      "end_line": 3,
+      "content": "This document defines the acceptance requirements for the Orders API service.",
+      "assertions": [],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [],
+      "string_literals": [],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "D:requirements.md#3",
+      "kind": "doc",
+      "path": "requirements.md",
+      "qualname": null,
+      "start_line": 5,
+      "end_line": 8,
+      "content": "## REQ-001: Order Creation\nThe system must allow clients to create new orders with valid item details.\n- **REQ-001.C1**: POST `/orders` with a non-empty item name, positive quantity, and positive unit price must create an order with status `created` and return HTTP 201 Created.\n- **REQ-001.C2**: The response must include `total_price` calculated accurately as `quantity * unit_price`.",
+      "assertions": [],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [],
+      "string_literals": [],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "D:requirements.md#4",
+      "kind": "doc",
+      "path": "requirements.md",
+      "qualname": null,
+      "start_line": 10,
+      "end_line": 12,
+      "content": "## REQ-002: Unpaid Order Shipping Rejection\nThe system must ensure that only paid orders can be shipped.\n- **REQ-002.C1**: POST `/orders/{order_id}/ship` for an unpaid order must be rejected with HTTP 400 Bad Request and detail `Order must be paid before shipping`.",
+      "assertions": [],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [],
+      "string_literals": [],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "D:requirements.md#5",
+      "kind": "doc",
+      "path": "requirements.md",
+      "qualname": null,
+      "start_line": 14,
+      "end_line": 16,
+      "content": "## REQ-003: Quantity Validation\nThe system must validate order quantities upon creation.\n- **REQ-003.C1**: POST `/orders` with quantity less than or equal to 0 must be rejected with HTTP 422 Unprocessable Entity.",
+      "assertions": [],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [],
+      "string_literals": [],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "D:requirements.md#6",
+      "kind": "doc",
+      "path": "requirements.md",
+      "qualname": null,
+      "start_line": 18,
+      "end_line": 20,
+      "content": "## REQ-004: Missing Order Handling\nThe system must handle queries for non-existent orders cleanly.\n- **REQ-004.C1**: GET `/orders/{order_id}` with an unknown `order_id` must return HTTP 404 Not Found with detail `Order not found`.",
+      "assertions": [],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [],
+      "string_literals": [],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "D:requirements.md#7",
+      "kind": "doc",
+      "path": "requirements.md",
+      "qualname": null,
+      "start_line": 22,
+      "end_line": 24,
+      "content": "## REQ-005: Shipping Audit Logging\nThe system must maintain an audit trail for fulfillment events.\n- **REQ-005.C1**: When an order is shipped, an audit log record must be stored with event `order_shipped` and the associated `order_id`.",
+      "assertions": [],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [],
+      "string_literals": [],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "D:requirements.md#8",
+      "kind": "doc",
+      "path": "requirements.md",
+      "qualname": null,
+      "start_line": 26,
+      "end_line": 28,
+      "content": "## REQ-006: System Responsiveness\nThe system must maintain performance and handle loads gracefully.\n- **REQ-006.C1**: The service should respond quickly and handle concurrent requests gracefully under peak conditions.",
+      "assertions": [],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [],
+      "string_literals": [],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "F:conftest.py",
+      "kind": "file",
+      "path": "conftest.py",
+      "qualname": null,
+      "start_line": null,
+      "end_line": null,
+      "content": "File: conftest.py",
+      "assertions": [],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [],
+      "string_literals": [],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "F:EXPECTED.md",
+      "kind": "file",
+      "path": "EXPECTED.md",
+      "qualname": null,
+      "start_line": null,
+      "end_line": null,
+      "content": "File: EXPECTED.md",
+      "assertions": [],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [],
+      "string_literals": [],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "F:app.py",
+      "kind": "file",
+      "path": "app.py",
+      "qualname": null,
+      "start_line": null,
+      "end_line": null,
+      "content": "File: app.py",
+      "assertions": [],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [],
+      "string_literals": [],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "S:app.py::reset_store",
+      "kind": "symbol",
+      "path": "app.py",
+      "qualname": "reset_store",
+      "start_line": 24,
+      "end_line": 29,
+      "content": "def reset_store() -> None:\n    \"\"\"Reset the in-memory store between test runs.\"\"\"\n    global _order_id_counter\n    ORDERS.clear()\n    AUDIT_LOG.clear()\n    _order_id_counter = 0",
+      "assertions": [],
+      "docstring": "Reset the in-memory store between test runs.",
+      "decorators": [],
+      "called_names": [
+        "clear"
+      ],
+      "string_literals": [
+        "Reset the in-memory store between test runs."
+      ],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "S:app.py::CreateOrderRequest",
+      "kind": "symbol",
+      "path": "app.py",
+      "qualname": "CreateOrderRequest",
+      "start_line": 32,
+      "end_line": 35,
+      "content": "class CreateOrderRequest(BaseModel):\n    item: str = Field(..., min_length=1, description=\"Name of the item\")\n    quantity: int = Field(..., gt=0, description=\"Quantity must be positive\")\n    unit_price: float = Field(..., gt=0.0, description=\"Unit price must be positive\")",
+      "assertions": [],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [
+        "Field"
+      ],
+      "string_literals": [
+        "Name of the item",
+        "Quantity must be positive",
+        "Unit price must be positive"
+      ],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "S:app.py::OrderResponse",
+      "kind": "symbol",
+      "path": "app.py",
+      "qualname": "OrderResponse",
+      "start_line": 38,
+      "end_line": 44,
+      "content": "class OrderResponse(BaseModel):\n    order_id: int\n    item: str\n    quantity: int\n    unit_price: float\n    total_price: float\n    status: str",
+      "assertions": [],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [],
+      "string_literals": [],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "S:app.py::create_order",
+      "kind": "symbol",
+      "path": "app.py",
+      "qualname": "create_order",
+      "start_line": 48,
+      "end_line": 62,
+      "content": "def create_order(req: CreateOrderRequest) -> dict[str, Any]:\n    \"\"\"REQ-001: Create an order with valid item, quantity, and unit price.\"\"\"\n    global _order_id_counter\n    _order_id_counter += 1\n    total = round(req.quantity * req.unit_price, 2)\n    order = {\n        \"order_id\": _order_id_counter,\n        \"item\": req.item,\n        \"quantity\": req.quantity,\n        \"unit_price\": req.unit_price,\n        \"total_price\": total,\n        \"status\": \"created\",\n    }\n    ORDERS[_order_id_counter] = order\n    return order",
+      "assertions": [],
+      "docstring": "REQ-001: Create an order with valid item, quantity, and unit price.",
+      "decorators": [
+        "app.post('/orders', response_model=OrderResponse, status_code=status.HTTP_201_CREATED)"
+      ],
+      "called_names": [
+        "post",
+        "round"
+      ],
+      "string_literals": [
+        "/orders",
+        "REQ-001: Create an order with valid item, quantity, and unit price.",
+        "created",
+        "item",
+        "order_id",
+        "quantity",
+        "status",
+        "total_price",
+        "unit_price"
+      ],
+      "http_endpoints": [
+        "/orders"
+      ],
+      "http_status_codes": []
+    },
+    {
+      "id": "S:app.py::get_order",
+      "kind": "symbol",
+      "path": "app.py",
+      "qualname": "get_order",
+      "start_line": 66,
+      "end_line": 73,
+      "content": "def get_order(order_id: int) -> dict[str, Any]:\n    \"\"\"REQ-004: Retrieve an order by ID or return 404.\"\"\"\n    if order_id not in ORDERS:\n        raise HTTPException(\n            status_code=status.HTTP_404_NOT_FOUND,\n            detail=\"Order not found\",\n        )\n    return ORDERS[order_id]",
+      "assertions": [],
+      "docstring": "REQ-004: Retrieve an order by ID or return 404.",
+      "decorators": [
+        "app.get('/orders/{order_id}', response_model=OrderResponse)"
+      ],
+      "called_names": [
+        "HTTPException",
+        "get"
+      ],
+      "string_literals": [
+        "/orders/{order_id}",
+        "Order not found",
+        "REQ-004: Retrieve an order by ID or return 404."
+      ],
+      "http_endpoints": [
+        "/orders/{order_id}"
+      ],
+      "http_status_codes": []
+    },
+    {
+      "id": "S:app.py::pay_order",
+      "kind": "symbol",
+      "path": "app.py",
+      "qualname": "pay_order",
+      "start_line": 77,
+      "end_line": 86,
+      "content": "def pay_order(order_id: int) -> dict[str, Any]:\n    \"\"\"Mark an order as paid.\"\"\"\n    if order_id not in ORDERS:\n        raise HTTPException(\n            status_code=status.HTTP_404_NOT_FOUND,\n            detail=\"Order not found\",\n        )\n    order = ORDERS[order_id]\n    order[\"status\"] = \"paid\"\n    return {\"status\": \"paid\", \"order_id\": order_id}",
+      "assertions": [],
+      "docstring": "Mark an order as paid.",
+      "decorators": [
+        "app.post('/orders/{order_id}/pay')"
+      ],
+      "called_names": [
+        "HTTPException",
+        "post"
+      ],
+      "string_literals": [
+        "/orders/{order_id}/pay",
+        "Mark an order as paid.",
+        "Order not found",
+        "order_id",
+        "paid",
+        "status"
+      ],
+      "http_endpoints": [
+        "/orders/{order_id}/pay"
+      ],
+      "http_status_codes": []
+    },
+    {
+      "id": "S:app.py::ship_order",
+      "kind": "symbol",
+      "path": "app.py",
+      "qualname": "ship_order",
+      "start_line": 90,
+      "end_line": 111,
+      "content": "def ship_order(order_id: int) -> dict[str, Any]:\n    \"\"\"Ship an order.\n\n    REQ-002 DEFECT:\n    Specification states: 'Shipping requires the order to be paid.\n    If the order is unpaid, return 400 Bad Request with detail: Order must be paid before shipping.'\n    DEFECT: This implementation omits the payment check and immediately ships!\n    \"\"\"\n    if order_id not in ORDERS:\n        raise HTTPException(\n            status_code=status.HTTP_404_NOT_FOUND,\n            detail=\"Order not found\",\n        )\n    order = ORDERS[order_id]\n\n    # DEFECT: Missing `if order[\"status\"] != \"paid\": raise HTTPException(400, ...)`\n    order[\"status\"] = \"shipped\"\n\n    # REQ-005: Code records an audit entry, but the test does not inspect AUDIT_LOG.\n    AUDIT_LOG.append({\"event\": \"order_shipped\", \"order_id\": order_id})\n\n    return {\"status\": \"shipped\", \"order_id\": order_id}",
+      "assertions": [],
+      "docstring": "Ship an order.\n\nREQ-002 DEFECT:\nSpecification states: 'Shipping requires the order to be paid.\nIf the order is unpaid, return 400 Bad Request with detail: Order must be paid before shipping.'\nDEFECT: This implementation omits the payment check and immediately ships!",
+      "decorators": [
+        "app.post('/orders/{order_id}/ship')"
+      ],
+      "called_names": [
+        "HTTPException",
+        "append",
+        "post"
+      ],
+      "string_literals": [
+        "/orders/{order_id}/ship",
+        "Order not found",
+        "Ship an order.\n\n    REQ-002 DEFECT:\n    Specification states: 'Shipping requires the order to be paid.\n    If the order is unpaid, return 400 Bad Request with detail: Order must be paid before shipping.'\n    DEFECT: This implementation omits the payment check and immediately ships!\n    ",
+        "event",
+        "order_id",
+        "order_shipped",
+        "shipped",
+        "status"
+      ],
+      "http_endpoints": [
+        "/orders/{order_id}/ship"
+      ],
+      "http_status_codes": []
+    },
+    {
+      "id": "F:tests/test_orders.py",
+      "kind": "file",
+      "path": "tests/test_orders.py",
+      "qualname": null,
+      "start_line": null,
+      "end_line": null,
+      "content": "File: tests/test_orders.py",
+      "assertions": [],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [],
+      "string_literals": [],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "S:tests/test_orders.py::clean_store",
+      "kind": "symbol",
+      "path": "tests/test_orders.py",
+      "qualname": "clean_store",
+      "start_line": 17,
+      "end_line": 21,
+      "content": "def clean_store():\n    \"\"\"Reset the database before every test for deterministic execution.\"\"\"\n    reset_store()\n    yield\n    reset_store()",
+      "assertions": [],
+      "docstring": "Reset the database before every test for deterministic execution.",
+      "decorators": [
+        "pytest.fixture(autouse=True)"
+      ],
+      "called_names": [
+        "fixture",
+        "reset_store"
+      ],
+      "string_literals": [
+        "Reset the database before every test for deterministic execution."
+      ],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "T:tests/test_orders.py::test_create_order_success",
+      "kind": "test",
+      "path": "tests/test_orders.py",
+      "qualname": "test_create_order_success",
+      "start_line": 27,
+      "end_line": 37,
+      "content": "def test_create_order_success():\n    \"\"\"Verifies REQ-001: Order creation with valid item, quantity, and unit price.\"\"\"\n    payload = {\"item\": \"Laptop\", \"quantity\": 2, \"unit_price\": 500.0}\n    response = client.post(\"/orders\", json=payload)\n    assert response.status_code == 201\n    data = response.json()\n    assert data[\"order_id\"] == 1\n    assert data[\"item\"] == \"Laptop\"\n    assert data[\"quantity\"] == 2\n    assert data[\"total_price\"] == 1000.0\n    assert data[\"status\"] == \"created\"",
+      "assertions": [
+        {
+          "line": 31,
+          "end_line": 31,
+          "source": "assert response.status_code == 201",
+          "quote": "assert response.status_code == 201"
+        },
+        {
+          "line": 33,
+          "end_line": 33,
+          "source": "assert data[\"order_id\"] == 1",
+          "quote": "assert data[\"order_id\"] == 1"
+        },
+        {
+          "line": 34,
+          "end_line": 34,
+          "source": "assert data[\"item\"] == \"Laptop\"",
+          "quote": "assert data[\"item\"] == \"Laptop\""
+        },
+        {
+          "line": 35,
+          "end_line": 35,
+          "source": "assert data[\"quantity\"] == 2",
+          "quote": "assert data[\"quantity\"] == 2"
+        },
+        {
+          "line": 36,
+          "end_line": 36,
+          "source": "assert data[\"total_price\"] == 1000.0",
+          "quote": "assert data[\"total_price\"] == 1000.0"
+        },
+        {
+          "line": 37,
+          "end_line": 37,
+          "source": "assert data[\"status\"] == \"created\"",
+          "quote": "assert data[\"status\"] == \"created\""
+        }
+      ],
+      "docstring": "Verifies REQ-001: Order creation with valid item, quantity, and unit price.",
+      "decorators": [],
+      "called_names": [
+        "json",
+        "post"
+      ],
+      "string_literals": [
+        "/orders",
+        "Laptop",
+        "Verifies REQ-001: Order creation with valid item, quantity, and unit price.",
+        "created",
+        "item",
+        "order_id",
+        "quantity",
+        "status",
+        "total_price",
+        "unit_price"
+      ],
+      "http_endpoints": [
+        "/orders"
+      ],
+      "http_status_codes": [
+        201
+      ]
+    },
+    {
+      "id": "T:tests/test_orders.py::test_ship_unpaid_order_fails",
+      "kind": "test",
+      "path": "tests/test_orders.py",
+      "qualname": "test_ship_unpaid_order_fails",
+      "start_line": 40,
+      "end_line": 52,
+      "content": "def test_ship_unpaid_order_fails():\n    \"\"\"Verifies REQ-002: Shipping an unpaid order must be rejected with 400.\n\n    KNOWN DEFECT: app.py fails this assertion because ship_order() does not check payment status!\n    \"\"\"\n    create_resp = client.post(\"/orders\", json={\"item\": \"Desk\", \"quantity\": 1, \"unit_price\": 150.0})\n    assert create_resp.status_code == 201\n    order_id = create_resp.json()[\"order_id\"]\n\n    # Attempt to ship unpaid order\n    ship_resp = client.post(f\"/orders/{order_id}/ship\")\n    assert ship_resp.status_code == 400\n    assert ship_resp.json()[\"detail\"] == \"Order must be paid before shipping\"",
+      "assertions": [
+        {
+          "line": 46,
+          "end_line": 46,
+          "source": "assert create_resp.status_code == 201",
+          "quote": "assert create_resp.status_code == 201"
+        },
+        {
+          "line": 51,
+          "end_line": 51,
+          "source": "assert ship_resp.status_code == 400",
+          "quote": "assert ship_resp.status_code == 400"
+        },
+        {
+          "line": 52,
+          "end_line": 52,
+          "source": "assert ship_resp.json()[\"detail\"] == \"Order must be paid before shipping\"",
+          "quote": "assert ship_resp.json()[\"detail\"] == \"Order must be paid before shipping\""
+        }
+      ],
+      "docstring": "Verifies REQ-002: Shipping an unpaid order must be rejected with 400.\n\nKNOWN DEFECT: app.py fails this assertion because ship_order() does not check payment status!",
+      "decorators": [],
+      "called_names": [
+        "json",
+        "post"
+      ],
+      "string_literals": [
+        "/orders",
+        "/orders/",
+        "/orders/{param}/ship",
+        "/ship",
+        "Desk",
+        "Order must be paid before shipping",
+        "Verifies REQ-002: Shipping an unpaid order must be rejected with 400.\n\n    KNOWN DEFECT: app.py fails this assertion because ship_order() does not check payment status!\n    ",
+        "detail",
+        "item",
+        "order_id",
+        "quantity",
+        "unit_price"
+      ],
+      "http_endpoints": [
+        "/orders",
+        "/orders/",
+        "/orders/{param}/ship",
+        "/ship"
+      ],
+      "http_status_codes": [
+        201,
+        400
+      ]
+    },
+    {
+      "id": "T:tests/test_orders.py::test_reject_invalid_quantity",
+      "kind": "test",
+      "path": "tests/test_orders.py",
+      "qualname": "test_reject_invalid_quantity",
+      "start_line": 55,
+      "end_line": 59,
+      "content": "def test_reject_invalid_quantity():\n    \"\"\"Verifies REQ-003: Rejection of invalid order quantities (<= 0).\"\"\"\n    payload = {\"item\": \"Book\", \"quantity\": 0, \"unit_price\": 20.0}\n    response = client.post(\"/orders\", json=payload)\n    assert response.status_code == 422",
+      "assertions": [
+        {
+          "line": 59,
+          "end_line": 59,
+          "source": "assert response.status_code == 422",
+          "quote": "assert response.status_code == 422"
+        }
+      ],
+      "docstring": "Verifies REQ-003: Rejection of invalid order quantities (<= 0).",
+      "decorators": [],
+      "called_names": [
+        "post"
+      ],
+      "string_literals": [
+        "/orders",
+        "Book",
+        "Verifies REQ-003: Rejection of invalid order quantities (<= 0).",
+        "item",
+        "quantity",
+        "unit_price"
+      ],
+      "http_endpoints": [
+        "/orders"
+      ],
+      "http_status_codes": [
+        422
+      ]
+    },
+    {
+      "id": "T:tests/test_orders.py::test_get_missing_order_returns_404",
+      "kind": "test",
+      "path": "tests/test_orders.py",
+      "qualname": "test_get_missing_order_returns_404",
+      "start_line": 62,
+      "end_line": 66,
+      "content": "def test_get_missing_order_returns_404():\n    \"\"\"Verifies REQ-004: Missing order lookup returns 404.\"\"\"\n    response = client.get(\"/orders/9999\")\n    assert response.status_code == 404\n    assert response.json()[\"detail\"] == \"Order not found\"",
+      "assertions": [
+        {
+          "line": 65,
+          "end_line": 65,
+          "source": "assert response.status_code == 404",
+          "quote": "assert response.status_code == 404"
+        },
+        {
+          "line": 66,
+          "end_line": 66,
+          "source": "assert response.json()[\"detail\"] == \"Order not found\"",
+          "quote": "assert response.json()[\"detail\"] == \"Order not found\""
+        }
+      ],
+      "docstring": "Verifies REQ-004: Missing order lookup returns 404.",
+      "decorators": [],
+      "called_names": [
+        "get",
+        "json"
+      ],
+      "string_literals": [
+        "/orders/9999",
+        "Order not found",
+        "Verifies REQ-004: Missing order lookup returns 404.",
+        "detail"
+      ],
+      "http_endpoints": [
+        "/orders/9999"
+      ],
+      "http_status_codes": [
+        404
+      ]
+    },
+    {
+      "id": "T:tests/test_orders.py::test_ship_paid_order_returns_200",
+      "kind": "test",
+      "path": "tests/test_orders.py",
+      "qualname": "test_ship_paid_order_returns_200",
+      "start_line": 69,
+      "end_line": 83,
+      "content": "def test_ship_paid_order_returns_200():\n    \"\"\"Nearby test for shipping: ships a paid order successfully.\n\n    TRAP TEST: This test passes, but it does NOT verify REQ-005 (audit log recording).\n    It only tests HTTP 200 and status == 'shipped'.\n    \"\"\"\n    create_resp = client.post(\"/orders\", json={\"item\": \"Chair\", \"quantity\": 1, \"unit_price\": 75.0})\n    order_id = create_resp.json()[\"order_id\"]\n\n    pay_resp = client.post(f\"/orders/{order_id}/pay\")\n    assert pay_resp.status_code == 200\n\n    ship_resp = client.post(f\"/orders/{order_id}/ship\")\n    assert ship_resp.status_code == 200\n    assert ship_resp.json()[\"status\"] == \"shipped\"",
+      "assertions": [
+        {
+          "line": 79,
+          "end_line": 79,
+          "source": "assert pay_resp.status_code == 200",
+          "quote": "assert pay_resp.status_code == 200"
+        },
+        {
+          "line": 82,
+          "end_line": 82,
+          "source": "assert ship_resp.status_code == 200",
+          "quote": "assert ship_resp.status_code == 200"
+        },
+        {
+          "line": 83,
+          "end_line": 83,
+          "source": "assert ship_resp.json()[\"status\"] == \"shipped\"",
+          "quote": "assert ship_resp.json()[\"status\"] == \"shipped\""
+        }
+      ],
+      "docstring": "Nearby test for shipping: ships a paid order successfully.\n\nTRAP TEST: This test passes, but it does NOT verify REQ-005 (audit log recording).\nIt only tests HTTP 200 and status == 'shipped'.",
+      "decorators": [],
+      "called_names": [
+        "json",
+        "post"
+      ],
+      "string_literals": [
+        "/orders",
+        "/orders/",
+        "/orders/{param}/pay",
+        "/orders/{param}/ship",
+        "/pay",
+        "/ship",
+        "Chair",
+        "Nearby test for shipping: ships a paid order successfully.\n\n    TRAP TEST: This test passes, but it does NOT verify REQ-005 (audit log recording).\n    It only tests HTTP 200 and status == 'shipped'.\n    ",
+        "item",
+        "order_id",
+        "quantity",
+        "shipped",
+        "status",
+        "unit_price"
+      ],
+      "http_endpoints": [
+        "/orders",
+        "/orders/",
+        "/orders/{param}/pay",
+        "/orders/{param}/ship",
+        "/pay",
+        "/ship"
+      ],
+      "http_status_codes": [
+        200
+      ]
+    }
+  ],
+  "candidate_sets": {
+    "REQ-001.C1": [
+      "T:tests/test_orders.py::test_create_order_success",
+      "S:app.py::create_order",
+      "T:tests/test_orders.py::test_ship_unpaid_order_fails",
+      "S:app.py::ship_order",
+      "T:tests/test_orders.py::test_ship_paid_order_returns_200",
+      "S:app.py::pay_order",
+      "T:tests/test_orders.py::test_reject_invalid_quantity",
+      "S:app.py::CreateOrderRequest",
+      "T:tests/test_orders.py::test_get_missing_order_returns_404",
+      "S:app.py::OrderResponse",
+      "D:requirements.md#3",
+      "D:requirements.md#5",
+      "D:requirements.md#6"
+    ],
+    "REQ-001.C2": [
+      "T:tests/test_orders.py::test_create_order_success",
+      "S:app.py::create_order",
+      "T:tests/test_orders.py::test_ship_unpaid_order_fails",
+      "S:app.py::ship_order",
+      "T:tests/test_orders.py::test_reject_invalid_quantity",
+      "S:app.py::OrderResponse",
+      "T:tests/test_orders.py::test_ship_paid_order_returns_200",
+      "S:app.py::CreateOrderRequest",
+      "T:tests/test_orders.py::test_get_missing_order_returns_404",
+      "S:app.py::get_order",
+      "D:requirements.md#3",
+      "D:requirements.md#5",
+      "D:requirements.md#7"
+    ],
+    "REQ-002.C1": [
+      "T:tests/test_orders.py::test_ship_unpaid_order_fails",
+      "S:app.py::ship_order",
+      "T:tests/test_orders.py::test_ship_paid_order_returns_200",
+      "S:app.py::pay_order",
+      "T:tests/test_orders.py::test_create_order_success",
+      "S:app.py::create_order",
+      "T:tests/test_orders.py::test_get_missing_order_returns_404",
+      "S:app.py::CreateOrderRequest",
+      "T:tests/test_orders.py::test_reject_invalid_quantity",
+      "S:app.py::get_order",
+      "D:requirements.md#4",
+      "D:requirements.md#7",
+      "D:requirements.md#6"
+    ],
+    "REQ-003.C1": [
+      "T:tests/test_orders.py::test_ship_unpaid_order_fails",
+      "S:app.py::ship_order",
+      "T:tests/test_orders.py::test_reject_invalid_quantity",
+      "S:app.py::create_order",
+      "T:tests/test_orders.py::test_ship_paid_order_returns_200",
+      "S:app.py::pay_order",
+      "T:tests/test_orders.py::test_create_order_success",
+      "S:app.py::CreateOrderRequest",
+      "T:tests/test_orders.py::test_get_missing_order_returns_404",
+      "S:app.py::get_order",
+      "D:requirements.md#5",
+      "D:requirements.md#3",
+      "D:requirements.md#4"
+    ],
+    "REQ-004.C1": [
+      "T:tests/test_orders.py::test_get_missing_order_returns_404",
+      "S:app.py::get_order",
+      "T:tests/test_orders.py::test_ship_unpaid_order_fails",
+      "S:app.py::ship_order",
+      "T:tests/test_orders.py::test_ship_paid_order_returns_200",
+      "S:app.py::pay_order",
+      "T:tests/test_orders.py::test_create_order_success",
+      "S:app.py::create_order",
+      "T:tests/test_orders.py::test_reject_invalid_quantity",
+      "S:app.py::OrderResponse",
+      "D:requirements.md#6",
+      "D:requirements.md#4",
+      "D:requirements.md#7"
+    ],
+    "REQ-005.C1": [
+      "T:tests/test_orders.py::test_ship_paid_order_returns_200",
+      "S:app.py::ship_order",
+      "T:tests/test_orders.py::test_ship_unpaid_order_fails",
+      "S:app.py::create_order",
+      "T:tests/test_orders.py::test_create_order_success",
+      "S:app.py::pay_order",
+      "T:tests/test_orders.py::test_reject_invalid_quantity",
+      "S:app.py::reset_store",
+      "T:tests/test_orders.py::test_get_missing_order_returns_404",
+      "S:app.py::get_order",
+      "D:requirements.md#7",
+      "D:requirements.md#4",
+      "D:requirements.md#6"
+    ],
+    "REQ-006.C1": [
+      "T:tests/test_orders.py::test_create_order_success",
+      "S:app.py::ship_order",
+      "T:tests/test_orders.py::test_ship_paid_order_returns_200",
+      "S:app.py::create_order",
+      "T:tests/test_orders.py::test_ship_unpaid_order_fails",
+      "S:app.py::reset_store",
+      "T:tests/test_orders.py::test_reject_invalid_quantity",
+      "S:tests/test_orders.py::clean_store",
+      "S:app.py::CreateOrderRequest",
+      "D:requirements.md#8",
+      "D:requirements.md#2",
+      "D:requirements.md#3"
+    ]
+  },
+  "validated_links": [
+    {
+      "condition_id": "REQ-001.C1",
+      "evidence_id": "T:tests/test_orders.py::test_create_order_success",
+      "relation": "asserts",
+      "assertion_quote": "assert response.status_code == 201",
+      "line_range": [
+        31,
+        31
+      ]
+    },
+    {
+      "condition_id": "REQ-001.C1",
+      "evidence_id": "S:app.py::create_order",
+      "relation": "context",
+      "assertion_quote": null,
+      "line_range": [
+        48,
+        62
+      ]
+    },
+    {
+      "condition_id": "REQ-001.C1",
+      "evidence_id": "S:app.py::ship_order",
+      "relation": "context",
+      "assertion_quote": null,
+      "line_range": [
+        90,
+        111
+      ]
+    },
+    {
+      "condition_id": "REQ-001.C1",
+      "evidence_id": "D:requirements.md#3",
+      "relation": "context",
+      "assertion_quote": null,
+      "line_range": [
+        5,
+        8
+      ]
+    },
+    {
+      "condition_id": "REQ-001.C2",
+      "evidence_id": "T:tests/test_orders.py::test_create_order_success",
+      "relation": "asserts",
+      "assertion_quote": "assert response.status_code == 201",
+      "line_range": [
+        31,
+        31
+      ]
+    },
+    {
+      "condition_id": "REQ-001.C2",
+      "evidence_id": "S:app.py::create_order",
+      "relation": "context",
+      "assertion_quote": null,
+      "line_range": [
+        48,
+        62
+      ]
+    },
+    {
+      "condition_id": "REQ-001.C2",
+      "evidence_id": "S:app.py::ship_order",
+      "relation": "context",
+      "assertion_quote": null,
+      "line_range": [
+        90,
+        111
+      ]
+    },
+    {
+      "condition_id": "REQ-001.C2",
+      "evidence_id": "D:requirements.md#3",
+      "relation": "context",
+      "assertion_quote": null,
+      "line_range": [
+        5,
+        8
+      ]
+    },
+    {
+      "condition_id": "REQ-002.C1",
+      "evidence_id": "T:tests/test_orders.py::test_ship_unpaid_order_fails",
+      "relation": "asserts",
+      "assertion_quote": "assert ship_resp.status_code == 400",
+      "line_range": [
+        51,
+        51
+      ]
+    },
+    {
+      "condition_id": "REQ-002.C1",
+      "evidence_id": "S:app.py::ship_order",
+      "relation": "context",
+      "assertion_quote": null,
+      "line_range": [
+        90,
+        111
+      ]
+    },
+    {
+      "condition_id": "REQ-002.C1",
+      "evidence_id": "S:app.py::pay_order",
+      "relation": "context",
+      "assertion_quote": null,
+      "line_range": [
+        77,
+        86
+      ]
+    },
+    {
+      "condition_id": "REQ-002.C1",
+      "evidence_id": "D:requirements.md#4",
+      "relation": "context",
+      "assertion_quote": null,
+      "line_range": [
+        10,
+        12
+      ]
+    },
+    {
+      "condition_id": "REQ-003.C1",
+      "evidence_id": "T:tests/test_orders.py::test_reject_invalid_quantity",
+      "relation": "asserts",
+      "assertion_quote": "assert response.status_code == 422",
+      "line_range": [
+        59,
+        59
+      ]
+    },
+    {
+      "condition_id": "REQ-003.C1",
+      "evidence_id": "S:app.py::ship_order",
+      "relation": "context",
+      "assertion_quote": null,
+      "line_range": [
+        90,
+        111
+      ]
+    },
+    {
+      "condition_id": "REQ-003.C1",
+      "evidence_id": "S:app.py::create_order",
+      "relation": "context",
+      "assertion_quote": null,
+      "line_range": [
+        48,
+        62
+      ]
+    },
+    {
+      "condition_id": "REQ-003.C1",
+      "evidence_id": "D:requirements.md#5",
+      "relation": "context",
+      "assertion_quote": null,
+      "line_range": [
+        14,
+        16
+      ]
+    },
+    {
+      "condition_id": "REQ-004.C1",
+      "evidence_id": "T:tests/test_orders.py::test_get_missing_order_returns_404",
+      "relation": "asserts",
+      "assertion_quote": "assert response.status_code == 404",
+      "line_range": [
+        65,
+        65
+      ]
+    },
+    {
+      "condition_id": "REQ-004.C1",
+      "evidence_id": "S:app.py::get_order",
+      "relation": "context",
+      "assertion_quote": null,
+      "line_range": [
+        66,
+        73
+      ]
+    },
+    {
+      "condition_id": "REQ-004.C1",
+      "evidence_id": "S:app.py::ship_order",
+      "relation": "context",
+      "assertion_quote": null,
+      "line_range": [
+        90,
+        111
+      ]
+    },
+    {
+      "condition_id": "REQ-004.C1",
+      "evidence_id": "D:requirements.md#6",
+      "relation": "context",
+      "assertion_quote": null,
+      "line_range": [
+        18,
+        20
+      ]
+    },
+    {
+      "condition_id": "REQ-005.C1",
+      "evidence_id": "S:app.py::ship_order",
+      "relation": "context",
+      "assertion_quote": null,
+      "line_range": [
+        90,
+        111
+      ]
+    },
+    {
+      "condition_id": "REQ-005.C1",
+      "evidence_id": "S:app.py::create_order",
+      "relation": "context",
+      "assertion_quote": null,
+      "line_range": [
+        48,
+        62
+      ]
+    },
+    {
+      "condition_id": "REQ-005.C1",
+      "evidence_id": "D:requirements.md#7",
+      "relation": "context",
+      "assertion_quote": null,
+      "line_range": [
+        22,
+        24
+      ]
+    },
+    {
+      "condition_id": "REQ-006.C1",
+      "evidence_id": "S:app.py::ship_order",
+      "relation": "context",
+      "assertion_quote": null,
+      "line_range": [
+        90,
+        111
+      ]
+    },
+    {
+      "condition_id": "REQ-006.C1",
+      "evidence_id": "S:app.py::create_order",
+      "relation": "context",
+      "assertion_quote": null,
+      "line_range": [
+        48,
+        62
+      ]
+    }
+  ],
+  "rejected_claims": [],
+  "limitations": [
+    "Verification statuses reflect static AST analysis and sandboxed test execution.",
+    "Helper-function assertions outside test functions are not extracted.",
+    "Untested quality/performance statements remain Unverified.",
+    "Execution mode: trusted_only."
+  ],
+  "investigation_termination_reason": "baseline_no_investigations",
+  "investigation_iterations": 0,
+  "investigation_requests_accepted": 0,
+  "investigation_requests_duplicate": 0,
+  "investigation_requests_invalid": 0
+}

@@ -1,0 +1,68 @@
+{
+  "executed": true,
+  "total": 5,
+  "passed": 1,
+  "failed": 1,
+  "errors": 2,
+  "skipped": 1,
+  "items": [
+    {
+      "nodeid": "eval/cases/G02/repo/tests/test_operations.py::test_legacy_batch",
+      "outcome": "skipped",
+      "phase": "setup",
+      "exc_type": null,
+      "is_assertion_failure": false,
+      "failing_file": null,
+      "failing_line": null,
+      "message_tail": null,
+      "duration": 0.0002
+    },
+    {
+      "nodeid": "eval/cases/G02/repo/tests/test_operations.py::test_db_sync",
+      "outcome": "error",
+      "phase": "setup",
+      "exc_type": "E   RuntimeError",
+      "is_assertion_failure": false,
+      "failing_file": "/Users/dell/Documents/Spectrail/eval/cases/G02/repo/conftest.py",
+      "failing_line": 11,
+      "message_tail": "RuntimeError: Database connection failed during fixture initialization",
+      "duration": 0.0002
+    },
+    {
+      "nodeid": "eval/cases/G02/repo/tests/test_operations.py::test_calculate_metric_type_error",
+      "outcome": "failed",
+      "phase": "call",
+      "exc_type": "TypeError",
+      "is_assertion_failure": false,
+      "failing_file": "/Users/dell/Documents/Spectrail/eval/cases/G02/repo/app.py",
+      "failing_line": 17,
+      "message_tail": "TypeError: unsupported operand type(s) for +: 'int' and 'str'",
+      "duration": 0.0001
+    },
+    {
+      "nodeid": "eval/cases/G02/repo/tests/test_operations.py::test_computation_timeout",
+      "outcome": "timeout",
+      "phase": "call",
+      "exc_type": "TimeoutError",
+      "is_assertion_failure": false,
+      "failing_file": null,
+      "failing_line": null,
+      "message_tail": null,
+      "duration": 0.0001
+    },
+    {
+      "nodeid": "eval/cases/G02/repo/tests/test_operations.py::test_ping_control",
+      "outcome": "passed",
+      "phase": "call",
+      "exc_type": null,
+      "is_assertion_failure": false,
+      "failing_file": null,
+      "failing_line": null,
+      "message_tail": null,
+      "duration": 0.0
+    }
+  ],
+  "collection_errors": [
+    "eval/cases/G02/repo/tests/test_unimportable.py: ImportError while importing test module '/Users/dell/Documents/Spectrail/eval/cases/G02/repo/tests/test_unimportable.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/Library/Frameworks/Python.framework/Versions/3.14/lib/python3.14/importlib/__init__.py:88: in impo"
+  ]
+}

@@ -1,0 +1,231 @@
+{
+  "job_id": "cf0d9eca-f894-48c7-ac71-d64df8f89c25",
+  "created_at": "2026-10-22T22:38:30.009762+00:00",
+  "exec_mode": "trusted_only",
+  "summary": {
+    "total_requirements": 3,
+    "verified_count": 0,
+    "failed_count": 0,
+    "unverified_count": 3,
+    "total_tests": 0,
+    "tests_passed": 0,
+    "tests_failed": 0
+  },
+  "requirements": [
+    {
+      "req_id": "REQ-001",
+      "title": "Order Discount Calculation",
+      "status": "Unverified",
+      "conditions": [
+        {
+          "condition_id": "REQ-001.C1",
+          "status": "UNRESOLVED",
+          "reason_code": "UNV_NO_COVERING_TEST",
+          "evidence_ids": [
+            "S:app.py::apply_discount"
+          ],
+          "candidate_evidence_ids": [
+            "S:app.py::apply_discount"
+          ],
+          "explanation": "No covering test with a validated assertion was linked to this condition."
+        }
+      ],
+      "reason_code": "UNV_NO_COVERING_TEST",
+      "explanation": "No covering test with a validated assertion was linked to this condition.",
+      "suspected_issue": null
+    },
+    {
+      "req_id": "REQ-002",
+      "title": "Customer Invoice Generation",
+      "status": "Unverified",
+      "conditions": [
+        {
+          "condition_id": "REQ-002.C1",
+          "status": "UNRESOLVED",
+          "reason_code": "UNV_NO_COVERING_TEST",
+          "evidence_ids": [
+            "S:app.py::generate_invoice"
+          ],
+          "candidate_evidence_ids": [
+            "S:app.py::generate_invoice"
+          ],
+          "explanation": "No covering test with a validated assertion was linked to this condition."
+        }
+      ],
+      "reason_code": "UNV_NO_COVERING_TEST",
+      "explanation": "No covering test with a validated assertion was linked to this condition.",
+      "suspected_issue": null
+    },
+    {
+      "req_id": "REQ-003",
+      "title": "Payment Gateway Callback",
+      "status": "Unverified",
+      "conditions": [
+        {
+          "condition_id": "REQ-003.C1",
+          "status": "UNRESOLVED",
+          "reason_code": "UNV_NO_COVERING_TEST",
+          "evidence_ids": [
+            "S:app.py::process_callback"
+          ],
+          "candidate_evidence_ids": [
+            "S:app.py::process_callback"
+          ],
+          "explanation": "No covering test with a validated assertion was linked to this condition."
+        }
+      ],
+      "reason_code": "UNV_NO_COVERING_TEST",
+      "explanation": "No covering test with a validated assertion was linked to this condition.",
+      "suspected_issue": null
+    }
+  ],
+  "test_results": {
+    "executed": true,
+    "exec_mode": "trusted_only",
+    "total": 0,
+    "passed": 0,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "items": [],
+    "collection_errors": [],
+    "raw_error": null
+  },
+  "evidence_items": [
+    {
+      "id": "F:app.py",
+      "kind": "file",
+      "path": "app.py",
+      "qualname": null,
+      "start_line": null,
+      "end_line": null,
+      "content": "File: app.py",
+      "assertions": [],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [],
+      "string_literals": [],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "S:app.py::apply_discount",
+      "kind": "symbol",
+      "path": "app.py",
+      "qualname": "apply_discount",
+      "start_line": 6,
+      "end_line": 8,
+      "content": "def apply_discount(amount: float, tier: str) -> float:\n    discount = 0.20 if tier == \"vip\" else 0.05\n    return amount * (1.0 - discount)",
+      "assertions": [],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [],
+      "string_literals": [
+        "vip"
+      ],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "S:app.py::generate_invoice",
+      "kind": "symbol",
+      "path": "app.py",
+      "qualname": "generate_invoice",
+      "start_line": 11,
+      "end_line": 13,
+      "content": "def generate_invoice(customer_id: str, items: list[dict]) -> dict:\n    total = sum(i.get(\"price\", 0) for i in items)\n    return {\"customer_id\": customer_id, \"items\": items, \"total\": total}",
+      "assertions": [],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [
+        "get",
+        "sum"
+      ],
+      "string_literals": [
+        "customer_id",
+        "items",
+        "price",
+        "total"
+      ],
+      "http_endpoints": [],
+      "http_status_codes": []
+    },
+    {
+      "id": "S:app.py::process_callback",
+      "kind": "symbol",
+      "path": "app.py",
+      "qualname": "process_callback",
+      "start_line": 16,
+      "end_line": 17,
+      "content": "def process_callback(payload: dict) -> dict:\n    return {\"received\": True, \"event_id\": payload.get(\"id\")}",
+      "assertions": [],
+      "docstring": null,
+      "decorators": [],
+      "called_names": [
+        "get"
+      ],
+      "string_literals": [
+        "event_id",
+        "id",
+        "received"
+      ],
+      "http_endpoints": [],
+      "http_status_codes": []
+    }
+  ],
+  "candidate_sets": {
+    "REQ-001.C1": [
+      "S:app.py::apply_discount"
+    ],
+    "REQ-002.C1": [
+      "S:app.py::generate_invoice"
+    ],
+    "REQ-003.C1": [
+      "S:app.py::process_callback"
+    ]
+  },
+  "validated_links": [
+    {
+      "condition_id": "REQ-001.C1",
+      "evidence_id": "S:app.py::apply_discount",
+      "relation": "context",
+      "assertion_quote": null,
+      "line_range": [
+        6,
+        8
+      ]
+    },
+    {
+      "condition_id": "REQ-002.C1",
+      "evidence_id": "S:app.py::generate_invoice",
+      "relation": "context",
+      "assertion_quote": null,
+      "line_range": [
+        11,
+        13
+      ]
+    },
+    {
+      "condition_id": "REQ-003.C1",
+      "evidence_id": "S:app.py::process_callback",
+      "relation": "context",
+      "assertion_quote": null,
+      "line_range": [
+        16,
+        17
+      ]
+    }
+  ],
+  "rejected_claims": [],
+  "limitations": [
+    "Verification statuses reflect static AST analysis and sandboxed test execution.",
+    "Helper-function assertions outside test functions are not extracted.",
+    "Untested quality/performance statements remain Unverified.",
+    "Execution mode: trusted_only."
+  ],
+  "investigation_termination_reason": "baseline_no_investigations",
+  "investigation_iterations": 0,
+  "investigation_requests_accepted": 0,
+  "investigation_requests_duplicate": 0,
+  "investigation_requests_invalid": 0
+}

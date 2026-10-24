@@ -1,0 +1,30 @@
+[Unit]
+Description=SpecTrail Verification Engine
+After=network.target docker.service
+Requires=network.target
+Wants=docker.service
+
+[Service]
+Type=simple
+User=spectrail
+Group=spectrail
+WorkingDirectory=/opt/spectrail
+EnvironmentFile=/etc/spectrail/spectrail.env
+ExecStart=/opt/spectrail/.venv/bin/uvicorn backend.app.main:app --host 127.0.0.1 --port 8000 --workers 1 --proxy-headers
+Restart=on-failure
+RestartSec=5s
+KillMode=mixed
+TimeoutStopSec=30s
+
+# Security sandboxing
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/spectrail/data
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+
+[Install]
+WantedBy=multi-user.target

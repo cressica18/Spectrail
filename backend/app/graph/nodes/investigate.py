@@ -151,23 +151,33 @@ INVESTIGATE_USER_TEMPLATE = """\
 Calls: {calls_remaining}/{max_calls}
 Iteration: {iteration}/{max_iterations}
 
-Propose up to {max_requests} evidence requests from the following types:
+Propose up to {max_requests} evidence requests. Each request must use the nested structure:
 
-1. "search":  query = ≤12 word tokens, kind = "test" | "symbol" | "any"
+{{
+  "requests": [
+    {{"type": "search", "args": {{"query": "discount test", "kind": "test"}}}},
+    {{"type": "expand", "args": {{"evidence_id": "T:tests/test_x.py::test_bar"}}}},
+    {{"type": "tests_referencing", "args": {{"symbol_id": "S:app.py::bar"}}}},
+    {{"type": "list_file", "args": {{"file_id": "F:app.py"}}}}
+  ]
+}}
+
+1. "search":  args.query = ≤12 word tokens, args.kind = "test" | "symbol" | "any"
    BM25 search over the repository index to find additional tests or symbols.
-2. "expand":  evidence_id = an already-seen evidence ID
+2. "expand":  args.evidence_id = an already-seen evidence ID
    Return the full bounded body of that evidence item (up to 40 lines).
-3. "tests_referencing":  symbol_id = a symbol ID
+3. "tests_referencing":  args.symbol_id = a symbol ID
    Find tests whose AST references the given symbol name.
-4. "list_file":  file_id = a file ID (F:path)
+4. "list_file":  args.file_id = a file ID (F:path)
    List symbols and tests defined in that file.
 
 Rules:
+- Every request must wrap its fields inside an "args" object; top-level fields such as "query" or "symbol_id" directly under the request are rejected.
 - Only reference evidence IDs that exist in the index or candidates above.
 - Never request filesystem paths, shell commands, Python code, or executable instructions.
 - Never request the same evidence ID twice.
 - Do not investigate ambiguous or non-testable conditions.
-- Output a JSON object with a "requests" array.  If no requests are needed, output an empty array.
+- If no requests are needed, output an empty "requests" array.
 
 Respond with the JSON object only.
 """
