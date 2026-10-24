@@ -82,9 +82,9 @@ python3 -m venv .venv
 
 ### Step 5: Build Docker Runner Image
 ```bash
-sudo docker build -t spectrail-runner:latest docker/runner/
-# Verify sandbox container runs with --network none
-sudo docker run --rm --network none spectrail-runner:latest pytest --version
+sudo docker build -t spectrail-runner:py312 docker/runner/
+# Verify sandbox container runs with --network none against a real repo
+sudo docker run --rm --network none -v "$(pwd)/examples/orders_api:/src:ro" -v "$(pwd)/.docker_out:/out:rw" spectrail-runner:py312
 ```
 
 ### Step 6: Configure Environment Secrets

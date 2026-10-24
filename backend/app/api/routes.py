@@ -61,14 +61,29 @@ def _validate_job_id(job_id: str) -> None:
 
 
 def _get_job_or_404(job_id: str) -> dict[str, Any]:
-    """Retrieve job from store or raise 404."""
+    """Retrieve job from store or disk, or raise 404."""
     job = JOBS_STORE.get(job_id)
-    if not job:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Job not found",  # Do not echo the job_id back (path injection risk)
-        )
-    return job
+    if job:
+        return job
+
+    # After a process restart, JOBS_STORE is empty but reports may persist on disk.
+    # Fall back to disk so previously completed jobs remain accessible.
+    data_dir = Path(os.environ.get("SPECTRAIL_DATA_DIR", "data/jobs"))
+    report_path = data_dir / job_id / "report.json"
+    if report_path.exists():
+        return {
+            "job_id": job_id,
+            "stage": JobStage.COMPLETED,
+            "progress": 1.0,
+            "error": None,
+            "report": None,  # Will be loaded from disk by the caller
+            "trace": [],
+        }
+
+    raise HTTPException(
+        status_code=status.HTTP_404_NOT_FOUND,
+        detail=f"Job not found",  # Do not echo the job_id back (path injection risk)
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -101,7 +116,7 @@ def get_config() -> ConfigResponse:
 # ---------------------------------------------------------------------------
 
 @api_router.post("/jobs/example", response_model=CreateJobResponse, status_code=status.HTTP_201_CREATED)
-def create_example_job() -> CreateJobResponse:
+def create_example_job(max_investigations: int = 0) -> CreateJobResponse:
     """Run verification on the bundled orders_api fixture without requiring an upload."""
     repo_root = Path(__file__).resolve().parents[3]
     fixture_dir = repo_root / "examples" / "orders_api"
@@ -122,6 +137,7 @@ def create_example_job() -> CreateJobResponse:
             zip_bytes=None,
             job_id=job_id,
             repo_dir_override=fixture_dir,
+            max_investigations=max_investigations,
         )
     except Exception:
         raise HTTPException(
@@ -140,6 +156,7 @@ def create_example_job() -> CreateJobResponse:
 async def create_job(
     requirements: UploadFile = File(..., description="Requirements markdown or text file"),
     repo_zip: UploadFile = File(..., description="ZIP archive containing Python project"),
+    max_investigations: int = 0,
 ) -> CreateJobResponse:
     """Submit a requirements file and project ZIP archive for verification."""
     # Validate requirements upload size
@@ -187,6 +204,7 @@ async def create_job(
             requirements_text=req_text,
             zip_bytes=zip_bytes,
             job_id=job_id,
+            max_investigations=max_investigations,
         )
     except ValueError as exc:
         raise HTTPException(
