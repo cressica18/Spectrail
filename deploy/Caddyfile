@@ -14,9 +14,9 @@
         -Server
     }
 
-    # Request body limit matching backend DEFAULT_LIMITS (5 MB compressed + overhead)
+    # Request body limit matching backend BodySizeLimitMiddleware (10 MB)
     request_body {
-        max_size 8MB
+        max_size 10MB
     }
 
     # Proxy to FastAPI backend (which also serves built frontend static assets)

@@ -5,6 +5,7 @@ SpecTrail FastAPI backend entry point.
 """
 
 from __future__ import annotations
+from contextlib import asynccontextmanager
 
 try:
     from dotenv import load_dotenv
@@ -12,15 +13,30 @@ try:
 except ImportError:
     pass
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.datastructures import Headers
+from starlette.responses import JSONResponse
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 from backend.app.api.routes import api_router
+from backend.app.pipeline import stop_cleanup_task
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Application lifespan handler for startup/shutdown."""
+    # Startup: cleanup thread is started lazily on first job
+    yield
+    # Shutdown: stop cleanup thread
+    stop_cleanup_task()
+
 
 app = FastAPI(
     title="SpecTrail API",
     description="Evidence-seeking requirements verification engine",
     version="0.2.0",
+    lifespan=lifespan,
 )
 
 # Enable permissive CORS for local dev
@@ -31,6 +47,64 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Request body size limit (matches Caddy 8MB + some overhead)
+_MAX_BODY_SIZE = 10 * 1024 * 1024  # 10 MB
+
+
+class BodySizeLimitMiddleware:
+    """Middleware to enforce request body size limit, including chunked encoding."""
+
+    def __init__(self, app: ASGIApp, max_size: int) -> None:
+        self.app = app
+        self.max_size = max_size
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        # Check Content-Length header first (fast path)
+        headers = Headers(scope=scope)
+        content_length = headers.get("content-length")
+        if content_length:
+            try:
+                if int(content_length) > self.max_size:
+                    response = JSONResponse(
+                        status_code=413,
+                        content={"detail": f"Request body exceeds maximum size of {self.max_size} bytes"},
+                    )
+                    await response(scope, receive, send)
+                    return
+            except ValueError:
+                pass  # Invalid header, fall through to streaming check
+
+        # For chunked encoding or missing Content-Length, wrap receive to count bytes
+        bytes_received = 0
+
+        async def limited_receive() -> dict:
+            nonlocal bytes_received
+            message = await receive()
+            if message["type"] == "http.request":
+                body = message.get("body", b"")
+                bytes_received += len(body)
+                if bytes_received > self.max_size:
+                    response = JSONResponse(
+                        status_code=413,
+                        content={"detail": f"Request body exceeds maximum size of {self.max_size} bytes"},
+                    )
+                    await response(scope, receive, send)
+                    raise RuntimeError("Body size limit exceeded")  # Stop processing
+            return message
+
+        try:
+            await self.app(scope, limited_receive, send)
+        except RuntimeError:
+            pass  # Already sent 413 response
+
+
+app.add_middleware(BodySizeLimitMiddleware, max_size=_MAX_BODY_SIZE)
+
 
 from pathlib import Path
 from fastapi.responses import FileResponse

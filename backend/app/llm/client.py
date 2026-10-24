@@ -191,7 +191,10 @@ def _call_with_retries(
     for attempt in range(MAX_RETRIES + 1):
         if budget is not None:
             try:
-                budget.check_or_raise(stage)
+                # Estimate tokens from messages
+                estimated_tokens = sum(len(m.get("content", "")) for m in messages)
+                estimated_tokens = max(1, estimated_tokens // 4)
+                budget.check_or_raise(stage, estimated_tokens_in=estimated_tokens)
             except BudgetExhausted as exc:
                 raise LLMBudgetError(str(exc)) from exc
 
@@ -348,7 +351,10 @@ def complete_json(
     # 2. Budget pre-check
     if budget is not None:
         try:
-            budget.check_or_raise(stage)
+            # Estimate tokens from prompt length (rough: 4 chars per token)
+            estimated_tokens = len(system) + len(user)
+            estimated_tokens = max(1, estimated_tokens // 4)
+            budget.check_or_raise(stage, estimated_tokens_in=estimated_tokens)
         except BudgetExhausted as exc:
             _emit_trace("budget_stop", reason=str(exc))
             raise LLMBudgetError(str(exc)) from exc

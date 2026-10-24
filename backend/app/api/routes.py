@@ -19,12 +19,16 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, File, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
 
 from backend.app.limits import DEFAULT_LIMITS
 from backend.app.pipeline import (
     JOBS_STORE,
     run_verification_pipeline,
+    cleanup_expired_jobs,
+    can_accept_new_job,
+    _MAX_CONCURRENT_JOBS,
+    _JOB_TTL_SECONDS,
 )
 from backend.app.sandbox.modes import get_configured_exec_mode
 from backend.app.schemas import (
@@ -43,6 +47,47 @@ _DATA_DIR = Path(os.environ.get("SPECTRAIL_DATA_DIR", "data/jobs"))
 # UUID format characters for fast validation (no full regex needed)
 _UUID_LEN = 36
 
+# Upload access code (optional, for public demo protection)
+# If empty (default), upload endpoints are open - suitable for local development only.
+# In production/public demos, SET THIS to a strong random value.
+_UPLOAD_CODE = os.environ.get("SPECTRAIL_UPLOAD_CODE", "").strip()
+
+# Admin secret (optional, separate from upload code for operational endpoints)
+# If empty (default), admin endpoints are open - suitable for local development only.
+# In production, SET THIS to a strong random value.
+_ADMIN_SECRET = os.environ.get("SPECTRAIL_ADMIN_SECRET", "").strip()
+
+
+def _require_upload_code(request: Request) -> None:
+    """Enforce upload access code if configured. Applies to POST /jobs and /jobs/example."""
+    if _UPLOAD_CODE:
+        # Check header first (for API clients), then query param (for browser forms)
+        provided = request.headers.get("X-Upload-Code") or request.query_params.get("upload_code")
+        if provided != _UPLOAD_CODE:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid or missing upload code",
+            )
+    else:
+        # No upload code configured - open access (development only)
+        import logging
+        logging.getLogger(__name__).debug("Upload code not configured - allowing open access")
+
+
+def _require_admin_secret(request: Request) -> None:
+    """Enforce admin secret if configured. Applies to admin endpoints."""
+    if _ADMIN_SECRET:
+        provided = request.headers.get("X-Admin-Secret") or request.query_params.get("admin_secret")
+        if provided != _ADMIN_SECRET:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid or missing admin secret",
+            )
+    else:
+        # No admin secret configured - open access (development only)
+        import logging
+        logging.getLogger(__name__).debug("Admin secret not configured - allowing open access")
+
 
 def _validate_job_id(job_id: str) -> None:
     """Raise 404 if job_id is not a valid UUID string (prevents path traversal)."""
@@ -60,10 +105,30 @@ def _validate_job_id(job_id: str) -> None:
         )
 
 
-def _get_job_or_404(job_id: str) -> dict[str, Any]:
+def _verify_job_ownership(request: Request, job: dict[str, Any]) -> None:
+    """
+    Verify that the request has the correct upload code for this job.
+    
+    If the job was created with an upload code, the same code must be provided
+    to access the job. If no upload code was configured when the job was created,
+    access is allowed (backward compatibility for jobs created before this feature).
+    """
+    job_upload_code = job.get("upload_code")
+    if job_upload_code:
+        provided = request.headers.get("X-Upload-Code") or request.query_params.get("upload_code")
+        if provided != job_upload_code:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Invalid upload code for this job",
+            )
+
+
+def _get_job_or_404(job_id: str, request: Request | None = None) -> dict[str, Any]:
     """Retrieve job from store or disk, or raise 404."""
     job = JOBS_STORE.get(job_id)
     if job:
+        if request is not None:
+            _verify_job_ownership(request, job)
         return job
 
     # After a process restart, JOBS_STORE is empty but reports may persist on disk.
@@ -71,6 +136,8 @@ def _get_job_or_404(job_id: str) -> dict[str, Any]:
     data_dir = Path(os.environ.get("SPECTRAIL_DATA_DIR", "data/jobs"))
     report_path = data_dir / job_id / "report.json"
     if report_path.exists():
+        # For disk-loaded jobs, we can't verify ownership (no upload_code stored on disk).
+        # This is a known limitation for jobs created before this feature.
         return {
             "job_id": job_id,
             "stage": JobStage.COMPLETED,
@@ -78,6 +145,7 @@ def _get_job_or_404(job_id: str) -> dict[str, Any]:
             "error": None,
             "report": None,  # Will be loaded from disk by the caller
             "trace": [],
+            "upload_code": "",  # Empty means no ownership check possible
         }
 
     raise HTTPException(
@@ -116,8 +184,14 @@ def get_config() -> ConfigResponse:
 # ---------------------------------------------------------------------------
 
 @api_router.post("/jobs/example", response_model=CreateJobResponse, status_code=status.HTTP_201_CREATED)
-def create_example_job(max_investigations: int = 0) -> CreateJobResponse:
+def create_example_job(
+    request: Request,
+    max_investigations: int = 0,
+    _: None = Depends(_require_upload_code),
+) -> CreateJobResponse:
     """Run verification on the bundled orders_api fixture without requiring an upload."""
+    # Get the upload code used for this request (for job ownership)
+    upload_code = request.headers.get("X-Upload-Code") or request.query_params.get("upload_code") or ""
     repo_root = Path(__file__).resolve().parents[3]
     fixture_dir = repo_root / "examples" / "orders_api"
     req_file = fixture_dir / "requirements.md"
@@ -138,6 +212,13 @@ def create_example_job(max_investigations: int = 0) -> CreateJobResponse:
             job_id=job_id,
             repo_dir_override=fixture_dir,
             max_investigations=max_investigations,
+            upload_code=upload_code,
+        )
+    except RuntimeError as exc:
+        # Concurrency limit or other runtime error
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
         )
     except Exception:
         raise HTTPException(
@@ -154,11 +235,16 @@ def create_example_job(max_investigations: int = 0) -> CreateJobResponse:
 
 @api_router.post("/jobs", response_model=CreateJobResponse, status_code=status.HTTP_201_CREATED)
 async def create_job(
+    request: Request,
     requirements: UploadFile = File(..., description="Requirements markdown or text file"),
     repo_zip: UploadFile = File(..., description="ZIP archive containing Python project"),
     max_investigations: int = 0,
+    _: None = Depends(_require_upload_code),
 ) -> CreateJobResponse:
     """Submit a requirements file and project ZIP archive for verification."""
+    # Get the upload code used for this request (for job ownership)
+    upload_code = request.headers.get("X-Upload-Code") or request.query_params.get("upload_code") or ""
+
     # Validate requirements upload size
     req_bytes = await requirements.read()
     if len(req_bytes) > DEFAULT_LIMITS.max_requirements_size_bytes:
@@ -205,11 +291,18 @@ async def create_job(
             zip_bytes=zip_bytes,
             job_id=job_id,
             max_investigations=max_investigations,
+            upload_code=upload_code,
         )
     except ValueError as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Invalid input: {exc}",
+        )
+    except RuntimeError as exc:
+        # Concurrency limit or other runtime error
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
         )
     except Exception:
         raise HTTPException(
@@ -320,3 +413,44 @@ def get_latest_evaluation() -> dict[str, Any]:
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to read evaluation results",
         )
+
+
+# ---------------------------------------------------------------------------
+# Admin / Operational endpoints
+# ---------------------------------------------------------------------------
+
+@api_router.get("/admin/status")
+def get_admin_status(
+    request: Request,
+    _: None = Depends(_require_admin_secret),
+) -> dict[str, Any]:
+    """Return operational status (active jobs, disk usage, etc.). Requires admin secret if configured."""
+    from backend.app.pipeline import get_active_job_count
+    data_dir = Path(os.environ.get("SPECTRAIL_DATA_DIR", "data/jobs"))
+    total_jobs = 0
+    disk_usage_bytes = 0
+    if data_dir.exists():
+        for job_dir in data_dir.iterdir():
+            if job_dir.is_dir() and not job_dir.name.startswith("."):
+                total_jobs += 1
+                for f in job_dir.rglob("*"):
+                    if f.is_file():
+                        disk_usage_bytes += f.stat().st_size
+    return {
+        "active_jobs": get_active_job_count(),
+        "total_job_dirs": total_jobs,
+        "disk_usage_bytes": disk_usage_bytes,
+        "disk_usage_mb": round(disk_usage_bytes / (1024 * 1024), 2),
+        "max_concurrent_jobs": _MAX_CONCURRENT_JOBS,
+        "job_ttl_seconds": _JOB_TTL_SECONDS,
+    }
+
+
+@api_router.post("/admin/cleanup")
+def trigger_cleanup(
+    request: Request,
+    _: None = Depends(_require_admin_secret),
+) -> dict[str, Any]:
+    """Manually trigger cleanup of expired job directories. Requires admin secret if configured."""
+    cleaned = cleanup_expired_jobs()
+    return {"cleaned": cleaned, "message": f"Cleaned up {cleaned} expired job directories"}

@@ -15,7 +15,7 @@
       "failing_file": null,
       "failing_line": null,
       "message_tail": null,
-      "duration": 0.0027
+      "duration": 0.0025
     },
     {
       "nodeid": "tests/test_orders.py::test_ship_unpaid_order_fails",
@@ -37,7 +37,7 @@
       "failing_file": null,
       "failing_line": null,
       "message_tail": null,
-      "duration": 0.0011
+      "duration": 0.0012
     },
     {
       "nodeid": "tests/test_orders.py::test_get_missing_order_returns_404",
@@ -48,7 +48,7 @@
       "failing_file": null,
       "failing_line": null,
       "message_tail": null,
-      "duration": 0.0012
+      "duration": 0.0013
     },
     {
       "nodeid": "tests/test_orders.py::test_ship_paid_order_returns_200",

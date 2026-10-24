@@ -28,7 +28,11 @@ from __future__ import annotations
 
 import datetime
 import json
+import logging
 import os
+import shutil
+import threading
+import time
 import uuid
 from pathlib import Path
 from typing import Any
@@ -54,6 +58,28 @@ JOBS_STORE: dict[str, dict[str, Any]] = {}
 # Compiled graph singleton (built once per process)
 _GRAPH = None
 
+# Job TTL configuration (seconds) - default 24 hours
+_JOB_TTL_SECONDS = int(os.environ.get("SPECTRAIL_JOB_TTL_SECONDS", "86400"))
+# Max concurrent jobs - default 10
+_MAX_CONCURRENT_JOBS = int(os.environ.get("SPECTRAIL_MAX_CONCURRENT_JOBS", "10"))
+# Cleanup interval (seconds) - default 1 hour
+_CLEANUP_INTERVAL_SECONDS = int(os.environ.get("SPECTRAIL_CLEANUP_INTERVAL_SECONDS", "3600"))
+
+# Validate TTL values at startup
+if _JOB_TTL_SECONDS <= 0:
+    _JOB_TTL_SECONDS = 86400  # Fallback to 24 hours
+if _CLEANUP_INTERVAL_SECONDS <= 0:
+    _CLEANUP_INTERVAL_SECONDS = 3600  # Fallback to 1 hour
+
+# Concurrency control lock
+_concurrency_lock = threading.Lock()
+# Active job count including reserved slots (for atomic check-and-reserve)
+_active_job_count = 0
+
+# Background cleanup thread
+_cleanup_thread: threading.Thread | None = None
+_cleanup_stop_event = threading.Event()
+
 
 def _get_graph():
     """Lazily build and cache the compiled LangGraph pipeline."""
@@ -61,6 +87,128 @@ def _get_graph():
     if _GRAPH is None:
         _GRAPH = build_graph()
     return _GRAPH
+
+
+def _start_cleanup_task() -> None:
+    """Start the background job cleanup thread."""
+    global _cleanup_thread
+    if _cleanup_thread is not None and _cleanup_thread.is_alive():
+        return
+    _cleanup_stop_event.clear()
+    _cleanup_thread = threading.Thread(target=_cleanup_loop, daemon=True)
+    _cleanup_thread.start()
+
+
+def _cleanup_loop() -> None:
+    """Background loop to clean up expired job directories."""
+    logger = logging.getLogger(__name__)
+    while not _cleanup_stop_event.is_set():
+        try:
+            cleanup_expired_jobs()
+        except Exception as exc:
+            logger.error("Cleanup loop error: %s", exc)
+        _cleanup_stop_event.wait(_CLEANUP_INTERVAL_SECONDS)
+
+
+def stop_cleanup_task() -> None:
+    """Stop the background cleanup thread."""
+    _cleanup_stop_event.set()
+    global _cleanup_thread
+    if _cleanup_thread is not None:
+        _cleanup_thread.join(timeout=5.0)
+        _cleanup_thread = None
+
+
+def cleanup_expired_jobs(data_dir: Path | None = None) -> int:
+    """
+    Remove job directories older than JOB_TTL_SECONDS.
+    
+    Only removes jobs that are in COMPLETED or FAILED state (not active).
+    Uses job start_time from JOBS_STORE or directory mtime as fallback.
+    
+    Returns the number of jobs cleaned up.
+    """
+    data_dir = data_dir or Path(os.environ.get("SPECTRAIL_DATA_DIR", "data/jobs"))
+    if not data_dir.exists():
+        return 0
+
+    cutoff = time.time() - _JOB_TTL_SECONDS
+    cleaned = 0
+
+    for job_dir in data_dir.iterdir():
+        if not job_dir.is_dir():
+            continue
+        # Skip hidden files like .daily_token_cap.json
+        if job_dir.name.startswith("."):
+            continue
+        
+        job_id = job_dir.name
+        
+        # Check if job is active in memory
+        job_info = JOBS_STORE.get(job_id)
+        if job_info is not None:
+            stage = job_info.get("stage")
+            # Never delete active jobs
+            if stage not in (JobStage.COMPLETED, JobStage.FAILED):
+                continue
+            # Use start_time if available, else mtime
+            job_time = job_info.get("start_time", job_dir.stat().st_mtime)
+        else:
+            # Not in memory - use directory mtime
+            try:
+                job_time = job_dir.stat().st_mtime
+            except OSError:
+                continue
+        
+        if job_time < cutoff:
+            try:
+                shutil.rmtree(job_dir, ignore_errors=False)
+                cleaned += 1
+                # Also remove from in-memory store if present
+                JOBS_STORE.pop(job_id, None)
+            except Exception as exc:
+                # Log but don't fail the entire cleanup
+                import logging
+                logging.getLogger(__name__).warning(
+                    "Failed to clean up job directory %s: %s", job_id, exc
+                )
+
+    return cleaned
+
+
+def get_active_job_count() -> int:
+    """Return the number of currently active (non-completed/failed) jobs."""
+    with _concurrency_lock:
+        return _active_job_count
+
+
+def can_accept_new_job() -> tuple[bool, str | None]:
+    """Check if a new job can be accepted based on concurrency limits."""
+    with _concurrency_lock:
+        if _active_job_count >= _MAX_CONCURRENT_JOBS:
+            return False, f"Maximum concurrent jobs ({_MAX_CONCURRENT_JOBS}) reached"
+        return True, None
+
+
+def _reserve_job_slot() -> bool:
+    """
+    Atomically check and reserve a job slot.
+    
+    Returns True if slot was reserved, False if at capacity.
+    """
+    with _concurrency_lock:
+        global _active_job_count
+        if _active_job_count >= _MAX_CONCURRENT_JOBS:
+            return False
+        _active_job_count += 1
+        return True
+
+
+def _release_job_slot() -> None:
+    """Release a reserved job slot."""
+    with _concurrency_lock:
+        global _active_job_count
+        _active_job_count = max(0, _active_job_count - 1)
 
 
 def run_verification_pipeline(
@@ -75,6 +223,7 @@ def run_verification_pipeline(
     trusted_hashes: set[str] | None = None,
     requirements: list[Requirement] | None = None,
     max_investigations: int = 0,
+    upload_code: str | None = None,
 ) -> Report:
     """
     Execute the end-to-end verification pipeline via LangGraph and return the Report.
@@ -102,7 +251,15 @@ def run_verification_pipeline(
     Raises:
         ValueError: If neither zip_bytes nor repo_dir_override is provided,
                     or if requirements_text is missing when requirements is None.
+        RuntimeError: If maximum concurrent jobs limit is reached.
     """
+    # Atomically check and reserve a job slot
+    if not _reserve_job_slot():
+        raise RuntimeError(f"Maximum concurrent jobs ({_MAX_CONCURRENT_JOBS}) reached")
+
+    # Start background cleanup task on first job
+    _start_cleanup_task()
+
     job_id = job_id or str(uuid.uuid4())
     exec_mode = exec_mode or get_configured_exec_mode()
     data_dir = data_dir or Path(os.environ.get("SPECTRAIL_DATA_DIR", "data/jobs"))
@@ -110,12 +267,15 @@ def run_verification_pipeline(
     job_dir.mkdir(parents=True, exist_ok=True)
 
     # Register job in memory store with initial state
+    job_start_time = time.time()
     JOBS_STORE[job_id] = {
         "stage": JobStage.INDEXING,
         "progress": 0.05,
         "error": None,
         "report": None,
         "trace": [],
+        "start_time": job_start_time,
+        "upload_code": upload_code,
     }
 
     trace_writer = TraceWriter(job_dir)
@@ -130,8 +290,10 @@ def run_verification_pipeline(
 
     # Validate inputs before graph invocation
     if repo_dir_override is None and not zip_bytes:
+        _release_job_slot()
         raise ValueError("Either zip_bytes or repo_dir_override must be provided")
     if requirements is None and (requirements_text is None or not requirements_text.strip()):
+        _release_job_slot()
         raise ValueError("Either requirements or requirements_text must be provided")
 
     # Parse requirements eagerly (ingest node will use these as fallback)
@@ -194,6 +356,7 @@ def run_verification_pipeline(
         JOBS_STORE[job_id]["stage"] = JobStage.FAILED
         JOBS_STORE[job_id]["error"] = error_msg
         trace_writer.emit("graph_error", stage="pipeline", error=error_msg)
+        _release_job_slot()
         raise
 
     # --- Extract and persist trace events ---
@@ -233,12 +396,14 @@ def run_verification_pipeline(
             failed_stage=failed_stage,
             error_count=len(errors),
         )
+        _release_job_slot()
         return report
 
     # Edge case: graph completed but no report (finalize_partial itself failed)
     JOBS_STORE[job_id]["stage"] = JobStage.FAILED
     JOBS_STORE[job_id]["error"] = "Pipeline produced no report (check trace for details)"
     trace_writer.emit("job_end", stage="pipeline", outcome="no_report")
+    _release_job_slot()
     raise RuntimeError("Pipeline completed but produced no report — check trace")
 
 

@@ -93,7 +93,14 @@ sudo cp deploy/env.production.example /etc/spectrail/spectrail.env
 sudo chmod 600 /etc/spectrail/spectrail.env
 sudo chown spectrail:spectrail /etc/spectrail/spectrail.env
 
-# Edit with your real Nebius API key
+# Edit with your real Nebius API key and configure security settings:
+# - NEBIUS_API_KEY (required)
+# - SPECTRAIL_UPLOAD_CODE (recommended for public demos)
+# - SPECTRAIL_ADMIN_SECRET (recommended for production)
+# - SPECTRAIL_DAILY_TOKENS_CAP (optional daily token budget)
+# - SPECTRAIL_MAX_CONCURRENT_JOBS (optional, default 10)
+# - SPECTRAIL_JOB_TTL_SECONDS (optional, default 86400)
+# - SPECTRAIL_CLEANUP_INTERVAL_SECONDS (optional, default 3600)
 sudo nano /etc/spectrail/spectrail.env
 ```
 
@@ -140,9 +147,16 @@ Run these tests directly against the hosted production URL (`https://yourdomain.
    ```
 
 4. **Security Bounds Verification**:
-   - Oversized payload (> 8MB) is rejected with `HTTP 413`.
-   - Path traversal ZIP is rejected with `HTTP 400 Bad Request`.
-   - Sandbox runner container executes with `--network none`, `--cap-drop ALL`, and `--read-only`.
+    - Oversized payload (> 10MB) is rejected with `HTTP 413`.
+    - Path traversal ZIP is rejected with `HTTP 400 Bad Request`.
+    - Sandbox runner container executes with `--network none`, `--cap-drop ALL`, and `--read-only`.
+    - Admin endpoints require `X-Admin-Secret` header if `SPECTRAIL_ADMIN_SECRET` is configured.
+    - Upload endpoints require `X-Upload-Code` header if `SPECTRAIL_UPLOAD_CODE` is configured.
+    - Daily token budget enforced if `SPECTRAIL_DAILY_TOKENS_CAP` is set.
+    - Concurrent job limit enforced via `SPECTRAIL_MAX_CONCURRENT_JOBS`.
+    - Job TTL cleanup via `SPECTRAIL_JOB_TTL_SECONDS` and `SPECTRAIL_CLEANUP_INTERVAL_SECONDS`.
+
+---
 
 ---
 
@@ -151,3 +165,9 @@ Run these tests directly against the hosted production URL (`https://yourdomain.
 - **Key Hygiene**: `NEBIUS_API_KEY` exists exclusively in `/etc/spectrail/spectrail.env` (`chmod 600`). It is never logged, printed, returned in responses, or placed in git.
 - **Single Process**: FastAPI serves the built frontend (`dist/`) directly, eliminating CORS configuration and reducing resource consumption.
 - **Sandbox Fail-Closed**: If `SPECTRAIL_EXEC_MODE=docker` is set but Docker is unavailable (binary missing or daemon unreachable), tests are not executed. The API reports `exec_mode: "docker"` with a clear diagnostic, and test-dependent requirements are marked `Unverified` (`UNV_EXECUTION_UNAVAILABLE`). There is no silent fallback to host execution. Ensure Docker is installed and the `spectrail-runner:py312` image is built before deploying in Docker mode.
+- **Admin Access Control**: `/admin/status` and `/admin/cleanup` require `SPECTRAIL_ADMIN_SECRET` (via `X-Admin-Secret` header). Never reuse `SPECTRAIL_UPLOAD_CODE` for admin access.
+- **Upload Access Control**: `/api/jobs` and `/api/jobs/example` require `SPECTRAIL_UPLOAD_CODE` (via `X-Upload-Code` header) when configured.
+- **Daily Token Budget**: Global daily token cap (`SPECTRAIL_DAILY_TOKENS_CAP`) is enforced atomically across concurrent jobs via file locking. Persisted to disk to survive restarts.
+- **Concurrency Limit**: `SPECTRAIL_MAX_CONCURRENT_JOBS` enforced atomically with a lock; check-and-reserve is a single operation.
+- **Request Size Limit**: 10 MB enforced at both Caddy (10MB) and FastAPI middleware (handles chunked encoding).
+- **Job TTL Cleanup**: Expired job directories cleaned up by background thread (`SPECTRAIL_CLEANUP_INTERVAL_SECONDS`), never deletes active jobs, integrated with FastAPI lifespan.
