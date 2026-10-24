@@ -255,4 +255,5 @@ class ConfigResponse(BaseModel):
     exec_mode: str
     limits: JobLimits
     model_id: str | None = None
+    base_url: str | None = None
     version: str = "0.2.0"

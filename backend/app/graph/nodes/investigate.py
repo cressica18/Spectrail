@@ -32,7 +32,7 @@ import logging
 import re
 from enum import Enum
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -524,6 +524,7 @@ def node_investigate(state: dict[str, Any]) -> dict[str, Any]:
         candidate_sets: dict[str, CandidateSet] = state.get("candidate_sets") or {}
         validated_links: list = state.get("validated_links") or []
         limits: JobLimits = state.get("limits") or JobLimits()
+        budget: Optional[Budget] = state.get("budget")
         max_investigations: int = state.get("max_investigations", 0)
         iteration: int = state.get("investigation_iteration", 0)
         seen_request_hashes: set[str] = set(state.get("seen_request_hashes") or [])
@@ -614,6 +615,7 @@ def node_investigate(state: dict[str, Any]) -> dict[str, Any]:
                 user=prompt,
                 prompt_version=V_INVESTIGATE,
                 stage="investigate",
+                budget=budget,
                 trace_events=trace_events,
             )
         except LLMBudgetError as exc:

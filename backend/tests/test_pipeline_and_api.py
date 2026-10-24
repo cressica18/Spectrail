@@ -98,6 +98,32 @@ def test_api_config() -> None:
     assert data["version"] == "0.2.0"
 
 
+def test_api_config_reports_base_url() -> None:
+    """The /api/config endpoint reports the Nebius base URL (non-secret)."""
+    resp = client.get("/api/config")
+    assert resp.status_code == 200
+    data = resp.json()
+    assert "base_url" in data
+    assert data["base_url"] == "https://api.tokenfactory.nebius.com/v1/"
+
+
+def test_api_config_reports_model_id() -> None:
+    """The /api/config endpoint reports the configured Nebius model ID."""
+    resp = client.get("/api/config")
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["model_id"] == "nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B"
+
+
+def test_api_config_does_not_expose_api_key() -> None:
+    """The /api/config endpoint never exposes the NEBIUS_API_KEY secret."""
+    resp = client.get("/api/config")
+    assert resp.status_code == 200
+    data = resp.json()
+    assert "api_key" not in data
+    assert "NEBIUS_API_KEY" not in str(data)
+
+
 def test_api_jobs_example_and_report() -> None:
     # 1. Create example job
     create_resp = client.post("/api/jobs/example")

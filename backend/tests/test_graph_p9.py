@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -508,6 +508,327 @@ def test_investigate_flat_args_rejected():
     accepted = [e for e in result["trace_events"] if e.get("type") == "request_fulfilled"]
     assert len(accepted) == 0
     assert result["investigation_termination_reason"] == "stalled"
+
+
+# ---------------------------------------------------------------------------
+# Regression: investigation fulfillment returns zero new evidence in no-tests repos
+# ---------------------------------------------------------------------------
+
+def test_investigate_search_zero_when_no_tests():
+    """Search with kind='test' on an index with symbols but no tests returns zero candidates."""
+    index = RepositoryIndex()
+    index.items["S:app.py::bar"] = EvidenceItem(
+        id="S:app.py::bar",
+        kind=EvidenceKind.SYMBOL,
+        path="app.py",
+        qualname="bar",
+        start_line=1,
+        end_line=2,
+        content="def bar():\n    return 1\n",
+    )
+    state = _base_state(max_investigations=2, iteration=0)
+    state["index"] = index
+    state["seen_evidence_ids"] = ["S:app.py::bar"]
+    response = {
+        "requests": [{"type": "search", "args": {"query": "discount", "kind": "test"}}]
+    }
+    with patch(
+        "backend.app.graph.nodes.investigate.complete_json",
+        return_value=response,
+    ):
+        result = node_investigate(state)
+    invalid = [e for e in result["trace_events"] if e.get("type") == "request_invalid"]
+    assert len(invalid) == 0
+    fulfilled = [e for e in result["trace_events"] if e.get("type") == "request_fulfilled"]
+    assert len(fulfilled) == 1
+    assert fulfilled[0]["new_evidence_ids"] == []
+    assert result["investigation_termination_reason"] is None
+
+
+def test_investigate_tests_referencing_zero_when_no_tests():
+    """tests_referencing a valid symbol in a repo with no tests returns zero results."""
+    index = RepositoryIndex()
+    index.items["S:app.py::bar"] = EvidenceItem(
+        id="S:app.py::bar",
+        kind=EvidenceKind.SYMBOL,
+        path="app.py",
+        qualname="bar",
+        start_line=1,
+        end_line=2,
+        content="def bar():\n    return 1\n",
+    )
+    state = _base_state(max_investigations=2, iteration=0)
+    state["index"] = index
+    state["seen_evidence_ids"] = []
+    response = {
+        "requests": [
+            {"type": "tests_referencing", "args": {"symbol_id": "S:app.py::bar"}}
+        ]
+    }
+    with patch(
+        "backend.app.graph.nodes.investigate.complete_json",
+        return_value=response,
+    ):
+        result = node_investigate(state)
+    invalid = [e for e in result["trace_events"] if e.get("type") == "request_invalid"]
+    assert len(invalid) == 0
+    fulfilled = [e for e in result["trace_events"] if e.get("type") == "request_fulfilled"]
+    assert len(fulfilled) == 1
+    assert fulfilled[0]["new_evidence_ids"] == []
+    assert fulfilled[0]["detail"] == "Found 0 test(s) referencing symbol 'S:app.py::bar'."
+
+
+def test_investigate_list_file_zero_when_all_symbols_seen():
+    """list_file returns zero NEW symbols when all symbols are already in seen_evidence_ids."""
+    index = RepositoryIndex()
+    index.items["F:app.py"] = EvidenceItem(
+        id="F:app.py",
+        kind=EvidenceKind.FILE,
+        path="app.py",
+        qualname=None,
+        start_line=1,
+        end_line=17,
+        content="def apply_discount(amount, tier):\n    return amount\n",
+    )
+    index.items["S:app.py::bar"] = EvidenceItem(
+        id="S:app.py::bar",
+        kind=EvidenceKind.SYMBOL,
+        path="app.py",
+        qualname="bar",
+        start_line=1,
+        end_line=2,
+        content="def bar():\n    return 1\n",
+    )
+    state = _base_state(max_investigations=2, iteration=0)
+    state["index"] = index
+    state["seen_evidence_ids"] = ["S:app.py::bar"]
+    response = {
+        "requests": [{"type": "list_file", "args": {"file_id": "F:app.py"}}]
+    }
+    with patch(
+        "backend.app.graph.nodes.investigate.complete_json",
+        return_value=response,
+    ):
+        result = node_investigate(state)
+    invalid = [e for e in result["trace_events"] if e.get("type") == "request_invalid"]
+    assert len(invalid) == 0
+    fulfilled = [e for e in result["trace_events"] if e.get("type") == "request_fulfilled"]
+    assert len(fulfilled) == 1
+    assert fulfilled[0]["new_evidence_ids"] == []
+    assert fulfilled[0]["detail"].startswith("File 'app.py': 0 symbol(s)")
+
+
+def test_investigate_requests_made_vs_accepted():
+    """requests_made counts schema-valid requests; requests_accepted counts only accepted ones."""
+    req_dup = InvestigationRequest(
+        type=InvestigationRequestType.SEARCH,
+        args={"query": "dup test", "kind": "test"},
+    )
+    state = _base_state(max_investigations=2, iteration=0)
+    state["seen_request_hashes"] = [req_dup.request_hash()]
+    response = {
+        "requests": [
+            {"type": "search", "args": {"query": "dup test", "kind": "test"}},
+            {"type": "search", "args": {"query": "dup test", "kind": "test"}},
+            {"type": "tests_referencing", "args": {"symbol_id": "S:app.py::bar"}},
+        ]
+    }
+    with patch(
+        "backend.app.graph.nodes.investigate.complete_json",
+        return_value=response,
+    ):
+        result = node_investigate(state)
+    invalid = [e for e in result["trace_events"] if e.get("type") == "request_invalid"]
+    assert len(invalid) == 0
+    node_end = [
+        e
+        for e in result["trace_events"]
+        if e.get("type") == "node_end" and e.get("stage") == "investigate"
+    ]
+    assert len(node_end) == 1
+    assert node_end[0]["requests_made"] == 3
+    assert node_end[0]["requests_accepted"] == 1
+    duplicates = [
+        e for e in result["trace_events"] if e.get("reason_code") == "DUPLICATE_REQUEST"
+    ]
+    assert len(duplicates) == 2
+
+
+# ---------------------------------------------------------------------------
+# Regression: investigation loop on a repository containing real tests (G01)
+# ---------------------------------------------------------------------------
+
+def test_investigation_on_repo_with_tests(tmp_path: Path):
+    """Investigation loop on G01 (repo with real test files) with max_investigations=2.
+
+    Exercises real repository indexing, retrieval, investigation request
+    validation/fulfillment, evidence validation, and deterministic status
+    computation. complete_json is mocked so zero live API calls are made.
+    """
+    from backend.app.llm.prompts import V_EXTRACT, V_INVESTIGATE
+
+    G01_DIR = REPO_ROOT / "eval" / "cases" / "G01"
+    req_text = (G01_DIR / "requirements.md").read_text(encoding="utf-8")
+
+    extraction_response = {
+        "requirements": [
+            {
+                "id": "REQ-001",
+                "title": "Order Creation",
+                "text": "The system must allow clients to create new orders with valid item details.",
+                "ambiguity_blocked": False,
+                "ambiguity_note": None,
+                "conditions": [
+                    {
+                        "id": "REQ-001.C1",
+                        "description": "POST /orders creates an order and returns HTTP 201 Created.",
+                        "source_phrase": "POST `/orders` with a non-empty item name, positive quantity, and positive unit price must create an order with status `created` and return HTTP 201 Created.",
+                        "non_verifiable": False,
+                        "ambiguity_note": None,
+                    },
+                    {
+                        "id": "REQ-001.C2",
+                        "description": "The response includes total_price calculated as quantity * unit_price.",
+                        "source_phrase": "The response must include `total_price` calculated accurately as `quantity * unit_price`.",
+                        "non_verifiable": False,
+                        "ambiguity_note": None,
+                    },
+                ],
+            },
+            {
+                "id": "REQ-002",
+                "title": "Unpaid Order Shipping Rejection",
+                "text": "The system must ensure that only paid orders can be shipped.",
+                "ambiguity_blocked": False,
+                "ambiguity_note": None,
+                "conditions": [
+                    {
+                        "id": "REQ-002.C1",
+                        "description": "Shipping an unpaid order returns HTTP 400.",
+                        "source_phrase": "POST `/orders/{order_id}/ship` for an unpaid order must be rejected with HTTP 400 Bad Request and detail `Order must be paid before shipping`.",
+                        "non_verifiable": False,
+                        "ambiguity_note": None,
+                    },
+                ],
+            },
+            {
+                "id": "REQ-003",
+                "title": "Quantity Validation",
+                "text": "The system must validate order quantities upon creation.",
+                "ambiguity_blocked": False,
+                "ambiguity_note": None,
+                "conditions": [
+                    {
+                        "id": "REQ-003.C1",
+                        "description": "POST /orders with quantity less than or equal to 0 returns HTTP 422.",
+                        "source_phrase": "POST `/orders` with quantity less than or equal to 0 must be rejected with HTTP 422 Unprocessable Entity.",
+                        "non_verifiable": False,
+                        "ambiguity_note": None,
+                    },
+                ],
+            },
+            {
+                "id": "REQ-004",
+                "title": "Missing Order Handling",
+                "text": "The system must handle queries for non-existent orders cleanly.",
+                "ambiguity_blocked": False,
+                "ambiguity_note": None,
+                "conditions": [
+                    {
+                        "id": "REQ-004.C1",
+                        "description": "GET /orders/{order_id} with unknown order_id returns HTTP 404.",
+                        "source_phrase": "GET `/orders/{order_id}` with an unknown `order_id` must return HTTP 404 Not Found with detail `Order not found`.",
+                        "non_verifiable": False,
+                        "ambiguity_note": None,
+                    },
+                ],
+            },
+            {
+                "id": "REQ-005",
+                "title": "Shipping Audit Logging",
+                "text": "The system must maintain an audit trail for fulfillment events.",
+                "ambiguity_blocked": False,
+                "ambiguity_note": None,
+                "conditions": [
+                    {
+                        "id": "REQ-005.C1",
+                        "description": "When an order is shipped, an audit log record is stored.",
+                        "source_phrase": "When an order is shipped, an audit log record must be stored with event `order_shipped` and the associated `order_id`.",
+                        "non_verifiable": False,
+                        "ambiguity_note": None,
+                    },
+                ],
+            },
+            {
+                "id": "REQ-006",
+                "title": "System Responsiveness",
+                "text": "The system must maintain performance and handle loads gracefully.",
+                "ambiguity_blocked": True,
+                "ambiguity_note": "Responsiveness and concurrent load handling are subjective.",
+                "conditions": [
+                    {
+                        "id": "REQ-006.C1",
+                        "description": "The service should respond quickly under peak conditions.",
+                        "source_phrase": "The service should respond quickly and handle concurrent requests gracefully under peak conditions.",
+                        "non_verifiable": True,
+                        "ambiguity_note": "The terms 'quickly' and 'handle concurrent requests gracefully' are subjective and not measurable.",
+                    },
+                ],
+            },
+        ]
+    }
+
+    investigation_response = {
+        "requests": [
+            {"type": "tests_referencing", "args": {"symbol_id": "S:app.py::ship_order"}},
+            {"type": "search", "args": {"query": "audit log shipped order_id", "kind": "test"}},
+        ]
+    }
+
+    def mock_complete_json(system, user, prompt_version, **kwargs):
+        if prompt_version == V_EXTRACT:
+            return extraction_response
+        if prompt_version == V_INVESTIGATE:
+            return investigation_response
+        return {"requests": []}
+
+    mock = MagicMock(side_effect=mock_complete_json)
+    with patch(
+        "backend.app.graph.nodes.extract.complete_json", mock
+    ), patch(
+        "backend.app.graph.nodes.investigate.complete_json", mock
+    ):
+        report = run_verification_pipeline(
+            requirements_text=req_text,
+            zip_bytes=None,
+            repo_dir_override=G01_DIR / "repo",
+            exec_mode=ExecutionMode.TRUSTED_ONLY,
+            data_dir=tmp_path / "data",
+            max_investigations=2,
+            job_id="g01-investigation-regression",
+        )
+
+    # Final statuses match deterministic G01 baseline (investigation does not fabricate evidence)
+    assert report.summary.total_requirements == 6
+    assert report.summary.verified_count == 3
+    assert report.summary.failed_count == 1
+    assert report.summary.unverified_count == 2
+
+    req_map = {r.req_id: r for r in report.requirements}
+    assert req_map["REQ-001"].status == RequirementStatus.VERIFIED
+    assert req_map["REQ-002"].status == RequirementStatus.FAILED
+    assert req_map["REQ-003"].status == RequirementStatus.VERIFIED
+    assert req_map["REQ-004"].status == RequirementStatus.VERIFIED
+    assert req_map["REQ-005"].status == RequirementStatus.UNVERIFIED
+    assert req_map["REQ-006"].status == RequirementStatus.UNVERIFIED
+
+    # Investigation node was reached (max_investigations=2 > 0, unresolved conditions exist)
+    assert report.investigation_termination_reason is not None
+    assert report.investigation_termination_reason != "baseline_no_investigations"
+
+    # Valid nested args accepted — no schema_validation_failed events
+    assert report.investigation_requests_invalid == 0
+    assert report.investigation_requests_accepted >= 1
 
 
 # ---------------------------------------------------------------------------

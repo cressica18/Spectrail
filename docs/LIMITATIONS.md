@@ -11,8 +11,8 @@ This document details the known limitations, edge cases, and residual risks in S
 - **Dynamic Assertions**: Assertions constructed dynamically via helper functions or custom assertion libraries that do not produce standard Python `ast.Assert` or `pytest.raises` nodes in the test function itself are not mapped as direct covering assertions. They remain `UNV_NO_COVERING_TEST`.
 
 ### 1.2 Sandbox Execution Modes
-- **Docker Mode**: Provides process and network isolation. However, Docker requires root or socket permissions on the host system.
-- **`trusted_only` Mode**: When Docker is unavailable, SpecTrail falls back to running tests in an isolated subprocess under the current user. This mode must only be used on trusted repositories (such as the bundled examples and benchmark cases). It is clearly flagged in the UI and API config.
+- **Docker Mode**: Provides process and network isolation. When `SPECTRAIL_EXEC_MODE=docker` is set but Docker is unavailable (binary missing or daemon unreachable), SpecTrail fails closed: tests are not executed, the API reports `exec_mode: "docker"` with a clear diagnostic, and test-dependent requirements are honestly marked `Unverified` (`UNV_EXECUTION_UNAVAILABLE`). There is no silent fallback to host execution.
+- **`trusted_only` Mode**: Host subprocess execution permitted ONLY for verified bundled examples and benchmark cases. Requires Docker to be unavailable or `SPECTRAIL_EXEC_MODE=trusted_only` explicitly. Repository tree hash is checked against a hard-coded allowlist; arbitrary uploaded repositories are refused. It is clearly flagged in the UI and API config.
 - **`disabled` Mode**: When execution is disabled, all requirements with covering tests are honestly marked `Unverified` (`UNV_EXECUTION_DISABLED`).
 
 ### 1.3 LLM Capabilities & Hallucination Resistance

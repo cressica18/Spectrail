@@ -236,6 +236,7 @@ export interface ConfigResponse {
   exec_mode: string
   limits: JobLimits
   model_id: string | null
+  base_url: string | null
   version: string
 }
 

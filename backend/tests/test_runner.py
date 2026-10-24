@@ -12,6 +12,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from backend.app.sandbox.modes import ExecutionMode
 from backend.app.sandbox.runner import parse_results_json, run_tests
 from backend.app.schemas import TestOutcome
@@ -132,3 +134,83 @@ def test_runner_mode_trusted_only_executes_bundled_orders_api(tmp_path: Path) ->
     assert "test_ship_unpaid_order_fails" in failing_item.nodeid
     assert failing_item.is_assertion_failure
     assert failing_item.failing_line is not None
+
+
+# ---------------------------------------------------------------------------
+# Execution mode selection (fail-closed when Docker explicitly requested but unavailable)
+# ---------------------------------------------------------------------------
+
+def test_mode_docker_explicit_returns_docker_when_available(monkeypatch: pytest.MonkeyPatch):
+    """Explicit docker with Docker available returns DOCKER."""
+    monkeypatch.setenv("SPECTRAIL_EXEC_MODE", "docker")
+    monkeypatch.setattr(
+        "backend.app.sandbox.modes.is_docker_available", lambda: True
+    )
+    from backend.app.sandbox.modes import get_configured_exec_mode
+    assert get_configured_exec_mode() == ExecutionMode.DOCKER
+
+
+def test_mode_docker_explicit_returns_docker_when_unavailable(monkeypatch: pytest.MonkeyPatch):
+    """Explicit docker with Docker unavailable returns DOCKER (fail-closed), NOT trusted_only."""
+    monkeypatch.setenv("SPECTRAIL_EXEC_MODE", "docker")
+    monkeypatch.setattr(
+        "backend.app.sandbox.modes.is_docker_available", lambda: False
+    )
+    from backend.app.sandbox.modes import get_configured_exec_mode
+    assert get_configured_exec_mode() == ExecutionMode.DOCKER
+
+
+def test_mode_docker_explicit_never_falls_back_to_trusted_only(monkeypatch: pytest.MonkeyPatch):
+    """Docker requested but unavailable must never silently become trusted_only."""
+    monkeypatch.setenv("SPECTRAIL_EXEC_MODE", "docker")
+    monkeypatch.setattr(
+        "backend.app.sandbox.modes.is_docker_available", lambda: False
+    )
+    from backend.app.sandbox.modes import get_configured_exec_mode
+    mode = get_configured_exec_mode()
+    assert mode != ExecutionMode.TRUSTED_ONLY
+    assert mode == ExecutionMode.DOCKER
+
+
+def test_mode_trusted_only_unaffected(monkeypatch: pytest.MonkeyPatch):
+    """Explicit trusted_only still returns trusted_only regardless of Docker."""
+    monkeypatch.setenv("SPECTRAIL_EXEC_MODE", "trusted_only")
+    monkeypatch.setattr(
+        "backend.app.sandbox.modes.is_docker_available", lambda: True
+    )
+    from backend.app.sandbox.modes import get_configured_exec_mode
+    assert get_configured_exec_mode() == ExecutionMode.TRUSTED_ONLY
+
+
+def test_mode_disabled_unaffected(monkeypatch: pytest.MonkeyPatch):
+    """Explicit disabled still returns disabled regardless of Docker."""
+    monkeypatch.setenv("SPECTRAIL_EXEC_MODE", "disabled")
+    monkeypatch.setattr(
+        "backend.app.sandbox.modes.is_docker_available", lambda: True
+    )
+    from backend.app.sandbox.modes import get_configured_exec_mode
+    assert get_configured_exec_mode() == ExecutionMode.DISABLED
+
+
+def test_mode_auto_select_unavailable_falls_back_to_trusted_only(monkeypatch: pytest.MonkeyPatch):
+    """Auto-selection (unset env) with Docker unavailable still falls back to trusted_only."""
+    monkeypatch.delenv("SPECTRAIL_EXEC_MODE", raising=False)
+    monkeypatch.setattr(
+        "backend.app.sandbox.modes.is_docker_available", lambda: False
+    )
+    from backend.app.sandbox.modes import get_configured_exec_mode
+    assert get_configured_exec_mode() == ExecutionMode.TRUSTED_ONLY
+
+
+def test_runner_docker_mode_unavailable_returns_executed_false(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """DOCKER mode with no docker binary returns executed=False with a clear diagnostic."""
+    monkeypatch.setattr("shutil.which", lambda x: None if x == "docker" else "/usr/bin/" + x)
+    results = run_tests(
+        repo_dir=ORDERS_API_DIR,
+        out_dir=tmp_path / "out",
+        mode=ExecutionMode.DOCKER,
+    )
+    assert not results.executed
+    assert results.exec_mode == "docker"
+    assert results.raw_error is not None
+    assert "docker" in results.raw_error.lower()

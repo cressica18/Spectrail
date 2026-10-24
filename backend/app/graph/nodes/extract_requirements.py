@@ -17,12 +17,13 @@ from __future__ import annotations
 
 import datetime
 import logging
-from typing import Any
+from typing import Any, Optional
 
 from backend.app.graph.nodes.extract import (
     extract_requirements as _do_extract,
     ExtractionError,
 )
+from backend.app.llm.budget import Budget
 from backend.app.schemas import Requirement
 
 logger = logging.getLogger(__name__)
@@ -49,6 +50,7 @@ def node_extract_requirements(state: dict[str, Any]) -> dict[str, Any]:
 
     requirements_text: str = state.get("requirements_text", "")
     fallback_requirements: list[Requirement] = state.get("requirements") or []
+    budget: Optional[Budget] = state.get("budget")
 
     if state.get("has_pre_extracted_requirements") and fallback_requirements:
         logger.info(
@@ -72,6 +74,7 @@ def node_extract_requirements(state: dict[str, Any]) -> dict[str, Any]:
     try:
         extracted = _do_extract(
             requirements_doc=requirements_text,
+            budget=budget,
             trace_events=trace_events,
         )
 

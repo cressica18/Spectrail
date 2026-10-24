@@ -86,10 +86,12 @@ def get_config() -> ConfigResponse:
     """Return public configuration, active execution mode, limits, and version."""
     exec_mode = get_configured_exec_mode()
     model_id = os.environ.get("NEBIUS_MODEL_ID", "nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B")
+    base_url = os.environ.get("NEBIUS_BASE_URL", "https://api.tokenfactory.nebius.com/v1/")
     return ConfigResponse(
         exec_mode=exec_mode.value,
         limits=DEFAULT_LIMITS,
         model_id=model_id,
+        base_url=base_url,
         version="0.2.0",
     )
 

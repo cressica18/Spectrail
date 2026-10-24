@@ -150,4 +150,4 @@ Run these tests directly against the hosted production URL (`https://yourdomain.
 
 - **Key Hygiene**: `NEBIUS_API_KEY` exists exclusively in `/etc/spectrail/spectrail.env` (`chmod 600`). It is never logged, printed, returned in responses, or placed in git.
 - **Single Process**: FastAPI serves the built frontend (`dist/`) directly, eliminating CORS configuration and reducing resource consumption.
-- **Sandbox Fallback**: If Docker is unavailable or non-functional, SpecTrail cleanly falls back to `trusted_only` mode and surfaces this in the UI exec-mode badge.
+- **Sandbox Fail-Closed**: If `SPECTRAIL_EXEC_MODE=docker` is set but Docker is unavailable (binary missing or daemon unreachable), tests are not executed. The API reports `exec_mode: "docker"` with a clear diagnostic, and test-dependent requirements are marked `Unverified` (`UNV_EXECUTION_UNAVAILABLE`). There is no silent fallback to host execution. Ensure Docker is installed and the `spectrail-runner:py312` image is built before deploying in Docker mode.

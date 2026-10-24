@@ -35,6 +35,7 @@ from typing import Any
 
 from backend.app.graph.build import build_graph
 from backend.app.ingest.requirements_parser import parse_requirements
+from backend.app.llm.budget import make_budget_from_limits
 from backend.app.limits import JobLimits, DEFAULT_LIMITS
 from backend.app.retrieval.linker import link_requirements_to_evidence, validate_proposed_claim
 from backend.app.retrieval.retriever import HybridRetriever
@@ -144,6 +145,7 @@ def run_verification_pipeline(
         "job_dir": job_dir,
         "exec_mode": exec_mode,
         "limits": limits,
+        "budget": make_budget_from_limits(limits),
         "max_investigations": max_investigations,
         "requirements_text": requirements_text or "",
         "requirements": parsed_requirements or [],

@@ -46,8 +46,10 @@ def get_configured_exec_mode() -> ExecutionMode:
     if raw == "docker":
         if is_docker_available():
             return ExecutionMode.DOCKER
-        # Docker explicitly requested but unavailable -> fallback to trusted_only
-        return ExecutionMode.TRUSTED_ONLY
+        # Docker explicitly requested but unavailable — fail closed.
+        # Return DOCKER so the runner produces a clear diagnostic instead of
+        # silently falling back to host execution.
+        return ExecutionMode.DOCKER
     elif raw == "trusted_only":
         return ExecutionMode.TRUSTED_ONLY
     elif raw == "disabled":

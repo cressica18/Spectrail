@@ -32,6 +32,7 @@ describe('LandingPage', () => {
         max_results_size_bytes: 10485760,
       },
       model_id: 'test-model',
+      base_url: 'https://api.tokenfactory.nebius.com/v1/',
       version: '0.2.0',
     })
   })
