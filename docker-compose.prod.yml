@@ -1,0 +1,78 @@
+# SpecTrail Docker Compose - Production Override
+# ──────────────────────────────────────────────────────────────────────────────
+# Usage: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+# ──────────────────────────────────────────────────────────────────────────────
+
+services:
+  backend:
+    # Production: no source mounts, no reload
+    # All config via environment variables / secrets
+    environment:
+      - SPECTRAIL_PRODUCTION=1
+      - SPECTRAIL_EXEC_MODE=docker
+    # Use Docker secrets for sensitive values (see below)
+    secrets:
+      - nebius_api_key
+      - nebius_base_url
+      - nebius_model_id
+      - upload_code
+      - admin_secret
+      - ownership_hmac_secret
+    # Resource limits
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 1G
+        reservations:
+          cpus: '0.5'
+          memory: 512M
+    # Logging to stdout for container log aggregation
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "50m"
+        max-file: "5"
+
+  # ────────────────────────────────────────────────────────────────────────────
+  # Reverse proxy (Caddy) - handles HTTPS, rate limiting, request size limits
+  # ────────────────────────────────────────────────────────────────────────────
+  caddy:
+    image: caddy:2-alpine
+    container_name: spectrail-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    environment:
+      - DOMAIN=${SPECTRAIL_DOMAIN:-localhost}
+    depends_on:
+      - backend
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+secrets:
+  nebius_api_key:
+    external: true
+  nebius_base_url:
+    external: true
+  nebius_model_id:
+    external: true
+  upload_code:
+    external: true
+  admin_secret:
+    external: true
+  ownership_hmac_secret:
+    external: true
+
+volumes:
+  caddy-data:
+  caddy-config:

@@ -28,6 +28,9 @@ export function ProgressPage({ jobId, onComplete, onFailed, onReset }: Props) {
 
   const isTerminal = status ? TERMINAL_STAGES.has(status.stage) : false
 
+  // Determine if we have a pipeline error vs connection error
+  const hasPipelineError = status?.stage === 'failed' && status?.error
+
   return (
     <main id="main-content" className="min-h-screen bg-slate-950 flex flex-col">
       {/* Header */}
@@ -61,7 +64,8 @@ export function ProgressPage({ jobId, onComplete, onFailed, onReset }: Props) {
           </div>
 
           <div className="card p-6">
-            {error ? (
+            {/* Connection error (polling failed) */}
+            {error && !status ? (
               <div role="alert" className="space-y-4">
                 <div className="bg-red-900/30 border border-red-800/50 rounded-lg p-4 text-sm text-red-300">
                   <p className="font-medium mb-1">Connection error</p>
@@ -76,11 +80,29 @@ export function ProgressPage({ jobId, onComplete, onFailed, onReset }: Props) {
                 </button>
               </div>
             ) : status ? (
-              <StageProgress
-                stage={status.stage}
-                progress={status.progress}
-                error={status.error}
-              />
+              <>
+                {/* Pipeline failed — show job error via StageProgress and explicit message */}
+                {hasPipelineError && (
+                  <div role="alert" className="space-y-4 mb-4">
+                    <div className="bg-red-900/30 border border-red-800/50 rounded-lg p-4 text-sm text-red-300">
+                      <p className="font-medium mb-1">Verification failed</p>
+                      <p>{status.error}</p>
+                    </div>
+                    <button
+                      onClick={onReset}
+                      className="w-full py-2.5 px-4 bg-slate-800 hover:bg-slate-700 text-slate-300
+                        rounded-lg text-sm transition-colors"
+                    >
+                      Start over
+                    </button>
+                  </div>
+                )}
+                <StageProgress
+                  stage={status.stage}
+                  progress={status.progress}
+                  error={status.error}
+                />
+              </>
             ) : (
               <div className="flex items-center justify-center gap-3 py-8 text-slate-500 text-sm animate-pulse">
                 <span>Connecting to verification service…</span>
@@ -90,13 +112,13 @@ export function ProgressPage({ jobId, onComplete, onFailed, onReset }: Props) {
 
           {/* Polling indicator */}
           {isPolling && !isTerminal && (
-            <p className="text-center text-xs text-slate-600">
+            <p className="text-center text-xs text-slate-500">
               Polling every 1.5 s · This may take up to a minute
             </p>
           )}
 
           {/* Note about synchronous backend */}
-          <div className="text-center text-xs text-slate-700 space-y-1">
+          <div className="text-center text-xs text-slate-500 space-y-1">
             <p>The pipeline runs server-side. You can refresh this page — results are preserved.</p>
           </div>
         </div>

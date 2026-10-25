@@ -85,7 +85,7 @@ export function TraceViewer({ events, isLoading, error }: Props) {
             <path d="M2 4h10M2 7h7M2 10h5" stroke="#64748b" strokeWidth="1.2" strokeLinecap="round"/>
           </svg>
           <span className="text-sm font-medium text-slate-300">Execution Trace</span>
-          <span className="text-xs text-slate-600 font-mono bg-slate-800 px-1.5 py-0.5 rounded">
+          <span className="text-xs text-slate-500 font-mono bg-slate-800 px-1.5 py-0.5 rounded">
             {events.length} events
           </span>
         </div>
@@ -108,13 +108,13 @@ export function TraceViewer({ events, isLoading, error }: Props) {
                   aria-controls={`trace-event-${i}`}
                 >
                   {/* Timestamp */}
-                  <span className="text-xs font-mono text-slate-600 flex-shrink-0 w-20 truncate mt-0.5">
+                  <span className="text-xs font-mono text-slate-500 flex-shrink-0 w-20 truncate mt-0.5">
                     {event.ts?.slice(11, 19) ?? '?'}
                   </span>
 
                   {/* Stage badge */}
                   {event.stage && (
-                    <span className="text-xs font-mono text-slate-600 flex-shrink-0 w-24 truncate mt-0.5 hidden sm:block">
+                    <span className="text-xs font-mono text-slate-500 flex-shrink-0 w-24 truncate mt-0.5 hidden sm:block">
                       {event.stage}
                     </span>
                   )}
@@ -124,7 +124,7 @@ export function TraceViewer({ events, isLoading, error }: Props) {
                     {event.type}
                   </span>
 
-                  <span className="text-slate-700 text-xs flex-shrink-0 mt-0.5">{isSelected ? '▲' : '▼'}</span>
+                  <span className="text-slate-500 text-xs flex-shrink-0 mt-0.5">{isSelected ? '▲' : '▼'}</span>
                 </button>
               )
             })}
@@ -140,7 +140,7 @@ export function TraceViewer({ events, isLoading, error }: Props) {
               <pre className="code-block text-xs leading-5 max-h-64">
                 {JSON.stringify(sanitizeEvent(events[selectedIdx]), null, 2)}
               </pre>
-              <p className="text-xs text-slate-600 mt-2">
+              <p className="text-xs text-slate-500 mt-2">
                 Note: Some fields are omitted from the trace display to avoid exposing server internals.
               </p>
             </div>

@@ -49,6 +49,8 @@ function getUserFriendlyError(status: number, detail: string): string {
       return 'Server error. Please try again later or contact the administrator.'
     case 503:
       return `Service unavailable: ${detail}`
+    case 0:
+      return 'Network error. Please check your connection and try again.'
     default:
       return detail || `Request failed with status ${status}`
   }

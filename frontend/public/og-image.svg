@@ -29,7 +29,7 @@
     Verified · Failed · Unverified — deterministic evidence rules
   </text>
   
-  <!-- Footer branding -->
+  <!-- Footer branding - REPLACE with actual domain before production -->
   <text x="600" y="600" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="400" fill="#475569" text-anchor="middle">
     spectrail.example.com
   </text>

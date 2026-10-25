@@ -54,12 +54,16 @@ _DATA_DIR = Path(os.environ.get("SPECTRAIL_DATA_DIR", "data/jobs"))
 _UUID_LEN = 36
 
 # Simple in-memory rate limiter for upload endpoints (process-local)
-# Configurable via environment variables
-_UPLOAD_RATE_LIMIT = int(os.environ.get("SPECTRAIL_UPLOAD_RATE_LIMIT", "10"))  # requests
-_UPLOAD_RATE_WINDOW = int(os.environ.get("SPECTRAIL_UPLOAD_RATE_WINDOW", "60"))  # seconds
-
+# Configurable via environment variables (read on each call for testability)
 _upload_request_times: dict[str, list[float]] = defaultdict(list)
 _upload_rate_lock = Lock()
+
+
+def _get_rate_limit_config() -> tuple[int, int]:
+    """Get rate limit config from environment (allows dynamic updates for tests)."""
+    limit = int(os.environ.get("SPECTRAIL_UPLOAD_RATE_LIMIT", "10"))
+    window = int(os.environ.get("SPECTRAIL_UPLOAD_RATE_WINDOW", "60"))
+    return limit, window
 
 
 def _check_upload_rate_limit(client_ip: str) -> None:
@@ -67,11 +71,12 @@ def _check_upload_rate_limit(client_ip: str) -> None:
     
     Uses a sliding window algorithm. If limit exceeded, raises HTTPException.
     """
-    if _UPLOAD_RATE_LIMIT <= 0:
+    rate_limit, rate_window = _get_rate_limit_config()
+    if rate_limit <= 0:
         return  # Rate limiting disabled
     
     now = time.time()
-    cutoff = now - _UPLOAD_RATE_WINDOW
+    cutoff = now - rate_window
     
     with _upload_rate_lock:
         # Clean old entries
@@ -79,20 +84,38 @@ def _check_upload_rate_limit(client_ip: str) -> None:
         while times and times[0] < cutoff:
             times.pop(0)
         
-        if len(times) >= _UPLOAD_RATE_LIMIT:
+        if len(times) >= rate_limit:
             raise HTTPException(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                detail=f"Upload rate limit exceeded: max {_UPLOAD_RATE_LIMIT} requests per {_UPLOAD_RATE_WINDOW}s",
+                detail=f"Upload rate limit exceeded: max {rate_limit} requests per {rate_window}s",
             )
         
         times.append(now)
 
 
 def _get_client_ip(request: Request) -> str:
-    """Extract client IP from request, respecting X-Forwarded-For header."""
-    forwarded = request.headers.get("X-Forwarded-For")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
+    """Extract client IP from request.
+    
+    In production behind a trusted reverse proxy, X-Forwarded-For should be used.
+    The proxy must be configured to strip/replace the header from untrusted clients.
+    This function does NOT trust X-Forwarded-For by default to prevent spoofing.
+    Configure SPECTRAIL_TRUSTED_PROXY_COUNT to enable proxy-aware IP extraction.
+    """
+    # Check if we should trust proxy headers (configured via env)
+    trusted_proxy_count = int(os.environ.get("SPECTRAIL_TRUSTED_PROXY_COUNT", "0"))
+    
+    if trusted_proxy_count > 0:
+        forwarded = request.headers.get("X-Forwarded-For")
+        if forwarded:
+            # Split and take the leftmost IP that's not from a trusted proxy
+            ips = [ip.strip() for ip in forwarded.split(",")]
+            # If we trust N proxies, the client IP is at index -(N+1) from the right
+            # e.g., "client, proxy1, proxy2" with 2 trusted proxies -> client is ips[-3]
+            if len(ips) > trusted_proxy_count:
+                return ips[-(trusted_proxy_count + 1)]
+            return ips[0]
+    
+    # Direct connection or untrusted proxy - use the actual client IP
     return request.client.host if request.client else "unknown"
 
 
@@ -106,10 +129,11 @@ _UPLOAD_CODE = os.environ.get("SPECTRAIL_UPLOAD_CODE", "").strip()
 # In production, SET THIS to a strong random value.
 _ADMIN_SECRET = os.environ.get("SPECTRAIL_ADMIN_SECRET", "").strip()
 
-# HMAC secret for job ownership tokens (derived from upload code secret if not set separately)
+# HMAC secret for job ownership tokens (MUST be set separately from upload code in production)
 # Used to sign/verify job ownership without storing raw upload codes on disk.
-# If empty, defaults to _UPLOAD_CODE. Rotating this invalidates access to existing jobs.
-_OWNERSHIP_HMAC_SECRET = os.environ.get("SPECTRAIL_OWNERSHIP_HMAC_SECRET", "").strip() or _UPLOAD_CODE
+# If empty and upload code is set, a WARNING is logged at startup.
+# Rotating this secret invalidates access to ALL existing jobs.
+_OWNERSHIP_HMAC_SECRET = os.environ.get("SPECTRAIL_OWNERSHIP_HMAC_SECRET", "").strip()
 
 
 def _compute_ownership_hmac(upload_code: str, job_id: str) -> str:
@@ -303,8 +327,48 @@ def _get_job_or_404(job_id: str, request: Request | None = None) -> dict[str, An
 
 @api_router.get("/health")
 def get_health() -> dict[str, str]:
-    """Liveness probe."""
+    """Liveness probe - returns 200 if process is alive."""
     return {"status": "healthy"}
+
+
+@api_router.get("/ready")
+def get_readiness() -> dict[str, Any]:
+    """Readiness probe - returns 200 if service can handle requests, 503 otherwise."""
+    from backend.app.sandbox.modes import is_docker_available, get_configured_exec_mode
+    
+    exec_mode = get_configured_exec_mode()
+    checks = {
+        "process": "ok",
+        "exec_mode": exec_mode.value,
+    }
+    
+    # Check Docker availability if in docker mode
+    if exec_mode.value == "docker":
+        if is_docker_available():
+            checks["docker"] = "ok"
+        else:
+            checks["docker"] = "unavailable"
+            return JSONResponse(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                content={"status": "not_ready", "checks": checks}
+            )
+    
+    # Check data directory writable
+    data_dir = Path(os.environ.get("SPECTRAIL_DATA_DIR", "data/jobs"))
+    try:
+        data_dir.mkdir(parents=True, exist_ok=True)
+        test_file = data_dir / ".write_test"
+        test_file.write_text("ok")
+        test_file.unlink()
+        checks["storage"] = "ok"
+    except Exception:
+        checks["storage"] = "unavailable"
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content={"status": "not_ready", "checks": checks}
+        )
+    
+    return {"status": "ready", "checks": checks}
 
 
 @api_router.get("/config", response_model=ConfigResponse)

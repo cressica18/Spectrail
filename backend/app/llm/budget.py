@@ -15,10 +15,12 @@ Usage::
 
 from __future__ import annotations
 
-import fcntl
+import json
 import os
+import tempfile
 import time
 from dataclasses import dataclass, field
+from datetime import date
 from pathlib import Path
 from typing import Optional
 
@@ -34,18 +36,16 @@ class BudgetExhausted(Exception):
 # Global daily token cap (shared across all jobs in this process)
 # Set via SPECTRAIL_DAILY_TOKENS_CAP environment variable.
 # Persisted to disk to survive process restarts.
-_DAILY_CAP_FILE = Path(os.environ.get("SPECTRAIL_DATA_DIR", "data/jobs")) / ".daily_token_cap.json"
-_DAILY_CAP_LOCK_FILE = Path(os.environ.get("SPECTRAIL_DATA_DIR", "data/jobs")) / ".daily_token_cap.lock"
+_DATA_DIR = Path(os.environ.get("SPECTRAIL_DATA_DIR", "data/jobs"))
+_DAILY_CAP_FILE = _DATA_DIR / ".daily_token_cap.json"
 
 
 def _load_daily_tokens_used() -> int:
-    """Load daily tokens used from disk (caller must hold lock)."""
+    """Load daily tokens used from disk."""
     try:
         if _DAILY_CAP_FILE.exists():
-            import json
             data = json.loads(_DAILY_CAP_FILE.read_text(encoding="utf-8"))
             # Check if the date matches today
-            from datetime import date
             if data.get("date") == str(date.today()):
                 return data.get("tokens_in_used", 0)
     except Exception:
@@ -53,49 +53,54 @@ def _load_daily_tokens_used() -> int:
     return 0
 
 
-def _save_daily_tokens_used(tokens_used: int) -> None:
-    """Save daily tokens used to disk (caller must hold lock)."""
+def _save_daily_tokens_used_atomic(tokens_used: int) -> bool:
+    """Save daily tokens used to disk using atomic write (os.rename is atomic on POSIX)."""
     try:
-        import json
-        from datetime import date
         _DAILY_CAP_FILE.parent.mkdir(parents=True, exist_ok=True)
         data = {"date": str(date.today()), "tokens_in_used": tokens_used}
-        _DAILY_CAP_FILE.write_text(json.dumps(data), encoding="utf-8")
+        # Write to temp file first, then atomically rename
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=_DAILY_CAP_FILE.parent,
+            delete=False,
+            suffix=".tmp"
+        ) as tmp:
+            json.dump(data, tmp)
+            tmp_path = tmp.name
+        os.replace(tmp_path, _DAILY_CAP_FILE)
+        return True
     except Exception:
-        pass
+        return False
 
 
-def _atomic_update_daily_tokens(delta: int) -> tuple[int, bool]:
+def _atomic_compare_and_update_daily_tokens(cap: int, delta: int) -> tuple[int, bool]:
     """
-    Atomically update the daily token counter by delta.
+    Atomically check cap and update daily token counter using optimistic locking with retry.
     
-    Returns (new_total, success). If the cap would be exceeded, returns
-    (current_total, False) without updating.
+    Uses a simple retry loop with atomic file replacement. This works on network filesystems
+    where fcntl locking may not be available.
+    
+    Returns (new_total, success). If the cap would be exceeded, returns (current_total, False).
     """
-    # Ensure lock file exists
-    _DAILY_CAP_LOCK_FILE.parent.mkdir(parents=True, exist_ok=True)
-    _DAILY_CAP_LOCK_FILE.touch(exist_ok=True)
-    
-    with open(_DAILY_CAP_LOCK_FILE, "w") as lock_f:
-        try:
-            fcntl.flock(lock_f.fileno(), fcntl.LOCK_EX)
-        except Exception:
-            # If locking fails (e.g., on some filesystems), fall back to best-effort
-            pass
+    max_retries = 5
+    for _ in range(max_retries):
+        current = _load_daily_tokens_used()
+        new_total = current + delta
         
-        try:
-            current = _load_daily_tokens_used()
-            new_total = current + delta
-            
-            # Check cap - but we don't know the cap here, caller must check
-            # We just update and return the new total
-            _save_daily_tokens_used(new_total)
-            return new_total, True
-        finally:
-            try:
-                fcntl.flock(lock_f.fileno(), fcntl.LOCK_UN)
-            except Exception:
-                pass
+        if cap is not None and new_total > cap:
+            return current, False
+        
+        if _save_daily_tokens_used_atomic(new_total):
+            # Verify the write succeeded by reading back
+            verified = _load_daily_tokens_used()
+            if verified == new_total:
+                return new_total, True
+            # Race condition - retry
+            continue
+    
+    # All retries failed - return current value and failure
+    return _load_daily_tokens_used(), False
 
 
 def _check_and_reserve_daily_tokens(cap: int, delta: int) -> bool:
@@ -104,26 +109,14 @@ def _check_and_reserve_daily_tokens(cap: int, delta: int) -> bool:
     
     Returns True if reservation succeeded, False if cap would be exceeded.
     """
-    _DAILY_CAP_LOCK_FILE.parent.mkdir(parents=True, exist_ok=True)
-    _DAILY_CAP_LOCK_FILE.touch(exist_ok=True)
-    
-    with open(_DAILY_CAP_LOCK_FILE, "w") as lock_f:
-        try:
-            fcntl.flock(lock_f.fileno(), fcntl.LOCK_EX)
-        except Exception:
-            pass
-        
-        try:
-            current = _load_daily_tokens_used()
-            if current + delta > cap:
-                return False
-            _save_daily_tokens_used(current + delta)
-            return True
-        finally:
-            try:
-                fcntl.flock(lock_f.fileno(), fcntl.LOCK_UN)
-            except Exception:
-                pass
+    new_total, success = _atomic_compare_and_update_daily_tokens(cap, delta)
+    return success
+
+
+def _release_daily_reservation(delta: int) -> bool:
+    """Release a previously reserved token amount (negative delta)."""
+    new_total, success = _atomic_compare_and_update_daily_tokens(None, -abs(delta))
+    return success
 
 
 @dataclass
@@ -183,20 +176,7 @@ class Budget:
                     )
                 self._daily_tokens_reserved = estimated_tokens_in
                 # Update local copy to match persisted value after reservation
-                _DAILY_CAP_LOCK_FILE.parent.mkdir(parents=True, exist_ok=True)
-                _DAILY_CAP_LOCK_FILE.touch(exist_ok=True)
-                with open(_DAILY_CAP_LOCK_FILE, "w") as lock_f:
-                    try:
-                        fcntl.flock(lock_f.fileno(), fcntl.LOCK_EX)
-                    except Exception:
-                        pass
-                    try:
-                        self.daily_tokens_in_used = _load_daily_tokens_used()
-                    finally:
-                        try:
-                            fcntl.flock(lock_f.fileno(), fcntl.LOCK_UN)
-                        except Exception:
-                            pass
+                self.daily_tokens_in_used = _load_daily_tokens_used()
 
     def record_call(
         self,
@@ -215,7 +195,8 @@ class Budget:
             if self.daily_tokens_in_cap is not None:
                 delta = tokens_in - self._daily_tokens_reserved
                 if delta != 0:
-                    _atomic_update_daily_tokens(delta)
+                    # Pass the cap to ensure it's still enforced on adjustment
+                    _atomic_compare_and_update_daily_tokens(self.daily_tokens_in_cap, delta)
                 self.daily_tokens_in_used += tokens_in
                 self._daily_tokens_reserved = 0
 
@@ -223,7 +204,7 @@ class Budget:
         """Release any reserved daily tokens (call on call failure)."""
         if self.daily_tokens_in_cap is not None and self._daily_tokens_reserved > 0:
             # Release the reserved tokens by subtracting them
-            _atomic_update_daily_tokens(-self._daily_tokens_reserved)
+            _release_daily_reservation(self._daily_tokens_reserved)
             self.daily_tokens_in_used -= self._daily_tokens_reserved
             self._daily_tokens_reserved = 0
 
@@ -236,7 +217,11 @@ class Budget:
         """
         if self.daily_tokens_in_cap is None:
             return True
-        return _check_and_reserve_daily_tokens(self.daily_tokens_in_cap, tokens_in)
+        success = _check_and_reserve_daily_tokens(self.daily_tokens_in_cap, tokens_in)
+        if success:
+            self._daily_tokens_reserved = tokens_in
+            self.daily_tokens_in_used = _load_daily_tokens_used()
+        return success
 
     def remaining(self) -> dict[str, int]:
         """Return remaining capacity for each resource."""

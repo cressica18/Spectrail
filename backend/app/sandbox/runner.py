@@ -114,7 +114,8 @@ def run_tests(
         clean_env = {
             "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
             "SPECTRAIL_RESULTS_PATH": str(results_file),
-            "PYTHONPATH": f"{repo_dir}:{Path(__file__).resolve().parents[3] / 'docker' / 'runner'}",
+            # Do NOT include PYTHONPATH with project directories - only the plugin is needed
+            # The plugin is installed in the runner image / via pip in trusted mode
         }
 
         # Fixed pytest command

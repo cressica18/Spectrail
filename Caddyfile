@@ -1,0 +1,106 @@
+# SpecTrail Caddyfile
+# ──────────────────────────────────────────────────────────────────────────────
+# Reverse proxy configuration for production deployment.
+# Handles HTTPS termination, request size limits, timeouts, and security headers.
+# ──────────────────────────────────────────────────────────────────────────────
+
+{
+    # Global options
+    admin off  # Disable admin API
+    # Email for Let's Encrypt (required for production)
+    # email admin@example.com
+}
+
+# Production domain (replace with your actual domain)
+{$DOMAIN:localhost} {
+    # TLS configuration
+    # In production, Caddy automatically provisions Let's Encrypt certificates
+    # For local development with HTTPS, use: tls internal
+    # For custom certs: tls /path/to/cert.pem /path/to/key.pem
+
+    # Security headers (additional to app-level headers)
+    header {
+        # HSTS - only enable in production with valid TLS
+        # Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        Permissions-Policy "geolocation=(), microphone=(), camera=()"
+        # Remove server header
+        -Server
+    }
+
+    # Request size limit (8 MB for uploads)
+    request_body {
+        max_size 8MB
+    }
+
+    # Timeouts
+    timeouts {
+        read   300s  # Match backend SPECTRAIL_REQUEST_TIMEOUT
+        write  300s
+        idle   300s
+    }
+
+    # Rate limiting for upload endpoints
+    @upload path /api/jobs /api/jobs/example
+    rate_limit @upload {
+        # 10 requests per minute per IP (matches SPECTRAIL_UPLOAD_RATE_LIMIT)
+        requests 10
+        window 1m
+        key {remote}
+    }
+
+    # Health/readiness endpoints - no rate limiting
+    @health path /api/health /api/ready
+    # Reverse proxy to backend
+    reverse_proxy @health backend:8000
+
+    # API endpoints
+    @api path /api/*
+    reverse_proxy @api backend:8000 {
+        # Connection pooling
+        transport http {
+            read_timeout  300s
+            write_timeout 300s
+        }
+        # Load balancing (if scaling backend)
+        # lb_policy round_robin
+    }
+
+    # Frontend static assets (served by backend in this architecture)
+    # If using separate frontend container, configure here:
+    # @static path /assets/*
+    # reverse_proxy @static frontend:80
+
+    # Fallback to backend for SPA routing
+    reverse_proxy backend:8000 {
+        transport http {
+            read_timeout  300s
+            write_timeout 300s
+        }
+    }
+
+    # Logging
+    log {
+        output stdout
+        format json
+        # Structured logging for log aggregation
+        # {
+        #   "time": "{time}",
+        #   "level": "{level}",
+        #   "method": "{method}",
+        #   "uri": "{uri}",
+        #   "status": "{status}",
+        #   "duration": "{duration}",
+        #   "remote_ip": "{remote}",
+        #   "user_agent": "{user_agent}"
+        # }
+    }
+}
+
+# Local development with HTTPS (optional)
+# localhost {
+#     tls internal
+#     reverse_proxy backend:8000
+# }

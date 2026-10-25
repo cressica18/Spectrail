@@ -9,18 +9,19 @@ interface Props {
   status: ConditionStatus
 }
 
+// Use lighter shades (300) for better contrast on dark background
 const dotClass: Record<ConditionStatus, string> = {
-  PASSED:     'bg-emerald-400',
-  FAILED:     'bg-red-400',
-  CONFLICT:   'bg-orange-400',
-  UNRESOLVED: 'bg-amber-400',
+  PASSED:     'bg-emerald-300',
+  FAILED:     'bg-red-300',
+  CONFLICT:   'bg-orange-300',
+  UNRESOLVED: 'bg-amber-300',
 }
 
 const textClass: Record<ConditionStatus, string> = {
-  PASSED:     'text-emerald-400',
-  FAILED:     'text-red-400',
-  CONFLICT:   'text-orange-400',
-  UNRESOLVED: 'text-amber-400',
+  PASSED:     'text-emerald-300',
+  FAILED:     'text-red-300',
+  CONFLICT:   'text-orange-300',
+  UNRESOLVED: 'text-amber-300',
 }
 
 export function ConditionStatusDot({ status }: Props) {

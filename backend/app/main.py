@@ -6,6 +6,10 @@ SpecTrail FastAPI backend entry point.
 
 from __future__ import annotations
 from contextlib import asynccontextmanager
+import logging
+import os
+import signal
+import sys
 
 try:
     from dotenv import load_dotenv
@@ -22,14 +26,148 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 from backend.app.api.routes import api_router
 from backend.app.pipeline import stop_cleanup_task
 
+logger = logging.getLogger(__name__)
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Application lifespan handler for startup/shutdown."""
-    # Startup: cleanup thread is started lazily on first job
+    # Startup: validate configuration
+    _validate_startup_config()
+    # Setup signal handlers for graceful shutdown
+    _setup_signal_handlers()
     yield
     # Shutdown: stop cleanup thread
     stop_cleanup_task()
+
+
+def _validate_startup_config() -> None:
+    """Validate required configuration at startup. Fail fast if critical settings missing."""
+    errors: list[str] = []
+    warnings: list[str] = []
+
+    # Detect production mode: any of these indicate production intent
+    is_production = (
+        os.environ.get("SPECTRAIL_PRODUCTION", "").lower() in ("1", "true", "yes")
+        or os.environ.get("SPECTRAIL_UPLOAD_CODE", "").strip() != ""
+        or os.environ.get("SPECTRAIL_ADMIN_SECRET", "").strip() != ""
+        or os.environ.get("SPECTRAIL_CORS_ORIGINS", "").strip() not in ("", "*")
+    )
+
+    # Check critical secrets
+    nebius_key = os.environ.get("NEBIUS_API_KEY", "").strip()
+    if not nebius_key:
+        msg = "NEBIUS_API_KEY not set — LLM calls will fail"
+        if is_production:
+            errors.append(msg)
+        else:
+            warnings.append(msg)
+    elif nebius_key == "your-nebius-api-key-here":
+        errors.append("NEBIUS_API_KEY appears to be the placeholder value")
+
+    nebius_model = os.environ.get("NEBIUS_MODEL_ID", "").strip()
+    if not nebius_model:
+        msg = "NEBIUS_MODEL_ID not set — LLM calls will fail"
+        if is_production:
+            errors.append(msg)
+        else:
+            warnings.append(msg)
+
+    # Check execution mode
+    exec_mode = os.environ.get("SPECTRAIL_EXEC_MODE", "").lower().strip()
+    if exec_mode not in ("docker", "trusted_only", "disabled", ""):
+        warnings.append(f"Unknown SPECTRAIL_EXEC_MODE='{exec_mode}' — will auto-detect")
+
+    # Check upload code for public deployments
+    upload_code = os.environ.get("SPECTRAIL_UPLOAD_CODE", "").strip()
+    if not upload_code:
+        msg = "SPECTRAIL_UPLOAD_CODE not set — upload endpoints are OPEN (development only)"
+        if is_production:
+            errors.append(msg)
+        else:
+            warnings.append(msg)
+
+    # Check admin secret
+    admin_secret = os.environ.get("SPECTRAIL_ADMIN_SECRET", "").strip()
+    if not admin_secret:
+        msg = "SPECTRAIL_ADMIN_SECRET not set — admin endpoints are OPEN (development only)"
+        if is_production:
+            errors.append(msg)
+        else:
+            warnings.append(msg)
+
+    # Check ownership HMAC secret
+    hmac_secret = os.environ.get("SPECTRAIL_OWNERSHIP_HMAC_SECRET", "").strip()
+    if not hmac_secret and upload_code:
+        msg = "SPECTRAIL_OWNERSHIP_HMAC_SECRET not set — rotating upload code breaks existing job access"
+        if is_production:
+            errors.append(msg)
+        else:
+            warnings.append(msg)
+
+    # Check daily token cap
+    daily_cap = os.environ.get("SPECTRAIL_DAILY_TOKENS_CAP", "").strip()
+    if daily_cap:
+        try:
+            cap_val = int(daily_cap)
+            if cap_val <= 0:
+                errors.append("SPECTRAIL_DAILY_TOKENS_CAP must be a positive integer")
+        except ValueError:
+            errors.append(f"SPECTRAIL_DAILY_TOKENS_CAP must be an integer, got '{daily_cap}'")
+
+    # Check CORS origins
+    cors_origins = os.environ.get("SPECTRAIL_CORS_ORIGINS", "").strip()
+    if not cors_origins:
+        warnings.append("SPECTRAIL_CORS_ORIGINS not set — defaulting to localhost-only for development")
+    elif cors_origins == "*" and is_production:
+        errors.append("SPECTRAIL_CORS_ORIGINS='*' is not allowed in production")
+
+    # Log results
+    if warnings:
+        logger.warning("Startup configuration warnings:")
+        for w in warnings:
+            logger.warning("  - %s", w)
+    if errors:
+        logger.error("Startup configuration errors:")
+        for e in errors:
+            logger.error("  - %s", e)
+        if is_production:
+            logger.error("Production mode detected with critical configuration errors — exiting")
+            sys.exit(1)
+        # In development, log and continue
+
+
+def _setup_signal_handlers() -> None:
+    """Set up signal handlers for graceful shutdown."""
+    def _shutdown(signum: int, frame) -> None:
+        logger.info("Received signal %d, initiating graceful shutdown...", signum)
+        stop_cleanup_task()
+        sys.exit(0)
+
+    try:
+        signal.signal(signal.SIGTERM, _shutdown)
+        signal.signal(signal.SIGINT, _shutdown)
+    except (ValueError, OSError):
+        # Not in main thread or signals not supported
+        pass
+
+
+def _parse_cors_origins() -> list[str]:
+    """Parse CORS origins from environment variable.
+    
+    SPECTRAIL_CORS_ORIGINS should be a comma-separated list of origins.
+    Examples:
+        "http://localhost:5173,https://app.example.com"
+        "*"  (allow all - NOT RECOMMENDED FOR PRODUCTION)
+    """
+    raw = os.environ.get("SPECTRAIL_CORS_ORIGINS", "").strip()
+    if not raw:
+        # Development default: allow Vite dev server and local file access
+        return ["http://localhost:5173", "http://127.0.0.1:5173"]
+    if raw == "*":
+        logger.warning("CORS configured to allow ALL origins (*) — NOT RECOMMENDED FOR PRODUCTION")
+        return ["*"]
+    return [origin.strip() for origin in raw.split(",") if origin.strip()]
 
 
 app = FastAPI(
@@ -39,14 +177,50 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# Enable permissive CORS for local dev
+# CORS configuration — restrictive by default
+_cors_origins = _parse_cors_origins()
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=_cors_origins,
     allow_credentials=True,
-    allow_methods=["*"],
+    allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["*"],
+    expose_headers=["X-Request-ID"],
 )
+
+# Security headers middleware
+class SecurityHeadersMiddleware:
+    """Add security headers to all responses."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        async def send_with_headers(message: dict) -> None:
+            if message["type"] == "http.response.start":
+                headers = list(message.get("headers", []))
+                # Security headers
+                headers.extend([
+                    (b"x-content-type-options", b"nosniff"),
+                    (b"x-frame-options", b"DENY"),
+                    (b"x-xss-protection", b"1; mode=block"),
+                    (b"referrer-policy", b"strict-origin-when-cross-origin"),
+                    (b"permissions-policy", b"geolocation=(), microphone=(), camera=()"),
+                ])
+                # HSTS for HTTPS (only add if we detect HTTPS or behind proxy)
+                # In production behind a reverse proxy with HTTPS, this should be enabled
+                # headers.append((b"strict-transport-security", b"max-age=31536000; includeSubDomains"))
+                message["headers"] = headers
+            await send(message)
+
+        await self.app(scope, receive, send_with_headers)
+
+
+app.add_middleware(SecurityHeadersMiddleware)
 
 # Request body size limit (matches Caddy 8MB + some overhead)
 _MAX_BODY_SIZE = 10 * 1024 * 1024  # 10 MB
@@ -117,6 +291,39 @@ class BodySizeLimitMiddleware:
 
 
 app.add_middleware(BodySizeLimitMiddleware, max_size=_MAX_BODY_SIZE)
+
+
+# Request timeout middleware
+class RequestTimeoutMiddleware:
+    """Middleware to enforce request timeout."""
+
+    def __init__(self, app: ASGIApp, timeout_seconds: float = 300.0) -> None:
+        self.app = app
+        self.timeout_seconds = timeout_seconds
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        import asyncio
+
+        async def run_with_timeout():
+            await self.app(scope, receive, send)
+
+        try:
+            await asyncio.wait_for(run_with_timeout(), timeout=self.timeout_seconds)
+        except asyncio.TimeoutError:
+            response = JSONResponse(
+                status_code=504,
+                content={"detail": f"Request timeout after {self.timeout_seconds}s"},
+            )
+            await response(scope, receive, send)
+
+
+# Configure timeout from env (default 5 minutes)
+_REQUEST_TIMEOUT = float(os.environ.get("SPECTRAIL_REQUEST_TIMEOUT", "300"))
+app.add_middleware(RequestTimeoutMiddleware, timeout_seconds=_REQUEST_TIMEOUT)
 
 
 from pathlib import Path

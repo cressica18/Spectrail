@@ -13,20 +13,18 @@
 
     <!-- Open Graph / Facebook -->
     <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://spectrail.example.com/" />
     <meta property="og:title" content="SpecTrail — Requirements Verification" />
     <meta property="og:description" content="AI-assisted requirements verification. Links written specifications to source code and tests, then reports Verified, Failed, or Unverified based on deterministic evidence rules." />
     <meta property="og:image" content="/og-image.svg" />
 
     <!-- Twitter -->
     <meta property="twitter:card" content="summary_large_image" />
-    <meta property="twitter:url" content="https://spectrail.example.com/" />
     <meta property="twitter:title" content="SpecTrail — Requirements Verification" />
     <meta property="twitter:description" content="AI-assisted requirements verification. Links written specifications to source code and tests, then reports Verified, Failed, or Unverified based on deterministic evidence rules." />
     <meta property="twitter:image" content="/og-image.svg" />
 
-    <!-- Canonical URL (replace with actual production URL) -->
-    <link rel="canonical" href="https://spectrail.example.com/" />
+    <!-- Canonical URL (must be set for production deployment) -->
+    <!-- <link rel="canonical" href="https://your-production-domain.com/" /> -->
 
     <!-- JSON-LD structured data for search engines -->
     <script type="application/ld+json">
@@ -37,7 +35,6 @@
       "applicationCategory": "DeveloperApplication",
       "operatingSystem": "Cloud",
       "description": "AI-assisted requirements verification engine. Links written specifications to source code and tests, then reports Verified, Failed, or Unverified based on deterministic evidence rules.",
-      "url": "https://spectrail.example.com/",
       "offers": {
         "@type": "Offer",
         "price": "0",
@@ -46,12 +43,11 @@
     }
     </script>
 
-    <!-- Production deployment notes -->
-    <!-- 
-      Before deploying to production:
-      1. Replace "https://spectrail.example.com/" with your actual domain
-      2. Replace /og-image.svg with a proper 1200x630 PNG/WebP image
+    <!-- Production deployment notes:
+      1. Set canonical URL to your actual production domain
+      2. Replace /og-image.svg with a proper 1200x630 PNG/WebP image for optimal social sharing
       3. Update theme-color if using a different brand color
+      4. For privacy policy page, consider adding page-specific meta tags via SPA routing
     -->
   </head>
   <body>

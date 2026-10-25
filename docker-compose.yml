@@ -1,0 +1,92 @@
+# SpecTrail Docker Compose
+# ──────────────────────────────────────────────────────────────────────────────
+# Usage:
+#   Development:  docker compose -f docker-compose.yml -f docker-compose.dev.yml up
+#   Production:   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+# ──────────────────────────────────────────────────────────────────────────────
+
+services:
+  # ────────────────────────────────────────────────────────────────────────────
+  # Backend API server
+  # ────────────────────────────────────────────────────────────────────────────
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    image: spectrail-backend:${SPECTRAIL_VERSION:-latest}
+    container_name: spectrail-backend
+    restart: unless-stopped
+    user: "10001:10001"
+    environment:
+      # Required secrets (NO DEFAULTS - must be provided via .env or secrets)
+      - NEBIUS_API_KEY
+      - NEBIUS_BASE_URL
+      - NEBIUS_MODEL_ID
+      # Optional Nebius
+      - NEBIUS_EMBEDDING_MODEL_ID
+      - PRICE_IN_PER_M
+      - PRICE_OUT_PER_M
+      # Execution
+      - SPECTRAIL_EXEC_MODE=trusted_only
+      - SPECTRAIL_DATA_DIR=/app/data/jobs
+      # Security
+      - SPECTRAIL_UPLOAD_CODE
+      - SPECTRAIL_ADMIN_SECRET
+      - SPECTRAIL_OWNERSHIP_HMAC_SECRET
+      # Rate limiting & budgets
+      - SPECTRAIL_MAX_CONCURRENT_JOBS=10
+      - SPECTRAIL_JOB_TTL_SECONDS=86400
+      - SPECTRAIL_CLEANUP_INTERVAL_SECONDS=3600
+      - SPECTRAIL_UPLOAD_RATE_LIMIT=10
+      - SPECTRAIL_UPLOAD_RATE_WINDOW=60
+      - SPECTRAIL_DAILY_TOKENS_CAP
+      - SPECTRAIL_REQUEST_TIMEOUT=300
+      # Network
+      - SPECTRAIL_CORS_ORIGINS
+      - SPECTRAIL_TRUSTED_PROXY_COUNT=1
+      # Production mode
+      - SPECTRAIL_PRODUCTION=1
+      # Logging
+      - LOG_LEVEL=INFO
+    volumes:
+      - spectrail-data:/app/data/jobs
+    ports:
+      - "127.0.0.1:8000:8000"  # Bind to localhost only; reverse proxy handles external
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # ────────────────────────────────────────────────────────────────────────────
+  # Docker runner for sandboxed test execution (used when SPECTRAIL_EXEC_MODE=docker)
+  # ────────────────────────────────────────────────────────────────────────────
+  runner:
+    build:
+      context: ./docker/runner
+      dockerfile: Dockerfile
+    image: spectrail-runner:py312
+    container_name: spectrail-runner
+    # No restart - runner containers are ephemeral, created per-job
+    user: "10001:10001"
+    # Runner has no persistent volumes or exposed ports
+    # It is invoked by the backend via docker CLI
+    profiles:
+      - docker-execution
+
+volumes:
+  spectrail-data:
+    driver: local
+    # For production, consider using a named volume with backup strategy
+    # or a cloud provider's persistent volume (EBS, Persistent Disk, etc.)
+
+networks:
+  default:
+    name: spectrail-network
+    driver: bridge

@@ -1,0 +1,73 @@
+# SpecTrail Backend - Production Dockerfile
+# Multi-stage build for minimal final image
+
+# ──────────────────────────────────────────────────────────────────────────────
+# Build stage: compile dependencies and frontend
+# ──────────────────────────────────────────────────────────────────────────────
+FROM python:3.12-slim AS builder
+
+# Install system dependencies for building
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    curl \
+    git \
+    && rm -rf /var/lib/apt/lists/*
+
+# Set working directory
+WORKDIR /app
+
+# Install Python dependencies
+COPY backend/requirements.txt /app/backend/requirements.txt
+RUN pip install --no-cache-dir --prefix=/install \
+    -r /app/backend/requirements.txt
+
+# Install frontend dependencies and build
+COPY frontend/package.json frontend/package-lock.json* /app/frontend/
+RUN cd /app/frontend && npm ci --prefer-offline
+
+COPY frontend /app/frontend
+RUN cd /app/frontend && npm run build
+
+# ──────────────────────────────────────────────────────────────────────────────
+# Runtime stage: minimal image with only runtime dependencies
+# ──────────────────────────────────────────────────────────────────────────────
+FROM python:3.12-slim AS runtime
+
+# Install runtime system dependencies
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# Create non-root user
+RUN useradd -u 10001 -m -s /bin/bash spectrail
+
+# Copy Python dependencies from builder
+COPY --from=builder /install /usr/local
+
+# Copy application code
+WORKDIR /app
+COPY --chown=spectrail:spectrail backend /app/backend
+COPY --from=builder --chown=spectrail:spectrail /app/frontend/dist /app/frontend/dist
+
+# Create data directory
+RUN mkdir -p /app/data/jobs && chown -R spectrail:spectrail /app/data
+
+# Switch to non-root user
+USER spectrail
+
+# Environment variables (can be overridden at runtime)
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    SPECTRAIL_DATA_DIR=/app/data/jobs \
+    SPECTRAIL_EXEC_MODE=trusted_only
+
+# Expose port
+EXPOSE 8000
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD curl -f http://localhost:8000/api/health || exit 1
+
+# Run the application
+CMD ["python", "-m", "uvicorn", "backend.app.main:app", "--host", "0.0.0.0", "--port", "8000"]

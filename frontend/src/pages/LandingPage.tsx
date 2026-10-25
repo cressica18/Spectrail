@@ -29,7 +29,36 @@ interface FormErrors {
   submit?: string
 }
 
-export function LandingPage({ onJobCreated }: Props) {
+function classifyError(err: ApiError): { message: string; isRetryable: boolean } {
+  const msg = err.detail ?? ''
+  switch (err.status) {
+    case 400:
+      return { message: `Invalid request: ${msg}`, isRetryable: false }
+    case 401:
+      return { message: 'Authentication required. Please check your upload code.', isRetryable: false }
+    case 403:
+      return { message: `Access denied: ${msg}`, isRetryable: false }
+    case 404:
+      return { message: 'Resource not found.', isRetryable: false }
+    case 409:
+      return { message: `Conflict: ${msg}`, isRetryable: false }
+    case 413:
+      return { message: `File too large: ${msg}`, isRetryable: false }
+    case 415:
+      return { message: `Unsupported file type: ${msg}`, isRetryable: false }
+    case 429:
+      return { message: `Rate limit exceeded. Please wait before submitting another job.`, isRetryable: true }
+    case 500:
+    case 503:
+      return { message: msg || 'Server error. Please try again later.', isRetryable: true }
+    case 0:
+      return { message: 'Network error. Please check your connection and try again.', isRetryable: true }
+    default:
+      return { message: msg || `Request failed with status ${err.status}`, isRetryable: err.status >= 500 }
+  }
+}
+
+export function LandingPage({ onJobCreated, onPrivacyPolicy }: Props) {
   const [reqFile, setReqFile] = useState<File | null>(null)
   const [zipFile, setZipFile] = useState<File | null>(null)
   const [errors, setErrors] = useState<FormErrors>({})
@@ -76,8 +105,8 @@ export function LandingPage({ onJobCreated }: Props) {
       onJobCreated(res.job_id)
     } catch (err) {
       const apiErr = err as ApiError
-      // User-friendly message already set by apiFetch
-      setErrors({ submit: apiErr.detail ?? 'Upload failed — please try again' })
+      const { message } = classifyError(apiErr)
+      setErrors({ submit: message })
     } finally {
       setUploading(false)
     }
@@ -91,7 +120,8 @@ export function LandingPage({ onJobCreated }: Props) {
       onJobCreated(res.job_id)
     } catch (err) {
       const apiErr = err as ApiError
-      setErrors({ submit: apiErr.detail ?? 'Failed to start example job' })
+      const { message } = classifyError(apiErr)
+      setErrors({ submit: message })
     } finally {
       setExampleLoading(false)
     }
@@ -257,13 +287,13 @@ export function LandingPage({ onJobCreated }: Props) {
           </form>
 
           {/* Limits note */}
-          <p className="text-xs text-slate-600 text-center leading-relaxed">
+          <p className="text-xs text-slate-500 text-center leading-relaxed">
             Archives are extracted in an isolated sandbox. Max 5 MB compressed · 300 files · 10 directory levels.
             No data is retained after the verification session.
           </p>
 
           {/* Privacy policy link */}
-          <p className="text-center text-xs text-slate-600 mt-6">
+          <p className="text-center text-xs text-slate-500 mt-6">
             <button
               onClick={onPrivacyPolicy}
               className="text-brand-400 hover:text-brand-300 hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand-400 rounded"

@@ -347,12 +347,12 @@ export function EvidenceDrawer({ req, report, onClose }: Props) {
                   )}
 
                   {links.length === 0 && cond.candidate_evidence_ids.length === 0 && (
-                    <p className="text-xs text-slate-600 italic">No evidence retrieved for this condition.</p>
+                    <p className="text-xs text-slate-500 italic">No evidence retrieved for this condition.</p>
                   )}
 
                   {/* Reason code */}
                   {cond.reason_code && (
-                    <p className="text-xs text-amber-600">{reasonLabel(cond.reason_code)}</p>
+                    <p className="text-xs text-amber-400">{reasonLabel(cond.reason_code)}</p>
                   )}
                 </div>
               )

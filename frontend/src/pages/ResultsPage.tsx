@@ -59,13 +59,13 @@ function SummaryCard({
       <p className="section-label">{label}</p>
       <div className="flex items-baseline gap-2">
         <span className={`text-3xl font-bold ${colorClass}`}>{count}</span>
-        <span className="text-sm text-slate-600">/ {total}</span>
+        <span className="text-sm text-slate-500">/ {total}</span>
       </div>
       <div className="progress-track">
         <div className={`h-full rounded-full transition-all duration-700 ${colorClass.replace('text-', 'bg-')}`}
           style={{ width: `${pct}%` }} />
       </div>
-      <p className="text-xs text-slate-600">{pct}%</p>
+      <p className="text-xs text-slate-500">{pct}%</p>
     </div>
   )
 }
@@ -101,43 +101,111 @@ function RequirementRow({
       <td className="px-4 py-3 hidden lg:table-cell text-xs text-slate-500 max-w-xs truncate">
         {reasonLabel(req.reason_code) || req.explanation.slice(0, 60) || '—'}
       </td>
-      <td className="px-4 py-3 text-slate-600 text-sm" aria-hidden="true">›</td>
+      <td className="px-4 py-3 text-slate-500 text-sm" aria-hidden="true">›</td>
     </tr>
   )
+}
+
+interface ErrorState {
+  message: string
+  isRetryable: boolean
+  isAuthError: boolean
+  isNotFound: boolean
+}
+
+function classifyError(err: ApiError): ErrorState {
+  const msg = err.detail ?? ''
+  switch (err.status) {
+    case 401:
+      return { message: msg || 'Authentication required. Please check your upload code.', isRetryable: false, isAuthError: true, isNotFound: false }
+    case 403:
+      return { message: msg || 'Access denied.', isRetryable: false, isAuthError: true, isNotFound: false }
+    case 404:
+      return { message: msg || 'Resource not found. The job may have been deleted or never existed.', isRetryable: false, isAuthError: false, isNotFound: true }
+    case 409:
+      return { message: msg || 'Report not ready. The verification is still in progress.', isRetryable: true, isAuthError: false, isNotFound: false }
+    case 429:
+      return { message: msg || 'Rate limit exceeded. Please wait before retrying.', isRetryable: true, isAuthError: false, isNotFound: false }
+    case 500:
+    case 503:
+      return { message: msg || 'Server error. Please try again later.', isRetryable: true, isAuthError: false, isNotFound: false }
+    case 0:
+      return { message: msg || 'Network error. Please check your connection and try again.', isRetryable: true, isAuthError: false, isNotFound: false }
+    default:
+      return { message: msg || `Request failed with status ${err.status}`, isRetryable: err.status >= 500, isAuthError: false, isNotFound: false }
+  }
 }
 
 export function ResultsPage({ jobId, onReset }: Props) {
   const [report, setReport] = useState<Report | null>(null)
   const [traceEvents, setTraceEvents] = useState<TraceEvent[]>([])
-  const [loadError, setLoadError] = useState<string | null>(null)
+  const [loadError, setLoadError] = useState<ErrorState | null>(null)
   const [traceError, setTraceError] = useState<string | null>(null)
   const [traceLoading, setTraceLoading] = useState(false)
   const [selectedReq, setSelectedReq] = useState<RequirementVerification | null>(null)
   const [sortKey, setSortKey] = useState<SortKey>('status')
   const [sortDir, setSortDir] = useState<SortDir>('asc')
   const [statusFilter, setStatusFilter] = useState<RequirementStatus | 'all'>('all')
+  const [retryCount, setRetryCount] = useState(0)
 
   useEffect(() => {
     const controller = new AbortController()
-    getJobReport(jobId, controller.signal)
-      .then(setReport)
-      .catch((err: ApiError) => {
-        if (!controller.signal.aborted) {
-          // User-friendly message already set by apiFetch
-          setLoadError(err.detail)
+    let mounted = true
+
+    const fetchReport = async () => {
+      try {
+        const data = await getJobReport(jobId, controller.signal)
+        if (mounted) {
+          setReport(data)
+          setLoadError(null)
         }
-      })
+      } catch (err) {
+        if (!mounted || controller.signal.aborted) return
+        const apiErr = err as ApiError
+        setLoadError(classifyError(apiErr))
+      }
+    }
 
-    setTraceLoading(true)
-    getJobTrace(jobId, controller.signal)
-      .then((r) => setTraceEvents(r.events))
-      .catch((err: ApiError) => {
-        if (!controller.signal.aborted) setTraceError(err.detail)
-      })
-      .finally(() => setTraceLoading(false))
+    const fetchTrace = async () => {
+      setTraceLoading(true)
+      try {
+        const data = await getJobTrace(jobId, controller.signal)
+        if (mounted) {
+          setTraceEvents(data.events)
+          setTraceError(null)
+        }
+      } catch (err) {
+        if (!mounted || controller.signal.aborted) return
+        const apiErr = err as ApiError
+        setTraceError(apiErr.detail ?? 'Failed to load trace')
+      } finally {
+        if (mounted) setTraceLoading(false)
+      }
+    }
 
-    return () => controller.abort()
-  }, [jobId])
+    fetchReport()
+    fetchTrace()
+
+    return () => {
+      mounted = false
+      controller.abort()
+    }
+  }, [jobId, retryCount])
+
+  const handleRetry = useCallback(() => {
+    setRetryCount((c) => c + 1)
+  }, [])
+
+  const handleDownload = () => {
+    if (!report) return
+    const blob = new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `spectrail-report-${report.job_id.slice(0, 8)}.json`
+    a.click()
+    URL.revokeObjectURL(url)
+  }
 
   const sortedRequirements = useCallback(() => {
     if (!report) return []
@@ -162,40 +230,25 @@ export function ResultsPage({ jobId, onReset }: Props) {
     return reqs
   }, [report, sortKey, sortDir, statusFilter])
 
-  const toggleSort = (key: SortKey) => {
-    if (sortKey === key) {
-      setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))
-    } else {
-      setSortKey(key)
-      setSortDir('asc')
-    }
-  }
-
-  const handleDownload = () => {
-    if (!report) return
-    const blob = new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `spectrail-report-${report.job_id.slice(0, 8)}.json`
-    a.click()
-    URL.revokeObjectURL(url)
-  }
-
   if (loadError) {
+    const { message, isRetryable, isAuthError, isNotFound } = loadError
     return (
-      <main className="min-h-screen bg-slate-950 flex items-center justify-center p-8">
+      <main className="min-h-screen bg-slate-950 flex items-center justify-center p-8" role="alert">
         <div className="max-w-md text-center space-y-4">
-          <p className="text-red-400 text-lg font-medium">Failed to load report</p>
-          <p className="text-slate-500 text-sm">{loadError}</p>
+          <p className="text-red-400 text-lg font-medium">
+            {isAuthError ? 'Access denied' : isNotFound ? 'Job not found' : 'Failed to load report'}
+          </p>
+          <p className="text-slate-500 text-sm">{message}</p>
           <div className="flex gap-3 justify-center">
-            <button
-              onClick={() => window.location.reload()}
-              className="px-4 py-2 bg-brand-600 hover:bg-brand-500 text-white rounded-lg text-sm font-medium
-                focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400"
-            >
-              Retry
-            </button>
+            {isRetryable && (
+              <button
+                onClick={handleRetry}
+                className="px-4 py-2 bg-brand-600 hover:bg-brand-500 text-white rounded-lg text-sm font-medium
+                  focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400"
+              >
+                Retry
+              </button>
+            )}
             <button onClick={onReset} className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-sm
               focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500">
               New verification
@@ -208,7 +261,7 @@ export function ResultsPage({ jobId, onReset }: Props) {
 
   if (!report) {
     return (
-      <main className="min-h-screen bg-slate-950 flex items-center justify-center">
+      <main className="min-h-screen bg-slate-950 flex items-center justify-center" aria-live="polite" aria-label="Loading verification report">
         <p className="text-slate-500 animate-pulse">Loading report…</p>
       </main>
     )
@@ -237,7 +290,7 @@ export function ResultsPage({ jobId, onReset }: Props) {
               <path d="M22 20l1.5 1.5L26 18.5" stroke="#8ab1ff" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
             </svg>
             <span className="font-bold text-lg text-slate-100 tracking-tight">SpecTrail</span>
-            <span className="text-slate-600 hidden sm:block">·</span>
+            <span className="text-slate-500 hidden sm:block">·</span>
             <span className="text-slate-500 text-xs font-mono hidden sm:block">
               {jobId.slice(0, 8)}
             </span>
@@ -301,7 +354,7 @@ export function ResultsPage({ jobId, onReset }: Props) {
             <div className="card p-4 space-y-2">
               <p className="section-label">Tests run</p>
               <p className="text-3xl font-bold text-slate-200">{summary.total_tests}</p>
-              <p className="text-xs text-slate-600">
+              <p className="text-xs text-slate-500">
                 <span className="text-emerald-500">{summary.tests_passed} passed</span>
                 {summary.tests_failed > 0 && (
                   <span className="text-red-400 ml-2">{summary.tests_failed} failed</span>
@@ -311,7 +364,7 @@ export function ResultsPage({ jobId, onReset }: Props) {
             <div className="card p-4 space-y-2">
               <p className="section-label">Requirements</p>
               <p className="text-3xl font-bold text-slate-200">{summary.total_requirements}</p>
-              <p className="text-xs text-slate-600">total</p>
+              <p className="text-xs text-slate-500">total</p>
             </div>
           </div>
         </div>
@@ -360,7 +413,7 @@ export function ResultsPage({ jobId, onReset }: Props) {
         {!test_results.executed && (
           <div role="note" className="bg-amber-950/30 border border-amber-900/40 rounded-xl p-4">
             <p className="text-sm text-amber-300 font-medium mb-1">Tests not executed</p>
-            <p className="text-xs text-amber-700">
+            <p className="text-xs text-amber-200">
               Execution mode: <code className="font-mono">{test_results.exec_mode}</code>.
               Without test execution, assertion outcomes cannot be confirmed.
               All requirements with covering tests will be Unverified.
@@ -465,7 +518,7 @@ export function ResultsPage({ jobId, onReset }: Props) {
             <ul className="space-y-1.5">
               {report.limitations.map((l, i) => (
                 <li key={i} className="text-xs text-slate-500 flex items-start gap-2">
-                  <span className="text-slate-700 mt-0.5 flex-shrink-0">·</span>
+                  <span className="text-slate-500 mt-0.5 flex-shrink-0">·</span>
                   {l}
                 </li>
               ))}
@@ -554,7 +607,7 @@ function TestResultsPanel({ testResults }: { testResults: TestResults }) {
                 </span>
               )}
               {item.duration > 0 && (
-                <span className="text-xs text-slate-600 flex-shrink-0">
+                <span className="text-xs text-slate-500 flex-shrink-0">
                   {item.duration.toFixed(2)}s
                 </span>
               )}
