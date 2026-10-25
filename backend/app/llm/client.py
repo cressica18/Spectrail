@@ -187,6 +187,7 @@ def _call_with_retries(
         kwargs["response_format"] = {"type": "json_object"}
 
     last_exc: Optional[Exception] = None
+    budget_reserved = False
 
     for attempt in range(MAX_RETRIES + 1):
         if budget is not None:
@@ -194,7 +195,10 @@ def _call_with_retries(
                 # Estimate tokens from messages
                 estimated_tokens = sum(len(m.get("content", "")) for m in messages)
                 estimated_tokens = max(1, estimated_tokens // 4)
-                budget.check_or_raise(stage, estimated_tokens_in=estimated_tokens)
+                # Only check/reserve on first attempt; retries reuse the reservation
+                if attempt == 0:
+                    budget.check_or_raise(stage, estimated_tokens_in=estimated_tokens)
+                    budget_reserved = True
             except BudgetExhausted as exc:
                 raise LLMBudgetError(str(exc)) from exc
 
@@ -216,6 +220,8 @@ def _call_with_retries(
 
         except openai.AuthenticationError as exc:
             # Must be before APIStatusError because AuthenticationError subclasses it
+            if budget_reserved and budget is not None:
+                budget.release_daily_reservation()
             raise LLMAuthError(_safe_error_message(exc)) from exc
 
         except openai.RateLimitError as exc:
@@ -235,6 +241,8 @@ def _call_with_retries(
                 time.sleep(delay)
                 continue
             # 4xx (except 429) — non-retryable
+            if budget_reserved and budget is not None:
+                budget.release_daily_reservation()
             raise _reclassify(exc) from exc
 
         except (openai.APITimeoutError, openai.APIConnectionError) as exc:
@@ -246,9 +254,13 @@ def _call_with_retries(
             time.sleep(delay)
 
         except Exception as exc:
+            if budget_reserved and budget is not None:
+                budget.release_daily_reservation()
             raise LLMError(_safe_error_message(exc)) from exc
 
     # Exhausted retries
+    if budget_reserved and budget is not None:
+        budget.release_daily_reservation()
     raise _reclassify(last_exc) from last_exc
 
 
@@ -348,16 +360,8 @@ def complete_json(
             budget.record_call(cache_hit=True)
         return cached
 
-    # 2. Budget pre-check
-    if budget is not None:
-        try:
-            # Estimate tokens from prompt length (rough: 4 chars per token)
-            estimated_tokens = len(system) + len(user)
-            estimated_tokens = max(1, estimated_tokens // 4)
-            budget.check_or_raise(stage, estimated_tokens_in=estimated_tokens)
-        except BudgetExhausted as exc:
-            _emit_trace("budget_stop", reason=str(exc))
-            raise LLMBudgetError(str(exc)) from exc
+    # 2. Budget pre-check removed - now done in _call_with_retries on first attempt only
+    # This avoids double-reservation and ensures atomic check-and-reserve
 
     # 3. Build client if not injected
     if client is None:

@@ -12,7 +12,7 @@
  * Renders source excerpts as escaped text — never innerHTML.
  */
 
-import { useState } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import type {
   EvidenceItem,
   RejectedClaim,
@@ -170,6 +170,47 @@ export function EvidenceDrawer({ req, report, onClose }: Props) {
     conditionIds.has(r.condition_id),
   )
 
+  // Focus trap for accessibility
+  const panelRef = useRef<HTMLDivElement>(null)
+  const previousActiveElement = useRef<HTMLElement | null>(null)
+
+  useEffect(() => {
+    previousActiveElement.current = document.activeElement as HTMLElement
+    const panel = panelRef.current
+    if (panel) {
+      panel.focus()
+    }
+    // Trap focus within the panel
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Tab') {
+        const focusableElements = panel?.querySelectorAll<HTMLElement>(
+          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+        )
+        if (!focusableElements || focusableElements.length === 0) return
+        const firstElement = focusableElements[0]
+        const lastElement = focusableElements[focusableElements.length - 1]
+        if (e.shiftKey && document.activeElement === firstElement) {
+          e.preventDefault()
+          lastElement.focus()
+        } else if (!e.shiftKey && document.activeElement === lastElement) {
+          e.preventDefault()
+          firstElement.focus()
+        }
+      }
+      if (e.key === 'Escape') {
+        onClose()
+      }
+    }
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown)
+      // Restore focus on close
+      if (previousActiveElement.current) {
+        previousActiveElement.current.focus()
+      }
+    }
+  }, [onClose])
+
   return (
     <div
       role="dialog"
@@ -185,7 +226,11 @@ export function EvidenceDrawer({ req, report, onClose }: Props) {
       />
 
       {/* Panel */}
-      <div className="relative ml-auto w-full max-w-2xl bg-slate-950 border-l border-slate-800 flex flex-col h-full shadow-2xl">
+      <div
+        ref={panelRef}
+        tabIndex={-1}
+        className="relative ml-auto w-full max-w-2xl bg-slate-950 border-l border-slate-800 flex flex-col h-full shadow-2xl"
+      >
         {/* Header */}
         <div className="flex items-center gap-3 px-6 py-4 border-b border-slate-800 flex-shrink-0">
           <div className="flex-1 min-w-0">

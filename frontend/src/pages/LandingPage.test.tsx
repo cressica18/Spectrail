@@ -42,7 +42,7 @@ describe('LandingPage', () => {
   })
 
   it('renders title, status semantics, and upload form', async () => {
-    render(<LandingPage onJobCreated={vi.fn()} />)
+    render(<LandingPage onJobCreated={vi.fn()} onPrivacyPolicy={vi.fn()} />)
 
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/Requirements Verification/i)
     expect(screen.getAllByText('Verified').length).toBeGreaterThan(0)
@@ -63,7 +63,7 @@ describe('LandingPage', () => {
       message: 'Example completed',
     })
 
-    render(<LandingPage onJobCreated={onJobCreated} />)
+    render(<LandingPage onJobCreated={onJobCreated} onPrivacyPolicy={vi.fn()} />)
 
     const exampleBtn = screen.getByRole('button', { name: /Run bundled orders_api example/i })
     await user.click(exampleBtn)
@@ -81,7 +81,7 @@ describe('LandingPage', () => {
       detail: 'Example pipeline failed to execute',
     })
 
-    render(<LandingPage onJobCreated={vi.fn()} />)
+    render(<LandingPage onJobCreated={vi.fn()} onPrivacyPolicy={vi.fn()} />)
 
     const exampleBtn = screen.getByRole('button', { name: /Run bundled orders_api example/i })
     await user.click(exampleBtn)

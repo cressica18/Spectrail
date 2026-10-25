@@ -122,7 +122,10 @@ export function ResultsPage({ jobId, onReset }: Props) {
     getJobReport(jobId, controller.signal)
       .then(setReport)
       .catch((err: ApiError) => {
-        if (!controller.signal.aborted) setLoadError(err.detail)
+        if (!controller.signal.aborted) {
+          // User-friendly message already set by apiFetch
+          setLoadError(err.detail)
+        }
       })
 
     setTraceLoading(true)
@@ -185,9 +188,19 @@ export function ResultsPage({ jobId, onReset }: Props) {
         <div className="max-w-md text-center space-y-4">
           <p className="text-red-400 text-lg font-medium">Failed to load report</p>
           <p className="text-slate-500 text-sm">{loadError}</p>
-          <button onClick={onReset} className="text-brand-400 hover:underline text-sm">
-            ← Start a new verification
-          </button>
+          <div className="flex gap-3 justify-center">
+            <button
+              onClick={() => window.location.reload()}
+              className="px-4 py-2 bg-brand-600 hover:bg-brand-500 text-white rounded-lg text-sm font-medium
+                focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400"
+            >
+              Retry
+            </button>
+            <button onClick={onReset} className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-sm
+              focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500">
+              New verification
+            </button>
+          </div>
         </div>
       </main>
     )
@@ -212,7 +225,7 @@ export function ResultsPage({ jobId, onReset }: Props) {
     sortKey === key ? (sortDir === 'asc' ? ' ↑' : ' ↓') : ''
 
   return (
-    <main className="min-h-screen bg-slate-950">
+    <main id="main-content" className="min-h-screen bg-slate-950">
       {/* Header */}
       <header className="border-b border-slate-800/60 bg-slate-950/80 backdrop-blur-sm sticky top-0 z-10">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between gap-4">

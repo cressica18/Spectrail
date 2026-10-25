@@ -20,6 +20,30 @@
     outline: none;
     box-shadow: var(--focus-ring);
   }
+
+  /* Respect reduced motion preference */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+
+  /* Skip to main content link for keyboard users */
+  .skip-link {
+    @apply absolute -top-10 left-4 z-50 bg-brand-600 text-white px-4 py-2 rounded-lg
+           focus:top-4 focus:z-50 transition-all;
+  }
+
+  /* Screen reader only */
+  .sr-only {
+    @apply absolute w-px h-px p-0 -m-px overflow-hidden whitespace-nowrap border-0;
+    clip: rect(0, 0, 0, 0);
+  }
 }
 
 @layer components {
@@ -57,36 +81,16 @@
   .divider {
     @apply border-t border-slate-800;
   }
-}
 
-/* Custom scrollbar */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-::-webkit-scrollbar-thumb {
-  @apply bg-slate-700 rounded-full;
-}
-::-webkit-scrollbar-thumb:hover {
-  @apply bg-slate-600;
-}
+  /* Skip to main content link */
+  .skip-link {
+    @apply absolute -top-10 left-4 z-50 bg-brand-600 text-white px-4 py-2 rounded-lg
+           focus:top-4 focus:z-50 transition-all;
+  }
 
-/* Upload drop zone animations */
-.drop-zone-active {
-  animation: pulse-border 1s ease-in-out infinite;
-}
-@keyframes pulse-border {
-  0%, 100% { border-color: rgb(43, 96, 240); }
-  50%       { border-color: rgb(91, 131, 255); }
-}
-
-/* Stage progress bar */
-.progress-track {
-  @apply h-1.5 bg-slate-800 rounded-full overflow-hidden;
-}
-.progress-fill {
-  @apply h-full bg-brand-500 rounded-full transition-all duration-500 ease-out;
+  /* Screen reader only */
+  .sr-only {
+    @apply absolute w-px h-px p-0 -m-px overflow-hidden whitespace-nowrap border-0;
+    clip: rect(0, 0, 0, 0);
+  }
 }

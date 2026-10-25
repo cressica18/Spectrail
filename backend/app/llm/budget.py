@@ -146,6 +146,9 @@ class Budget:
     daily_tokens_in_used: int = field(default_factory=_load_daily_tokens_used)
     daily_tokens_in_cap: Optional[int] = None
 
+    # Tracks estimated tokens reserved for the current in-flight call (for daily cap adjustment)
+    _daily_tokens_reserved: int = 0
+
     def check_or_raise(self, stage: str = "", estimated_tokens_in: int = 0) -> None:
         """
         Raise BudgetExhausted if any limit is already exceeded.
@@ -156,7 +159,7 @@ class Budget:
         Args:
             stage: Human-readable stage name for error messages.
             estimated_tokens_in: Estimated input tokens for the upcoming call.
-                Used for atomic daily cap reservation check.
+                Used for atomic daily cap reservation.
         """
         label = f" (stage={stage})" if stage else ""
         if self.calls >= self.max_calls:
@@ -172,27 +175,28 @@ class Budget:
                 f"max_tokens_out={self.max_tokens_out} reached{label}"
             )
         if self.daily_tokens_in_cap is not None:
-            # Atomically check daily cap with current persisted value + estimated tokens
-            _DAILY_CAP_LOCK_FILE.parent.mkdir(parents=True, exist_ok=True)
-            _DAILY_CAP_LOCK_FILE.touch(exist_ok=True)
-            with open(_DAILY_CAP_LOCK_FILE, "w") as lock_f:
-                try:
-                    fcntl.flock(lock_f.fileno(), fcntl.LOCK_EX)
-                except Exception:
-                    pass
-                try:
-                    current = _load_daily_tokens_used()
-                    if current + estimated_tokens_in > self.daily_tokens_in_cap:
-                        raise BudgetExhausted(
-                            f"daily_tokens_in_cap={self.daily_tokens_in_cap} would be exceeded{label}"
-                        )
-                    # Update local copy to match persisted value
-                    self.daily_tokens_in_used = current
-                finally:
+            # Only reserve if we haven't already reserved for this call
+            if self._daily_tokens_reserved == 0 and estimated_tokens_in > 0:
+                if not self.reserve_daily_tokens(estimated_tokens_in):
+                    raise BudgetExhausted(
+                        f"daily_tokens_in_cap={self.daily_tokens_in_cap} would be exceeded{label}"
+                    )
+                self._daily_tokens_reserved = estimated_tokens_in
+                # Update local copy to match persisted value after reservation
+                _DAILY_CAP_LOCK_FILE.parent.mkdir(parents=True, exist_ok=True)
+                _DAILY_CAP_LOCK_FILE.touch(exist_ok=True)
+                with open(_DAILY_CAP_LOCK_FILE, "w") as lock_f:
                     try:
-                        fcntl.flock(lock_f.fileno(), fcntl.LOCK_UN)
+                        fcntl.flock(lock_f.fileno(), fcntl.LOCK_EX)
                     except Exception:
                         pass
+                    try:
+                        self.daily_tokens_in_used = _load_daily_tokens_used()
+                    finally:
+                        try:
+                            fcntl.flock(lock_f.fileno(), fcntl.LOCK_UN)
+                        except Exception:
+                            pass
 
     def record_call(
         self,
@@ -207,10 +211,21 @@ class Budget:
             self.calls += 1
             self.tokens_in += tokens_in
             self.tokens_out += tokens_out
-            self.daily_tokens_in_used += tokens_in
-            # Persist daily usage atomically
+            # Adjust daily cap: we reserved estimated tokens, now record actual
             if self.daily_tokens_in_cap is not None:
-                _atomic_update_daily_tokens(tokens_in)
+                delta = tokens_in - self._daily_tokens_reserved
+                if delta != 0:
+                    _atomic_update_daily_tokens(delta)
+                self.daily_tokens_in_used += tokens_in
+                self._daily_tokens_reserved = 0
+
+    def release_daily_reservation(self) -> None:
+        """Release any reserved daily tokens (call on call failure)."""
+        if self.daily_tokens_in_cap is not None and self._daily_tokens_reserved > 0:
+            # Release the reserved tokens by subtracting them
+            _atomic_update_daily_tokens(-self._daily_tokens_reserved)
+            self.daily_tokens_in_used -= self._daily_tokens_reserved
+            self._daily_tokens_reserved = 0
 
     def reserve_daily_tokens(self, tokens_in: int) -> bool:
         """
@@ -258,9 +273,13 @@ def make_budget_from_limits(limits) -> Budget:
         try:
             daily_cap = int(daily_cap_str)
             if daily_cap <= 0:
-                daily_cap = None  # Treat non-positive as unlimited
-        except ValueError:
-            daily_cap = None  # Invalid value treated as unlimited
+                raise ValueError(
+                    f"SPECTRAIL_DAILY_TOKENS_CAP must be a positive integer, got {daily_cap_str}"
+                )
+        except ValueError as e:
+            raise ValueError(
+                f"Invalid SPECTRAIL_DAILY_TOKENS_CAP value '{daily_cap_str}': {e}"
+            ) from e
     else:
         daily_cap = None
 

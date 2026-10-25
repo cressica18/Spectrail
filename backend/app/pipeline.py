@@ -27,6 +27,8 @@ are unchanged. This module is the integration layer only.
 from __future__ import annotations
 
 import datetime
+import hashlib
+import hmac
 import json
 import logging
 import os
@@ -50,6 +52,51 @@ from backend.app.schemas import (
     Requirement,
 )
 from backend.app.trace.writer import TraceWriter
+
+
+def _persist_job_ownership(job_dir: Path, job_id: str, upload_code: str | None) -> None:
+    """
+    Persist job ownership metadata to disk.
+    
+    Writes a small JSON file containing the ownership HMAC.
+    This allows ownership verification after process restart.
+    """
+    if not upload_code:
+        return
+    try:
+        from backend.app.api.routes import _OWNERSHIP_HMAC_SECRET
+        if not _OWNERSHIP_HMAC_SECRET:
+            return
+        msg = f"{job_id}:{upload_code}".encode("utf-8")
+        key = _OWNERSHIP_HMAC_SECRET.encode("utf-8")
+        ownership_hmac = hmac.new(key, msg, hashlib.sha256).hexdigest()
+        
+        meta = {
+            "job_id": job_id,
+            "ownership_hmac": ownership_hmac,
+            "version": 1,
+        }
+        meta_path = job_dir / "job_meta.json"
+        meta_path.write_text(json.dumps(meta), encoding="utf-8")
+    except Exception:
+        # Non-fatal: ownership metadata write failure doesn't block the pipeline
+        pass
+
+
+def _load_job_ownership(job_dir: Path) -> str:
+    """
+    Load job ownership HMAC from disk.
+    
+    Returns the stored HMAC string, or empty string if not found/invalid.
+    """
+    try:
+        meta_path = job_dir / "job_meta.json"
+        if not meta_path.exists():
+            return ""
+        data = json.loads(meta_path.read_text(encoding="utf-8"))
+        return data.get("ownership_hmac", "")
+    except Exception:
+        return ""
 
 
 # In-memory registry for jobs and partial reports
@@ -396,6 +443,8 @@ def run_verification_pipeline(
             failed_stage=failed_stage,
             error_count=len(errors),
         )
+        # Persist ownership metadata for post-restart verification
+        _persist_job_ownership(job_dir, job_id, upload_code)
         _release_job_slot()
         return report
 
@@ -403,6 +452,7 @@ def run_verification_pipeline(
     JOBS_STORE[job_id]["stage"] = JobStage.FAILED
     JOBS_STORE[job_id]["error"] = "Pipeline produced no report (check trace for details)"
     trace_writer.emit("job_end", stage="pipeline", outcome="no_report")
+    _persist_job_ownership(job_dir, job_id, upload_code)
     _release_job_slot()
     raise RuntimeError("Pipeline completed but produced no report — check trace")
 

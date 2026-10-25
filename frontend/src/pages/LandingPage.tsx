@@ -20,6 +20,7 @@ const DEFAULT_MAX_REQ = 1024 * 1024
 
 interface Props {
   onJobCreated: (jobId: string) => void
+  onPrivacyPolicy: () => void
 }
 
 interface FormErrors {
@@ -75,6 +76,7 @@ export function LandingPage({ onJobCreated }: Props) {
       onJobCreated(res.job_id)
     } catch (err) {
       const apiErr = err as ApiError
+      // User-friendly message already set by apiFetch
       setErrors({ submit: apiErr.detail ?? 'Upload failed — please try again' })
     } finally {
       setUploading(false)
@@ -102,7 +104,7 @@ export function LandingPage({ onJobCreated }: Props) {
     : 'text-slate-400 bg-slate-800/50 border-slate-700/50'
 
   return (
-    <main className="min-h-screen bg-slate-950 flex flex-col">
+    <main id="main-content" className="min-h-screen bg-slate-950 flex flex-col">
       {/* Header */}
       <header className="border-b border-slate-800/60 bg-slate-950/80 backdrop-blur-sm sticky top-0 z-10">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between">
@@ -258,6 +260,16 @@ export function LandingPage({ onJobCreated }: Props) {
           <p className="text-xs text-slate-600 text-center leading-relaxed">
             Archives are extracted in an isolated sandbox. Max 5 MB compressed · 300 files · 10 directory levels.
             No data is retained after the verification session.
+          </p>
+
+          {/* Privacy policy link */}
+          <p className="text-center text-xs text-slate-600 mt-6">
+            <button
+              onClick={onPrivacyPolicy}
+              className="text-brand-400 hover:text-brand-300 hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand-400 rounded"
+            >
+              Privacy Policy
+            </button>
           </p>
         </div>
       </div>

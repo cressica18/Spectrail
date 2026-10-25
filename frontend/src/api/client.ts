@@ -9,6 +9,7 @@
  * - Validates responses and surfaces backend error messages.
  * - Never exposes API keys, env vars, or secrets.
  * - Base URL is empty string (uses Vite proxy in dev, same-origin in prod).
+ * - Provides user-friendly error messages for common failure modes.
  */
 
 import type {
@@ -21,6 +22,37 @@ import type {
 } from '../types/api'
 
 const BASE = ''  // Same-origin; Vite proxies /api → http://localhost:8000
+
+// ---------------------------------------------------------------------------
+// Error message helpers
+// ---------------------------------------------------------------------------
+
+function getUserFriendlyError(status: number, detail: string): string {
+  switch (status) {
+    case 400:
+      return `Invalid request: ${detail}`
+    case 401:
+      return 'Authentication required. Please check your upload code.'
+    case 403:
+      return `Access denied: ${detail}`
+    case 404:
+      return 'Resource not found. The job may have been deleted or never existed.'
+    case 409:
+      return `Report not ready: ${detail}`
+    case 413:
+      return `File too large: ${detail}`
+    case 415:
+      return `Unsupported file type. Please upload a .md/.txt requirements file and a .zip archive.`
+    case 429:
+      return `Rate limit exceeded. Please wait before submitting another job.`
+    case 500:
+      return 'Server error. Please try again later or contact the administrator.'
+    case 503:
+      return `Service unavailable: ${detail}`
+    default:
+      return detail || `Request failed with status ${status}`
+  }
+}
 
 // ---------------------------------------------------------------------------
 // Core fetch helper
@@ -48,7 +80,8 @@ async function apiFetch<T>(
     } catch {
       // ignore parse failures; use status code message
     }
-    const err: ApiError = { status: res.status, detail }
+    const userMessage = getUserFriendlyError(res.status, detail)
+    const err: ApiError = { status: res.status, detail: userMessage }
     throw err
   }
 

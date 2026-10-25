@@ -5,6 +5,8 @@
  *   landing → progress → results
  *                     ↓
  *                   (failed) → back to landing with error displayed
+ *                     ↓
+ *                   (privacy) → back to landing
  *
  * Any screen can navigate back to landing.
  */
@@ -13,8 +15,9 @@ import { useCallback, useState } from 'react'
 import { LandingPage } from './pages/LandingPage'
 import { ProgressPage } from './pages/ProgressPage'
 import { ResultsPage } from './pages/ResultsPage'
+import { PrivacyPolicyPage } from './pages/PrivacyPolicyPage'
 
-type Screen = 'landing' | 'progress' | 'results'
+type Screen = 'landing' | 'progress' | 'results' | 'privacy'
 
 interface AppState {
   screen: Screen
@@ -40,8 +43,6 @@ export default function App() {
   }, [])
 
   const handleFailed = useCallback((error: string) => {
-    // Show progress page with the error state (StageProgress handles it)
-    // Poll has already stopped, error is displayed in ProgressPage
     setState((s) => ({ ...s, pipelineError: error }))
   }, [])
 
@@ -49,12 +50,24 @@ export default function App() {
     setState(INITIAL_STATE)
   }, [])
 
-  const { screen, jobId } = state
+  const handlePrivacyPolicy = useCallback(() => {
+    setState((s) => ({ ...s, screen: 'privacy' }))
+  }, [])
+
+  const handleClosePrivacyPolicy = useCallback(() => {
+    setState((s) => ({ ...s, screen: 'landing' }))
+  }, [])
+
+  const { screen, jobId, pipelineError } = state
 
   return (
     <>
+      <a href="#main-content" className="skip-link">Skip to main content</a>
       {screen === 'landing' && (
-        <LandingPage onJobCreated={handleJobCreated} />
+        <LandingPage
+          onJobCreated={handleJobCreated}
+          onPrivacyPolicy={handlePrivacyPolicy}
+        />
       )}
 
       {screen === 'progress' && jobId && (
@@ -71,6 +84,10 @@ export default function App() {
           jobId={jobId}
           onReset={handleReset}
         />
+      )}
+
+      {screen === 'privacy' && (
+        <PrivacyPolicyPage onClose={handleClosePrivacyPolicy} />
       )}
     </>
   )

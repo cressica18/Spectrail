@@ -29,7 +29,7 @@ export function ProgressPage({ jobId, onComplete, onFailed, onReset }: Props) {
   const isTerminal = status ? TERMINAL_STAGES.has(status.stage) : false
 
   return (
-    <main className="min-h-screen bg-slate-950 flex flex-col">
+    <main id="main-content" className="min-h-screen bg-slate-950 flex flex-col">
       {/* Header */}
       <header className="border-b border-slate-800/60 bg-slate-950/80 backdrop-blur-sm">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between">
@@ -64,8 +64,8 @@ export function ProgressPage({ jobId, onComplete, onFailed, onReset }: Props) {
             {error ? (
               <div role="alert" className="space-y-4">
                 <div className="bg-red-900/30 border border-red-800/50 rounded-lg p-4 text-sm text-red-300">
-                  <p className="font-medium mb-1">Could not reach the server</p>
-                  <p>{error.detail}</p>
+                  <p className="font-medium mb-1">Connection error</p>
+                  <p>{error.detail ?? 'Could not reach the server. Please check your connection and try again.'}</p>
                 </div>
                 <button
                   onClick={onReset}

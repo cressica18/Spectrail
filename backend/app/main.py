@@ -81,26 +81,39 @@ class BodySizeLimitMiddleware:
 
         # For chunked encoding or missing Content-Length, wrap receive to count bytes
         bytes_received = 0
+        limit_exceeded = False
 
         async def limited_receive() -> dict:
-            nonlocal bytes_received
+            nonlocal bytes_received, limit_exceeded
             message = await receive()
             if message["type"] == "http.request":
                 body = message.get("body", b"")
                 bytes_received += len(body)
                 if bytes_received > self.max_size:
+                    limit_exceeded = True
+                    # Return a response directly instead of raising
                     response = JSONResponse(
                         status_code=413,
                         content={"detail": f"Request body exceeds maximum size of {self.max_size} bytes"},
                     )
                     await response(scope, receive, send)
-                    raise RuntimeError("Body size limit exceeded")  # Stop processing
+                    # Signal to stop processing by returning a special message
+                    # but we've already sent the response
+                    raise StopAsyncIteration("Body size limit exceeded")
+            elif message["type"] == "http.disconnect":
+                # Client disconnected - stop counting
+                pass
             return message
 
         try:
             await self.app(scope, limited_receive, send)
-        except RuntimeError:
-            pass  # Already sent 413 response
+        except StopAsyncIteration:
+            # Limit was exceeded, response already sent
+            pass
+        except Exception:
+            # Any other exception - re-raise
+            if not limit_exceeded:
+                raise
 
 
 app.add_middleware(BodySizeLimitMiddleware, max_size=_MAX_BODY_SIZE)
