@@ -17,6 +17,26 @@ try:
 except ImportError:
     pass
 
+def _read_secret_file(secret_name: str) -> str | None:
+    """Read a secret from Docker secrets directory (/run/secrets/)."""
+    secret_path = Path("/run/secrets") / secret_name
+    if secret_path.exists():
+        try:
+            return secret_path.read_text(encoding="utf-8").strip()
+        except Exception:
+            pass
+    return None
+
+def _get_env_or_secret(env_var: str, secret_name: str) -> str:
+    """Get value from environment variable, falling back to Docker secret file."""
+    value = os.environ.get(env_var, "").strip()
+    if value:
+        return value
+    secret_value = _read_secret_file(secret_name)
+    if secret_value:
+        return secret_value
+    return ""
+
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.datastructures import Headers
@@ -47,15 +67,19 @@ def _validate_startup_config() -> None:
     warnings: list[str] = []
 
     # Detect production mode: any of these indicate production intent
+    # Check both env vars and Docker secrets
+    upload_code = _get_env_or_secret("SPECTRAIL_UPLOAD_CODE", "upload_code")
+    admin_secret = _get_env_or_secret("SPECTRAIL_ADMIN_SECRET", "admin_secret")
+    cors_origins = _get_env_or_secret("SPECTRAIL_CORS_ORIGINS", "")
     is_production = (
         os.environ.get("SPECTRAIL_PRODUCTION", "").lower() in ("1", "true", "yes")
-        or os.environ.get("SPECTRAIL_UPLOAD_CODE", "").strip() != ""
-        or os.environ.get("SPECTRAIL_ADMIN_SECRET", "").strip() != ""
-        or os.environ.get("SPECTRAIL_CORS_ORIGINS", "").strip() not in ("", "*")
+        or upload_code != ""
+        or admin_secret != ""
+        or cors_origins not in ("", "*")
     )
 
     # Check critical secrets
-    nebius_key = os.environ.get("NEBIUS_API_KEY", "").strip()
+    nebius_key = _get_env_or_secret("NEBIUS_API_KEY", "nebius_api_key")
     if not nebius_key:
         msg = "NEBIUS_API_KEY not set — LLM calls will fail"
         if is_production:
@@ -65,7 +89,7 @@ def _validate_startup_config() -> None:
     elif nebius_key == "your-nebius-api-key-here":
         errors.append("NEBIUS_API_KEY appears to be the placeholder value")
 
-    nebius_model = os.environ.get("NEBIUS_MODEL_ID", "").strip()
+    nebius_model = _get_env_or_secret("NEBIUS_MODEL_ID", "nebius_model_id")
     if not nebius_model:
         msg = "NEBIUS_MODEL_ID not set — LLM calls will fail"
         if is_production:
@@ -79,7 +103,6 @@ def _validate_startup_config() -> None:
         warnings.append(f"Unknown SPECTRAIL_EXEC_MODE='{exec_mode}' — will auto-detect")
 
     # Check upload code for public deployments
-    upload_code = os.environ.get("SPECTRAIL_UPLOAD_CODE", "").strip()
     if not upload_code:
         msg = "SPECTRAIL_UPLOAD_CODE not set — upload endpoints are OPEN (development only)"
         if is_production:
@@ -88,7 +111,6 @@ def _validate_startup_config() -> None:
             warnings.append(msg)
 
     # Check admin secret
-    admin_secret = os.environ.get("SPECTRAIL_ADMIN_SECRET", "").strip()
     if not admin_secret:
         msg = "SPECTRAIL_ADMIN_SECRET not set — admin endpoints are OPEN (development only)"
         if is_production:
@@ -97,7 +119,7 @@ def _validate_startup_config() -> None:
             warnings.append(msg)
 
     # Check ownership HMAC secret
-    hmac_secret = os.environ.get("SPECTRAIL_OWNERSHIP_HMAC_SECRET", "").strip()
+    hmac_secret = _get_env_or_secret("SPECTRAIL_OWNERSHIP_HMAC_SECRET", "ownership_hmac_secret")
     if not hmac_secret and upload_code:
         msg = "SPECTRAIL_OWNERSHIP_HMAC_SECRET not set — rotating upload code breaks existing job access"
         if is_production:
@@ -116,7 +138,6 @@ def _validate_startup_config() -> None:
             errors.append(f"SPECTRAIL_DAILY_TOKENS_CAP must be an integer, got '{daily_cap}'")
 
     # Check CORS origins
-    cors_origins = os.environ.get("SPECTRAIL_CORS_ORIGINS", "").strip()
     if not cors_origins:
         warnings.append("SPECTRAIL_CORS_ORIGINS not set — defaulting to localhost-only for development")
     elif cors_origins == "*" and is_production:

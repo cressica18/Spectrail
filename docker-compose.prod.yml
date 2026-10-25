@@ -18,6 +18,15 @@ services:
       - upload_code
       - admin_secret
       - ownership_hmac_secret
+    # Security hardening (override base compose)
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /app/tmp:rw,size=64m,uid=10001,gid=10001
+      - /app/cache:rw,size=32m,uid=10001,gid=10001
     # Resource limits
     deploy:
       resources:
@@ -27,6 +36,7 @@ services:
         reservations:
           cpus: '0.5'
           memory: 512M
+    pids_limit: 128
     # Logging to stdout for container log aggregation
     logging:
       driver: "json-file"
@@ -41,6 +51,11 @@ services:
     image: caddy:2-alpine
     container_name: spectrail-caddy
     restart: unless-stopped
+    # Security hardening for Caddy
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     ports:
       - "80:80"
       - "443:443"

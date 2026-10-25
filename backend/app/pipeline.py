@@ -127,6 +127,9 @@ _active_job_count = 0
 _cleanup_thread: threading.Thread | None = None
 _cleanup_stop_event = threading.Event()
 
+# Track active job cancellation for graceful shutdown
+_shutdown_requested = False
+
 
 def _get_graph():
     """Lazily build and cache the compiled LangGraph pipeline."""
@@ -158,12 +161,41 @@ def _cleanup_loop() -> None:
 
 
 def stop_cleanup_task() -> None:
-    """Stop the background cleanup thread."""
+    """Stop the background cleanup thread and cancel active jobs."""
+    global _shutdown_requested
+    _shutdown_requested = True
+    
+    # Signal cleanup thread to stop
     _cleanup_stop_event.set()
+    
+    # Wait for cleanup thread to finish
     global _cleanup_thread
     if _cleanup_thread is not None:
-        _cleanup_thread.join(timeout=5.0)
+        _cleanup_thread.join(timeout=10.0)
         _cleanup_thread = None
+    
+    # Cancel any active jobs by marking them as failed
+    _cancel_active_jobs()
+
+
+def _cancel_active_jobs() -> None:
+    """Mark all active jobs as cancelled due to shutdown."""
+    logger = logging.getLogger(__name__)
+    cancelled_count = 0
+    for job_id, job_info in JOBS_STORE.items():
+        stage = job_info.get("stage")
+        if stage not in (JobStage.COMPLETED, JobStage.FAILED):
+            job_info["stage"] = JobStage.FAILED
+            job_info["error"] = "Job cancelled due to application shutdown"
+            cancelled_count += 1
+            logger.warning("Cancelled active job %s due to shutdown", job_id)
+    if cancelled_count:
+        logger.info("Cancelled %d active job(s) during shutdown", cancelled_count)
+
+
+def is_shutdown_requested() -> bool:
+    """Check if application shutdown has been requested."""
+    return _shutdown_requested
 
 
 def cleanup_expired_jobs(data_dir: Path | None = None) -> int:
@@ -393,6 +425,11 @@ def run_verification_pipeline(
     # --- Invoke the LangGraph pipeline ---
     JOBS_STORE[job_id]["stage"] = JobStage.INDEXING
     JOBS_STORE[job_id]["progress"] = 0.1
+
+    # Check for shutdown request before starting pipeline
+    if is_shutdown_requested():
+        _release_job_slot()
+        raise RuntimeError("Job cancelled: application shutdown requested")
 
     try:
         graph = _get_graph()

@@ -1,3 +1,6 @@
+# SpecTrail Runner - Sandboxed Test Execution Container
+# Hardened for running untrusted test code
+
 FROM python:3.12-slim
 
 # Install system dependencies (no build tools needed for pure python libs)
@@ -16,7 +19,7 @@ RUN pip install --no-cache-dir \
     httpx==0.27.2 \
     pydantic==2.9.2
 
-# Copy plugin
+# Copy plugin and entrypoint
 RUN mkdir -p /opt/spectrail /work /out /src && \
     chown -R spectrail:spectrail /opt/spectrail /work /out /src
 
@@ -24,7 +27,13 @@ COPY spectrail_plugin.py /opt/spectrail/spectrail_plugin.py
 COPY entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
 
+# Create writable directories for tmpfs mounts
+RUN mkdir -p /work /tmp && chown -R spectrail:spectrail /work /tmp
+
 USER spectrail
 WORKDIR /work
+
+# Read-only root filesystem will be enforced at runtime via --read-only
+# with tmpfs mounts for /work, /tmp, /out
 
 ENTRYPOINT ["/entrypoint.sh"]

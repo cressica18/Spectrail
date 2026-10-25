@@ -122,18 +122,31 @@ def _get_client_ip(request: Request) -> str:
 # Upload access code (optional, for public demo protection)
 # If empty (default), upload endpoints are open - suitable for local development only.
 # In production/public demos, SET THIS to a strong random value.
-_UPLOAD_CODE = os.environ.get("SPECTRAIL_UPLOAD_CODE", "").strip()
+def _get_env_or_secret(env_var: str, secret_name: str) -> str:
+    """Get value from environment variable, falling back to Docker secret file."""
+    value = os.environ.get(env_var, "").strip()
+    if value:
+        return value
+    secret_path = Path("/run/secrets") / secret_name
+    if secret_path.exists():
+        try:
+            return secret_path.read_text(encoding="utf-8").strip()
+        except Exception:
+            pass
+    return ""
+
+_UPLOAD_CODE = _get_env_or_secret("SPECTRAIL_UPLOAD_CODE", "upload_code")
 
 # Admin secret (optional, separate from upload code for operational endpoints)
 # If empty (default), admin endpoints are open - suitable for local development only.
 # In production, SET THIS to a strong random value.
-_ADMIN_SECRET = os.environ.get("SPECTRAIL_ADMIN_SECRET", "").strip()
+_ADMIN_SECRET = _get_env_or_secret("SPECTRAIL_ADMIN_SECRET", "admin_secret")
 
 # HMAC secret for job ownership tokens (MUST be set separately from upload code in production)
 # Used to sign/verify job ownership without storing raw upload codes on disk.
 # If empty and upload code is set, a WARNING is logged at startup.
 # Rotating this secret invalidates access to ALL existing jobs.
-_OWNERSHIP_HMAC_SECRET = os.environ.get("SPECTRAIL_OWNERSHIP_HMAC_SECRET", "").strip()
+_OWNERSHIP_HMAC_SECRET = _get_env_or_secret("SPECTRAIL_OWNERSHIP_HMAC_SECRET", "ownership_hmac_secret")
 
 
 def _compute_ownership_hmac(upload_code: str, job_id: str) -> str:

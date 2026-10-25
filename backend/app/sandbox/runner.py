@@ -190,7 +190,31 @@ def run_tests(
                 raw_error="Docker executable not found on host",
             )
 
+        # Verify Docker daemon is reachable
+        try:
+            subprocess.run(
+                [docker_bin, "info"],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=3.0,
+                check=True,
+            )
+        except subprocess.CalledProcessError:
+            return TestResults(
+                executed=False,
+                exec_mode="docker",
+                raw_error="Docker daemon not reachable",
+            )
+        except subprocess.TimeoutExpired:
+            return TestResults(
+                executed=False,
+                exec_mode="docker",
+                raw_error="Docker daemon did not respond in time",
+            )
+
         # Fixed container command with strict confinement
+        # Note: The runner image has a 15s pytest timeout; we add a small buffer
+        container_timeout = int(limits.test_timeout_seconds) + 10
         docker_cmd = [
             docker_bin,
             "run",
@@ -205,8 +229,8 @@ def run_tests(
             "--user", "10001",
             "--tmpfs", "/work:rw,size=64m,uid=10001,gid=10001",
             "--tmpfs", "/tmp:rw,size=16m,uid=10001,gid=10001",
+            "--tmpfs", "/out:rw,size=16m,uid=10001,gid=10001",
             "-v", f"{repo_dir}:/src:ro",
-            "-v", f"{out_dir}:/out:rw",
             "spectrail-runner:py312",
         ]
 
@@ -215,14 +239,14 @@ def run_tests(
                 docker_cmd,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
-                timeout=limits.test_timeout_seconds + 5.0,
+                timeout=container_timeout,
             )
         except subprocess.TimeoutExpired:
             return TestResults(
                 executed=True,
                 exec_mode="docker",
                 errors=1,
-                raw_error=f"Container execution timed out after {limits.test_timeout_seconds}s",
+                raw_error=f"Container execution timed out after {container_timeout}s",
             )
         except Exception as exc:
             return TestResults(

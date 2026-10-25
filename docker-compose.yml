@@ -17,6 +17,27 @@ services:
     container_name: spectrail-backend
     restart: unless-stopped
     user: "10001:10001"
+    # Security hardening
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /app/tmp:rw,size=64m,uid=10001,gid=10001
+      - /app/cache:rw,size=32m,uid=10001,gid=10001
+    # Resource limits
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 1G
+        reservations:
+          cpus: '0.5'
+          memory: 512M
+    pids_limit: 128
+    env_file:
+      - .env
     environment:
       # Required secrets (NO DEFAULTS - must be provided via .env or secrets)
       - NEBIUS_API_KEY
@@ -53,7 +74,7 @@ services:
     ports:
       - "127.0.0.1:8000:8000"  # Bind to localhost only; reverse proxy handles external
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/api/health"]
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/ready"]
       interval: 30s
       timeout: 5s
       start_period: 10s
@@ -66,17 +87,16 @@ services:
 
   # ────────────────────────────────────────────────────────────────────────────
   # Docker runner for sandboxed test execution (used when SPECTRAIL_EXEC_MODE=docker)
+  # This service defines the image; actual test containers are created per-job
+  # by the backend via docker CLI, not by Compose.
   # ────────────────────────────────────────────────────────────────────────────
   runner:
     build:
       context: ./docker/runner
       dockerfile: Dockerfile
     image: spectrail-runner:py312
-    container_name: spectrail-runner
-    # No restart - runner containers are ephemeral, created per-job
-    user: "10001:10001"
-    # Runner has no persistent volumes or exposed ports
-    # It is invoked by the backend via docker CLI
+    # No container_name, no restart - runner containers are ephemeral, created per-job
+    # by the backend. This service only exists to build the image.
     profiles:
       - docker-execution
 

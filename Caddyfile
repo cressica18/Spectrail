@@ -30,9 +30,9 @@
         -Server
     }
 
-    # Request size limit (8 MB for uploads)
+    # Request size limit (10 MB for uploads, matches backend SPECTRAIL_UPLOAD_SIZE)
     request_body {
-        max_size 8MB
+        max_size 10MB
     }
 
     # Timeouts
@@ -42,14 +42,17 @@
         idle   300s
     }
 
-    # Rate limiting for upload endpoints
-    @upload path /api/jobs /api/jobs/example
-    rate_limit @upload {
-        # 10 requests per minute per IP (matches SPECTRAIL_UPLOAD_RATE_LIMIT)
-        requests 10
-        window 1m
-        key {remote}
-    }
+    # Note: Rate limiting for upload endpoints is handled at the application level
+    # via SPECTRAIL_UPLOAD_RATE_LIMIT. If you want Caddy-level rate limiting,
+    # you need the ratelimit module (not included in standard Caddy):
+    #   https://caddyserver.com/docs/modules/http/ratelimit
+    # Uncomment the following if you have the module:
+    # @upload path /api/jobs /api/jobs/example
+    # rate_limit @upload {
+    #     requests 10
+    #     window 1m
+    #     key {remote}
+    # }
 
     # Health/readiness endpoints - no rate limiting
     @health path /api/health /api/ready
