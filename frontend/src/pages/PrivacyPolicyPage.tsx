@@ -232,8 +232,8 @@ export function PrivacyPolicyPage({ onClose }: { onClose: () => void }) {
           verification task, traditional data subject rights apply as follows:</p>
           <ul className="space-y-3 list-disc list-inside">
             <li>
-              <strong>Access</strong> — You can retrieve your job's report and trace via
-              <code>GET /api/jobs/{job_id}/report</code> and <code>/trace</code> using the
+              <strong>Access</strong> — You can retrieve your job's report and trace via{' '}
+              <code>GET /api/jobs/{'{job_id}'}/report</code> and <code>/trace</code> using the
               same upload code.
             </li>
             <li>

@@ -7,33 +7,46 @@ import { conditionStatusLabel } from '../../utils/format'
 
 interface Props {
   status: ConditionStatus
+  showLabel?: boolean
 }
 
-// Use lighter shades (300) for better contrast on dark background
-const dotClass: Record<ConditionStatus, string> = {
-  PASSED:     'bg-emerald-300',
-  FAILED:     'bg-red-300',
-  CONFLICT:   'bg-orange-300',
-  UNRESOLVED: 'bg-amber-300',
+const statusConfig: Record<ConditionStatus, { dot: string; text: string; border: string }> = {
+  PASSED: {
+    dot: 'bg-emerald-400',
+    text: 'text-emerald-400',
+    border: 'border-emerald-500/40',
+  },
+  FAILED: {
+    dot: 'bg-rose-400',
+    text: 'text-rose-400',
+    border: 'border-rose-500/40',
+  },
+  CONFLICT: {
+    dot: 'bg-orange-400',
+    text: 'text-orange-400',
+    border: 'border-orange-500/40',
+  },
+  UNRESOLVED: {
+    dot: 'bg-amber-400',
+    text: 'text-amber-400',
+    border: 'border-amber-500/40',
+  },
 }
 
-const textClass: Record<ConditionStatus, string> = {
-  PASSED:     'text-emerald-300',
-  FAILED:     'text-red-300',
-  CONFLICT:   'text-orange-300',
-  UNRESOLVED: 'text-amber-300',
-}
+export function ConditionStatusDot({ status, showLabel = true }: Props) {
+  const config = statusConfig[status] ?? statusConfig.UNRESOLVED
 
-export function ConditionStatusDot({ status }: Props) {
   return (
-    <span className="inline-flex items-center gap-1.5">
+    <span className="inline-flex items-center gap-1.5" title={`Condition status: ${conditionStatusLabel(status)}`}>
       <span
-        className={`inline-block w-2 h-2 rounded-full flex-shrink-0 ${dotClass[status]}`}
+        className={`inline-block w-2 h-2 rounded-full flex-shrink-0 border ${config.dot} ${config.border}`}
         aria-hidden="true"
       />
-      <span className={`text-xs font-medium ${textClass[status]}`}>
-        {conditionStatusLabel(status)}
-      </span>
+      {showLabel && (
+        <span className={`text-[11px] font-mono font-medium ${config.text}`}>
+          {conditionStatusLabel(status)}
+        </span>
+      )}
     </span>
   )
 }

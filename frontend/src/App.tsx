@@ -67,6 +67,7 @@ export default function App() {
         <LandingPage
           onJobCreated={handleJobCreated}
           onPrivacyPolicy={handlePrivacyPolicy}
+          initialError={pipelineError}
         />
       )}
 

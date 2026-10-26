@@ -115,7 +115,7 @@ describe('ResultsPage', () => {
     render(<ResultsPage jobId="job-98765432-1234" onReset={vi.fn()} />)
 
     await waitFor(() => {
-      expect(screen.getByText('Verification summary')).toBeInTheDocument()
+      expect(screen.getByText('Verification result')).toBeInTheDocument()
     })
 
     // Verified: 1, Failed: 1, Unverified: 1, Tests run: 4

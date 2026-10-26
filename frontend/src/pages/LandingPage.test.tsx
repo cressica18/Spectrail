@@ -44,14 +44,12 @@ describe('LandingPage', () => {
   it('renders title, status semantics, and upload form', async () => {
     render(<LandingPage onJobCreated={vi.fn()} onPrivacyPolicy={vi.fn()} />)
 
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/Requirements Verification/i)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/Verify requirements against/i)
     expect(screen.getAllByText('Verified').length).toBeGreaterThan(0)
     expect(screen.getAllByText('Failed').length).toBeGreaterThan(0)
     expect(screen.getAllByText('Unverified').length).toBeGreaterThan(0)
 
-    await waitFor(() => {
-      expect(screen.getByText('exec: docker')).toBeInTheDocument()
-    })
+    // Exec mode label removed from header - no debug label visible
   })
 
   it('triggers example job when clicking run example button', async () => {

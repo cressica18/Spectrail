@@ -1,21 +1,23 @@
 /**
- * ResultsPage — the main verification results dashboard.
+ * ResultsPage — Forensic Verification Results Report Dashboard.
  *
- * Shows:
- * - Summary bar (Verified/Failed/Unverified counts + test results)
- * - Exec mode and investigation loop info
- * - Sortable requirements table with status badges
- * - Per-requirement evidence drawer (click to open)
- * - Trace viewer
- * - JSON download
- *
- * All data comes from the actual backend report — no invented statuses.
+ * Information Hierarchy:
+ * 1. Overall Outcome (Definitive Verdict Hero)
+ * 2. Key Metrics Deck (Verified, Failed, Unverified, Tests)
+ * 3. Important Failures Spotlight (Suspected defects, assertion diffs)
+ * 4. Evidence Investigation Map (Visual route trace with real report data)
+ * 5. Requirements Evidence Table (Filterable, sortable, expandable)
+ * 6. Investigation Loop Telemetry (Iterations, termination reason)
+ * 7. Test Results Suite (pytest breakdown, duration, failures)
+ * 8. Execution Trace Log
+ * 9. JSON Report Export
  */
 
 import { useCallback, useEffect, useState } from 'react'
 import { getJobReport, getJobTrace } from '../api/client'
 import { EvidenceDrawer } from '../components/EvidenceDrawer'
 import { TraceViewer } from '../components/TraceViewer'
+import { EvidenceFlowVisualization } from '../components/EvidenceFlowVisualization'
 import { ConditionStatusDot } from '../components/ui/ConditionStatusDot'
 import { StatusBadge } from '../components/ui/StatusBadge'
 import type {
@@ -42,30 +44,36 @@ const STATUS_ORDER: Record<RequirementStatus, number> = {
   Verified: 2,
 }
 
-function SummaryCard({
+function MetricCard({
   label,
   count,
   total,
   colorClass,
+  barColor,
 }: {
   label: string
   count: number
   total: number
   colorClass: string
+  barColor: string
 }) {
   const pct = total > 0 ? Math.round((count / total) * 100) : 0
   return (
-    <div className="card p-4 space-y-2">
-      <p className="section-label">{label}</p>
+    <div className="card p-4 space-y-2.5 bg-surface-panel border-line">
+      <div className="flex items-center justify-between">
+        <p className="section-label">{label}</p>
+        <span className="text-[11px] font-mono text-text-muted">{pct}%</span>
+      </div>
       <div className="flex items-baseline gap-2">
-        <span className={`text-3xl font-bold ${colorClass}`}>{count}</span>
-        <span className="text-sm text-slate-500">/ {total}</span>
+        <span className={`text-2xl sm:text-3xl font-display font-bold ${colorClass}`}>{count}</span>
+        <span className="text-xs font-mono text-text-muted">/ {total} reqs</span>
       </div>
-      <div className="progress-track">
-        <div className={`h-full rounded-full transition-all duration-700 ${colorClass.replace('text-', 'bg-')}`}
-          style={{ width: `${pct}%` }} />
+      <div className="progress-track h-1.5">
+        <div
+          className={`h-full rounded-full transition-all duration-700 ${barColor}`}
+          style={{ width: `${pct}%` }}
+        />
       </div>
-      <p className="text-xs text-slate-500">{pct}%</p>
     </div>
   )
 }
@@ -77,31 +85,51 @@ function RequirementRow({
   req: RequirementVerification
   onClick: () => void
 }) {
+  const isFailed = req.status === 'Failed'
+  const isUnverified = req.status === 'Unverified'
+
   return (
     <tr
-      className="border-b border-slate-800/50 hover:bg-slate-800/30 cursor-pointer transition-colors"
+      className={`border-b border-line hover:bg-surface-lift cursor-pointer transition-colors outline-none
+        ${isFailed ? 'bg-rose-950/10 hover:bg-rose-950/20' : isUnverified ? 'bg-amber-950/10 hover:bg-amber-950/20' : ''}`}
       onClick={onClick}
-      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick() } }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault()
+          onClick()
+        }
+      }}
       tabIndex={0}
       role="button"
       aria-label={`Open evidence for ${req.req_id}: ${req.title}`}
     >
-      <td className="px-4 py-3 text-xs font-mono text-slate-500 whitespace-nowrap">{req.req_id}</td>
-      <td className="px-4 py-3 text-sm text-slate-300 max-w-xs truncate">{req.title}</td>
-      <td className="px-4 py-3">
+      <td className="px-4 py-3.5 text-xs font-mono font-bold text-accent whitespace-nowrap">
+        {req.req_id}
+      </td>
+      <td className="px-4 py-3.5 text-xs sm:text-sm text-text font-medium max-w-xs sm:max-w-md truncate">
+        {req.title}
+        {req.suspected_issue && (
+          <span className="block text-[11px] font-mono text-rose-400 truncate mt-0.5">
+            Defect: {req.suspected_issue}
+          </span>
+        )}
+      </td>
+      <td className="px-4 py-3.5">
         <StatusBadge status={req.status} size="sm" />
       </td>
-      <td className="px-4 py-3 hidden md:table-cell">
-        <div className="flex flex-wrap gap-1">
+      <td className="px-4 py-3.5 hidden md:table-cell">
+        <div className="flex flex-wrap gap-1.5">
           {req.conditions.map((c) => (
-            <ConditionStatusDot key={c.condition_id} status={c.status} />
+            <ConditionStatusDot key={c.condition_id} status={c.status} showLabel={false} />
           ))}
         </div>
       </td>
-      <td className="px-4 py-3 hidden lg:table-cell text-xs text-slate-500 max-w-xs truncate">
+      <td className="px-4 py-3.5 hidden lg:table-cell text-xs font-mono text-text-muted max-w-xs truncate">
         {reasonLabel(req.reason_code) || req.explanation.slice(0, 60) || '—'}
       </td>
-      <td className="px-4 py-3 text-slate-500 text-sm" aria-hidden="true">›</td>
+      <td className="px-4 py-3.5 text-text-muted text-xs font-mono text-right" aria-hidden="true">
+        ›
+      </td>
     </tr>
   )
 }
@@ -117,22 +145,20 @@ function classifyError(err: ApiError): ErrorState {
   const msg = err.detail ?? ''
   switch (err.status) {
     case 401:
-      return { message: msg || 'Authentication required. Please check your upload code.', isRetryable: false, isAuthError: true, isNotFound: false }
+      return { message: msg || 'Authentication required. Please provide valid upload code.', isRetryable: false, isAuthError: true, isNotFound: false }
     case 403:
       return { message: msg || 'Access denied.', isRetryable: false, isAuthError: true, isNotFound: false }
     case 404:
-      return { message: msg || 'Resource not found. The job may have been deleted or never existed.', isRetryable: false, isAuthError: false, isNotFound: true }
+      return { message: msg || 'Report not found. The job may have expired or was discarded.', isRetryable: false, isAuthError: false, isNotFound: true }
     case 409:
-      return { message: msg || 'Report not ready. The verification is still in progress.', isRetryable: true, isAuthError: false, isNotFound: false }
+      return { message: msg || 'Report not ready yet. Verification is currently running.', isRetryable: true, isAuthError: false, isNotFound: false }
     case 429:
-      return { message: msg || 'Rate limit exceeded. Please wait before retrying.', isRetryable: true, isAuthError: false, isNotFound: false }
+      return { message: msg || 'Rate limit exceeded.', isRetryable: true, isAuthError: false, isNotFound: false }
     case 500:
     case 503:
-      return { message: msg || 'Server error. Please try again later.', isRetryable: true, isAuthError: false, isNotFound: false }
-    case 0:
-      return { message: msg || 'Network error. Please check your connection and try again.', isRetryable: true, isAuthError: false, isNotFound: false }
+      return { message: msg || 'Server error loading report.', isRetryable: true, isAuthError: false, isNotFound: false }
     default:
-      return { message: msg || `Request failed with status ${err.status}`, isRetryable: err.status >= 500, isAuthError: false, isNotFound: false }
+      return { message: msg || `Failed to fetch report with status ${err.status}`, isRetryable: err.status >= 500, isAuthError: false, isNotFound: false }
   }
 }
 
@@ -207,6 +233,15 @@ export function ResultsPage({ jobId, onReset }: Props) {
     URL.revokeObjectURL(url)
   }
 
+  const toggleSort = (key: SortKey) => {
+    if (sortKey === key) {
+      setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))
+    } else {
+      setSortKey(key)
+      setSortDir('asc')
+    }
+  }
+
   const sortedRequirements = useCallback(() => {
     if (!report) return []
     let reqs = [...report.requirements]
@@ -233,25 +268,28 @@ export function ResultsPage({ jobId, onReset }: Props) {
   if (loadError) {
     const { message, isRetryable, isAuthError, isNotFound } = loadError
     return (
-      <main className="min-h-screen bg-slate-950 flex items-center justify-center p-8" role="alert">
-        <div className="max-w-md text-center space-y-4">
-          <p className="text-red-400 text-lg font-medium">
-            {isAuthError ? 'Access denied' : isNotFound ? 'Job not found' : 'Failed to load report'}
-          </p>
-          <p className="text-slate-500 text-sm">{message}</p>
-          <div className="flex gap-3 justify-center">
+      <main className="min-h-screen bg-ink flex items-center justify-center p-6" role="alert">
+        <div className="card max-w-md w-full p-6 text-center space-y-4 bg-surface border-line">
+          <div className="w-12 h-12 rounded-full bg-rose-500/10 border border-rose-500/30 flex items-center justify-center mx-auto text-rose-400">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="1.5" />
+              <path d="M12 7v6M12 16v1" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            </svg>
+          </div>
+          <div>
+            <h1 className="text-lg font-display font-bold text-text">
+              {isAuthError ? 'Access Denied' : isNotFound ? 'Report Not Found' : 'Failed to Load Report'}
+            </h1>
+            <p className="text-xs font-mono text-text-muted mt-1 leading-relaxed">{message}</p>
+          </div>
+          <div className="flex gap-3 justify-center pt-2">
             {isRetryable && (
-              <button
-                onClick={handleRetry}
-                className="px-4 py-2 bg-brand-600 hover:bg-brand-500 text-white rounded-lg text-sm font-medium
-                  focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400"
-              >
+              <button onClick={handleRetry} className="btn-primary text-xs font-mono">
                 Retry
               </button>
             )}
-            <button onClick={onReset} className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-sm
-              focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500">
-              New verification
+            <button onClick={onReset} className="btn-secondary text-xs font-mono">
+              New Verification
             </button>
           </div>
         </div>
@@ -261,60 +299,63 @@ export function ResultsPage({ jobId, onReset }: Props) {
 
   if (!report) {
     return (
-      <main className="min-h-screen bg-slate-950 flex items-center justify-center" aria-live="polite" aria-label="Loading verification report">
-        <p className="text-slate-500 animate-pulse">Loading report…</p>
+      <main className="min-h-screen bg-ink flex items-center justify-center" aria-live="polite" aria-label="Loading verification report">
+        <div className="flex items-center gap-3 text-text-muted font-mono text-xs animate-pulse">
+          <span className="w-2 h-2 rounded-full bg-accent animate-ping" />
+          <span>Assembling forensic evidence report…</span>
+        </div>
       </main>
     )
   }
 
   const { summary, test_results } = report
   const displayedReqs = sortedRequirements()
+  const failedReqs = report.requirements.filter((r) => r.status === 'Failed')
 
-  const hasinvestigation =
-    report.investigation_iterations > 0 ||
-    report.investigation_termination_reason != null
+  const hasInvestigation =
+    report.investigation_iterations > 0 || report.investigation_termination_reason != null
 
   const sortIndicator = (key: SortKey) =>
     sortKey === key ? (sortDir === 'asc' ? ' ↑' : ' ↓') : ''
 
   return (
-    <main id="main-content" className="min-h-screen bg-slate-950 relative">
-      {/* Technical background */}
-      <div className="absolute inset-0 pointer-events-none">
-        <div className="tech-grid" />
-        <div className="gradient-mesh" />
-      </div>
+    <main id="main-content" className="min-h-screen bg-ink flex flex-col relative text-text">
+      {/* Background CAD grid */}
+      <div className="tech-grid" aria-hidden="true" />
+
       {/* Header */}
-      <header className="border-b border-slate-800/60 bg-slate-950/80 backdrop-blur-sm sticky top-0 z-10">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between gap-4">
+      <header className="border-b border-line bg-ink/90 backdrop-blur-md sticky top-0 z-30">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3.5 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <svg width="28" height="28" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-              <rect width="32" height="32" rx="8" fill="#1a47d6"/>
-              <path d="M8 10h10M8 15h14M8 20h8" stroke="white" strokeWidth="2" strokeLinecap="round"/>
-              <circle cx="24" cy="20" r="5" fill="none" stroke="#8ab1ff" strokeWidth="2"/>
-              <path d="M22 20l1.5 1.5L26 18.5" stroke="#8ab1ff" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-            </svg>
-            <span className="font-bold text-lg text-slate-100 tracking-tight">SpecTrail</span>
-            <span className="text-slate-500 hidden sm:block">·</span>
-            <span className="text-slate-500 text-xs font-mono hidden sm:block">
-              {jobId.slice(0, 8)}
-            </span>
+            <div className="w-8 h-8 rounded-lg bg-surface border border-line-bright flex items-center justify-center text-accent">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <rect x="3" y="3" width="18" height="18" rx="4" stroke="currentColor" strokeWidth="1.75" />
+                <path d="M7 8h10M7 12h6M7 16h8" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+                <circle cx="16" cy="14" r="3" fill="#080b11" stroke="#34d399" strokeWidth="1.5" />
+                <path d="M15 14l1 1 2-2" stroke="#34d399" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </div>
+            <div>
+              <span className="font-display font-bold text-base tracking-tight text-text">SpecTrail</span>
+              <span className="text-text-muted mx-2">/</span>
+              <span className="font-mono text-xs text-accent">{jobId.slice(0, 8)}</span>
+            </div>
           </div>
-          <div className="flex items-center gap-3">
+
+          <div className="flex items-center gap-2.5">
             <button
               id="download-report-btn"
               onClick={handleDownload}
-              className="text-xs text-slate-400 hover:text-slate-200 flex items-center gap-1.5 transition-colors
-                px-3 py-1.5 rounded-lg border border-slate-700 hover:border-slate-600"
+              className="btn-secondary text-xs font-mono py-1.5 px-3 flex items-center gap-2"
             >
-              <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
-                <path d="M6 1v7M3 5l3 3 3-3M2 10h8" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round"/>
+              <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M8 2v8M4 7l4 4 4-4M2 13h12" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
-              Download JSON
+              <span>Download JSON</span>
             </button>
             <button
               onClick={onReset}
-              className="text-xs text-slate-500 hover:text-slate-300 transition-colors"
+              className="text-xs font-mono text-text-muted hover:text-text transition-colors py-1.5 px-2.5 rounded hover:bg-surface-lift"
             >
               ← New
             </button>
@@ -322,182 +363,248 @@ export function ResultsPage({ jobId, onReset }: Props) {
         </div>
       </header>
 
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-8">
-        {/* Meta */}
-        <div className="flex items-center gap-4 text-xs text-slate-500 flex-wrap">
-          <span>Job: <code className="font-mono text-slate-400">{report.job_id.slice(0, 8)}</code></span>
-          <span>·</span>
-          <span>{formatDate(report.created_at)}</span>
-          <span>·</span>
-          <span>Exec: <code className="font-mono text-slate-400">{report.exec_mode}</code></span>
-          <span>·</span>
-          <span>v{/* version from config */}</span>
+      {/* Main Report Body */}
+      <div className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-8 z-10">
+        {/* Meta Bar */}
+        <div className="flex items-center justify-between text-xs font-mono text-text-muted border-b border-line pb-3 flex-wrap gap-2">
+          <div className="flex items-center gap-3">
+            <span>Job ID: <code className="text-text font-semibold">{report.job_id}</code></span>
+            <span>·</span>
+            <span>Created: {formatDate(report.created_at)}</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="tag-mono">Sandbox: {report.exec_mode}</span>
+          </div>
         </div>
 
-        {/* Summary cards */}
-        <div>
-          <h2 className="sr-only">Verification summary</h2>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
-            <SummaryCard
-              label="Verified"
-              count={summary.verified_count}
-              total={summary.total_requirements}
-              colorClass="text-emerald-400"
-            />
-            <SummaryCard
-              label="Failed"
-              count={summary.failed_count}
-              total={summary.total_requirements}
-              colorClass="text-red-400"
-            />
-            <SummaryCard
-              label="Unverified"
-              count={summary.unverified_count}
-              total={summary.total_requirements}
-              colorClass="text-amber-400"
-            />
-            <div className="card p-4 space-y-2">
-              <p className="section-label">Tests run</p>
-              <p className="text-3xl font-bold text-slate-200">{summary.total_tests}</p>
-              <p className="text-xs text-slate-500">
-                <span className="text-emerald-500">{summary.tests_passed} passed</span>
-                {summary.tests_failed > 0 && (
-                  <span className="text-red-400 ml-2">{summary.tests_failed} failed</span>
-                )}
-              </p>
+        {/* 1. Overall Outcome Banner (Forensic Summary Hero) */}
+        <div
+          className={`card p-5 sm:p-6 border transition-all ${
+            summary.failed_count > 0
+              ? 'bg-gradient-to-r from-rose-950/20 via-surface to-surface border-rose-500/30'
+              : summary.unverified_count > 0
+              ? 'bg-gradient-to-r from-amber-950/20 via-surface to-surface border-amber-500/30'
+              : 'bg-gradient-to-r from-emerald-950/20 via-surface to-surface border-emerald-500/30'
+          }`}
+        >
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div className="flex items-start gap-4">
+              <div className="mt-1 flex-shrink-0">
+                <StatusBadge
+                  status={
+                    summary.failed_count > 0
+                      ? 'Failed'
+                      : summary.unverified_count > 0
+                      ? 'Unverified'
+                      : 'Verified'
+                  }
+                  size="md"
+                />
+              </div>
+              <div className="space-y-1">
+                <h1 className="text-xl sm:text-2xl font-display font-bold text-text">
+                  Verification result
+                </h1>
+                <p className="text-xs sm:text-sm text-text-dim leading-relaxed">
+                  {summary.total_requirements} requirement{summary.total_requirements === 1 ? '' : 's'} evaluated —{' '}
+                  <span className="text-emerald-400 font-semibold">{summary.verified_count} Verified</span>,{' '}
+                  <span className="text-rose-400 font-semibold">{summary.failed_count} Failed</span>,{' '}
+                  <span className="text-amber-400 font-semibold">{summary.unverified_count} Unverified</span>.
+                </p>
+              </div>
             </div>
-            <div className="card p-4 space-y-2">
-              <p className="section-label">Requirements</p>
-              <p className="text-3xl font-bold text-slate-200">{summary.total_requirements}</p>
-              <p className="text-xs text-slate-500">total</p>
+
+            <div className="flex items-center gap-3 font-mono text-xs">
+              <span className="tag-mono bg-surface text-text">
+                {summary.tests_passed} of {summary.total_tests} tests passing
+              </span>
             </div>
           </div>
         </div>
 
-        {/* Status explanation banner */}
-        <div className="bg-slate-900/50 border border-slate-800 rounded-xl p-4">
-          <p className="text-xs text-slate-500 leading-relaxed">
-            <span className="text-emerald-400 font-medium">Verified</span> and{' '}
-            <span className="text-red-400 font-medium">Failed</span> both require validated evidence
-            tied to specific assertion quotes and line ranges.{' '}
-            <span className="text-amber-400 font-medium">Unverified</span> means the available evidence
-            is insufficient, ambiguous, or not retrievable.
-            The backend's deterministic status is the source of truth — no model claim is treated as authoritative.
-          </p>
+        {/* 2. Key Metrics Deck */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
+          <MetricCard
+            label="Verified"
+            count={summary.verified_count}
+            total={summary.total_requirements}
+            colorClass="text-emerald-400"
+            barColor="bg-emerald-500"
+          />
+          <MetricCard
+            label="Failed"
+            count={summary.failed_count}
+            total={summary.total_requirements}
+            colorClass="text-rose-400"
+            barColor="bg-rose-500"
+          />
+          <MetricCard
+            label="Unverified"
+            count={summary.unverified_count}
+            total={summary.total_requirements}
+            colorClass="text-amber-400"
+            barColor="bg-amber-500"
+          />
+          <div className="card p-4 space-y-2 bg-surface-panel border-line">
+            <p className="section-label">Pytest Suite</p>
+            <p className="text-2xl sm:text-3xl font-display font-bold text-text">{summary.total_tests}</p>
+            <p className="text-xs font-mono text-text-muted">
+              <span className="text-emerald-400 font-semibold">{summary.tests_passed} passed</span>
+              {summary.tests_failed > 0 && (
+                <span className="text-rose-400 font-semibold ml-2">{summary.tests_failed} failed</span>
+              )}
+            </p>
+          </div>
+          <div className="card p-4 space-y-2 bg-surface-panel border-line">
+            <p className="section-label">Requirements</p>
+            <p className="text-2xl sm:text-3xl font-display font-bold text-text">{summary.total_requirements}</p>
+            <p className="text-xs font-mono text-text-muted">100% evaluated</p>
+          </div>
         </div>
 
-        {/* Investigation loop info */}
-        {hasinvestigation && (
-          <div className="card p-4 space-y-3">
-            <p className="section-label">Investigation loop</p>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-              {[
-                { label: 'Iterations', value: report.investigation_iterations },
-                { label: 'Accepted', value: report.investigation_requests_accepted },
-                { label: 'Duplicate', value: report.investigation_requests_duplicate },
-                { label: 'Invalid', value: report.investigation_requests_invalid },
-              ].map(({ label, value }) => (
-                <div key={label}>
-                  <p className="text-xs text-slate-500">{label}</p>
-                  <p className="text-xl font-bold text-slate-300">{value}</p>
+        {/* 3. Important Failures Spotlight (Forensic Priority 1) */}
+        {failedReqs.length > 0 && (
+          <section className="space-y-3">
+            <div className="flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-rose-400 animate-pulse" />
+              <p className="section-label text-rose-400">Critical Failure Analysis</p>
+            </div>
+            <div className="space-y-3">
+              {failedReqs.map((failed) => (
+                <div
+                  key={failed.req_id}
+                  className="card p-5 bg-rose-950/15 border-rose-500/35 space-y-3"
+                >
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5">
+                      <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/30">
+                        {failed.req_id}
+                      </span>
+                      <h3 className="font-display font-bold text-sm sm:text-base text-text">
+                        Defect in {failed.req_id}
+                      </h3>
+                    </div>
+                    <button
+                      onClick={() => setSelectedReq(failed)}
+                      className="btn-secondary text-xs font-mono py-1 px-3 self-start sm:self-auto"
+                    >
+                      Inspect Assertion Proof →
+                    </button>
+                  </div>
+
+                  {failed.suspected_issue && (
+                    <p className="p-3 rounded-lg bg-surface-panel border border-rose-500/30 font-mono text-xs text-rose-200">
+                      Suspected Defect: {failed.suspected_issue}
+                    </p>
+                  )}
+
+                  <p className="text-xs text-text-dim leading-relaxed">
+                    {failed.explanation}
+                  </p>
                 </div>
               ))}
             </div>
-            {report.investigation_termination_reason && (
-              <div className="bg-slate-800/50 rounded-lg px-3 py-2">
-                <p className="text-xs text-slate-400">
-                  <span className="text-slate-500 font-medium">Termination: </span>
-                  {report.investigation_termination_reason}
-                </p>
-              </div>
-            )}
-          </div>
+          </section>
         )}
 
-        {/* Exec mode warning if tests not executed */}
-        {!test_results.executed && (
-          <div role="note" className="bg-amber-950/30 border border-amber-900/40 rounded-xl p-4">
-            <p className="text-sm text-amber-300 font-medium mb-1">Tests not executed</p>
-            <p className="text-xs text-amber-200">
-              Execution mode: <code className="font-mono">{test_results.exec_mode}</code>.
-              Without test execution, assertion outcomes cannot be confirmed.
-              All requirements with covering tests will be Unverified.
-            </p>
+        {/* 4. Live Evidence Investigation Map with Real Report Data */}
+        <section className="space-y-3">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="section-label">Evidence Tracing</p>
+              <h2 className="text-lg font-display font-bold text-text">Evidence Investigation Map</h2>
+            </div>
+            <span className="text-xs font-mono text-text-muted hidden sm:inline-block">
+              Traced from live job report
+            </span>
           </div>
-        )}
 
-        {/* Requirements table */}
-        <div className="card overflow-hidden">
-          <div className="px-4 sm:px-6 py-4 border-b border-slate-800 flex items-center justify-between gap-4 flex-wrap">
-            <h2 className="text-base font-semibold text-slate-200">Requirements</h2>
-            <div className="flex items-center gap-2 flex-wrap">
-              {/* Status filter */}
-              <div className="flex items-center gap-1">
-                {(['all', 'Verified', 'Failed', 'Unverified'] as const).map((f) => (
-                  <button
-                    key={f}
-                    onClick={() => setStatusFilter(f)}
-                    className={`text-xs px-2.5 py-1 rounded-full border transition-colors
-                      ${statusFilter === f
-                        ? 'bg-slate-700 border-slate-600 text-slate-200'
-                        : 'border-slate-800 text-slate-500 hover:text-slate-300 hover:border-slate-700'}`}
-                    aria-pressed={statusFilter === f}
-                  >
-                    {f === 'all' ? `All (${report.requirements.length})` : f}
-                  </button>
-                ))}
-              </div>
+          <EvidenceFlowVisualization
+            report={report}
+            onSelectReq={(reqId) => {
+              const r = report.requirements.find((item) => item.req_id === reqId)
+              if (r) setSelectedReq(r)
+            }}
+          />
+        </section>
+
+        {/* 5. Requirements Table */}
+        <section className="card overflow-hidden bg-surface border-line space-y-0">
+          <div className="px-4 sm:px-6 py-4 border-b border-line flex items-center justify-between gap-4 flex-wrap bg-surface-panel">
+            <div>
+              <p className="section-label">Requirements Matrix</p>
+              <h2 className="text-base font-display font-bold text-text">Evaluated Specifications</h2>
+            </div>
+
+            {/* Filter Buttons */}
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {(['all', 'Verified', 'Failed', 'Unverified'] as const).map((f) => (
+                <button
+                  key={f}
+                  onClick={() => setStatusFilter(f)}
+                  className={`text-xs font-mono px-3 py-1 rounded-md border transition-colors
+                    ${statusFilter === f
+                      ? 'bg-surface-lift border-accent text-accent font-semibold shadow-sm'
+                      : 'border-line text-text-muted hover:text-text hover:border-line-bright'}`}
+                  aria-pressed={statusFilter === f}
+                >
+                  {f === 'all' ? `All (${report.requirements.length})` : f}
+                </button>
+              ))}
             </div>
           </div>
 
           {displayedReqs.length === 0 ? (
-            <div className="px-6 py-12 text-center text-slate-500 text-sm">
-              No requirements match the current filter.
+            <div className="px-6 py-12 text-center text-text-muted font-mono text-xs">
+              No requirements match the selected status filter.
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full" role="table" aria-label="Requirements verification results">
+              <table className="w-full text-left" role="table" aria-label="Requirements verification results">
                 <thead>
-                  <tr className="border-b border-slate-800">
-                    <th scope="col" className="px-4 py-3 text-left">
+                  <tr className="border-b border-line bg-surface/50 text-[11px] font-mono text-text-muted uppercase">
+                    <th scope="col" className="px-4 py-3">
                       <button
-                        className="section-label hover:text-slate-400 transition-colors"
+                        className="hover:text-text transition-colors flex items-center gap-1"
                         onClick={() => toggleSort('req_id')}
                         aria-sort={sortKey === 'req_id' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
                       >
-                        ID{sortIndicator('req_id')}
+                        <span>ID</span>
+                        <span>{sortIndicator('req_id')}</span>
                       </button>
                     </th>
-                    <th scope="col" className="px-4 py-3 text-left">
+                    <th scope="col" className="px-4 py-3">
                       <button
-                        className="section-label hover:text-slate-400 transition-colors"
+                        className="hover:text-text transition-colors flex items-center gap-1"
                         onClick={() => toggleSort('title')}
                         aria-sort={sortKey === 'title' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
                       >
-                        Requirement{sortIndicator('title')}
+                        <span>Requirement</span>
+                        <span>{sortIndicator('title')}</span>
                       </button>
                     </th>
-                    <th scope="col" className="px-4 py-3 text-left">
+                    <th scope="col" className="px-4 py-3">
                       <button
-                        className="section-label hover:text-slate-400 transition-colors"
+                        className="hover:text-text transition-colors flex items-center gap-1"
                         onClick={() => toggleSort('status')}
                         aria-sort={sortKey === 'status' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
                       >
-                        Status{sortIndicator('status')}
+                        <span>Status</span>
+                        <span>{sortIndicator('status')}</span>
                       </button>
                     </th>
-                    <th scope="col" className="px-4 py-3 text-left section-label hidden md:table-cell">
+                    <th scope="col" className="px-4 py-3 hidden md:table-cell">
                       Conditions
                     </th>
-                    <th scope="col" className="px-4 py-3 text-left section-label hidden lg:table-cell">
-                      Note
+                    <th scope="col" className="px-4 py-3 hidden lg:table-cell">
+                      Forensic Note
                     </th>
-                    <th scope="col" className="px-4 py-3 w-8">
-                      <span className="sr-only">Open</span>
+                    <th scope="col" className="px-4 py-3 w-8 text-right">
+                      <span className="sr-only">Open evidence</span>
                     </th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="divide-y divide-line-subtle">
                   {displayedReqs.map((req) => (
                     <RequirementRow
                       key={req.req_id}
@@ -509,29 +616,55 @@ export function ResultsPage({ jobId, onReset }: Props) {
               </table>
             </div>
           )}
-        </div>
+        </section>
 
-        {/* Test results */}
+        {/* 6. Investigation Loop Telemetry (if present) */}
+        {hasInvestigation && (
+          <section className="card p-5 bg-surface-panel border-line space-y-3">
+            <p className="section-label">Investigation loop</p>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+              {[
+                { label: 'Iterations', value: report.investigation_iterations },
+                { label: 'Accepted Requests', value: report.investigation_requests_accepted },
+                { label: 'Duplicate Requests', value: report.investigation_requests_duplicate },
+                { label: 'Invalid Requests', value: report.investigation_requests_invalid },
+              ].map(({ label, value }) => (
+                <div key={label} className="p-3 rounded-lg bg-surface border border-line-subtle">
+                  <p className="text-[11px] font-mono text-text-muted">{label}</p>
+                  <p className="text-xl font-display font-bold text-text mt-1">{value}</p>
+                </div>
+              ))}
+            </div>
+            {report.investigation_termination_reason && (
+              <div className="p-2.5 rounded-lg bg-surface border border-line-subtle font-mono text-xs text-text-muted flex items-center gap-2">
+                <span className="text-text-dim font-bold">Termination:</span>
+                <span className="text-accent">{report.investigation_termination_reason}</span>
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* 7. Test Results Suite */}
         {test_results.items.length > 0 && (
           <TestResultsPanel testResults={test_results} />
         )}
 
-        {/* Limitations */}
+        {/* 8. Known Limitations */}
         {report.limitations.length > 0 && (
-          <div className="card p-4 space-y-2">
-            <p className="section-label">Known limitations</p>
-            <ul className="space-y-1.5">
-              {report.limitations.map((l, i) => (
-                <li key={i} className="text-xs text-slate-500 flex items-start gap-2">
-                  <span className="text-slate-500 mt-0.5 flex-shrink-0">·</span>
-                  {l}
+          <div className="card p-4 sm:p-5 bg-surface-panel border-line space-y-2">
+            <p className="section-label">Sandbox Limitations</p>
+            <ul className="space-y-1.5 font-mono text-xs text-text-muted">
+              {report.limitations.map((lim, i) => (
+                <li key={i} className="flex items-start gap-2">
+                  <span className="text-accent">·</span>
+                  <span>{lim}</span>
                 </li>
               ))}
             </ul>
           </div>
         )}
 
-        {/* Trace viewer */}
+        {/* 9. Execution Trace Log */}
         <TraceViewer
           events={traceEvents}
           isLoading={traceLoading}
@@ -539,7 +672,7 @@ export function ResultsPage({ jobId, onReset }: Props) {
         />
       </div>
 
-      {/* Evidence drawer */}
+      {/* Slide-in Evidence Drawer */}
       {selectedReq && (
         <EvidenceDrawer
           req={selectedReq}
@@ -551,71 +684,74 @@ export function ResultsPage({ jobId, onReset }: Props) {
   )
 }
 
-// ---------------------------------------------------------------------------
-// Test results panel (inline)
-// ---------------------------------------------------------------------------
-
 function TestResultsPanel({ testResults }: { testResults: TestResults }) {
   const [expanded, setExpanded] = useState(false)
 
-  const outcomeColor = (outcome: string) => {
+  const outcomeBadge = (outcome: string) => {
     switch (outcome) {
-      case 'passed':  return 'text-emerald-400'
-      case 'failed':  return 'text-red-400'
-      case 'error':   return 'text-red-400'
-      case 'skipped': return 'text-slate-500'
-      default:        return 'text-amber-400'
+      case 'passed':
+        return <span className="text-emerald-400 font-mono font-bold">PASSED</span>
+      case 'failed':
+        return <span className="text-rose-400 font-mono font-bold">FAILED</span>
+      case 'error':
+        return <span className="text-rose-400 font-mono font-bold">ERROR</span>
+      case 'skipped':
+        return <span className="text-text-muted font-mono font-medium">SKIPPED</span>
+      default:
+        return <span className="text-amber-400 font-mono font-medium">{outcome.toUpperCase()}</span>
     }
   }
 
   return (
-    <div className="card overflow-hidden">
+    <div className="card overflow-hidden bg-surface-panel border-line">
       <button
-        className="w-full flex items-center justify-between px-4 sm:px-6 py-4 hover:bg-slate-800/40 transition-colors"
+        className="w-full flex items-center justify-between px-4 sm:px-6 py-4 hover:bg-surface-lift transition-colors"
         onClick={() => setExpanded((v) => !v)}
         aria-expanded={expanded}
         aria-controls="test-results-body"
       >
         <div className="flex items-center gap-3">
-          <p className="text-sm font-medium text-slate-200">Test Results</p>
-          <div className="flex items-center gap-2 text-xs">
-            <span className="text-emerald-400">{testResults.passed} passed</span>
-            {testResults.failed > 0 && <span className="text-red-400">{testResults.failed} failed</span>}
-            {testResults.errors > 0 && <span className="text-red-400">{testResults.errors} errors</span>}
-            {testResults.skipped > 0 && <span className="text-slate-500">{testResults.skipped} skipped</span>}
+          <p className="text-sm font-semibold text-text">Test Results</p>
+          <div className="flex items-center gap-2 text-xs font-mono">
+            <span className="text-emerald-400 font-semibold">{testResults.passed} passed</span>
+            {testResults.failed > 0 && <span className="text-rose-400 font-semibold">{testResults.failed} failed</span>}
+            {testResults.errors > 0 && <span className="text-rose-400 font-semibold">{testResults.errors} errors</span>}
+            {testResults.skipped > 0 && <span className="text-text-muted">{testResults.skipped} skipped</span>}
           </div>
         </div>
-        <span className="text-slate-500 text-xs">{expanded ? '▲' : '▼'}</span>
+        <span className="text-text-muted text-xs font-mono">{expanded ? '▲ Hide' : '▼ View Suite'}</span>
       </button>
 
       {expanded && (
-        <div id="test-results-body" className="border-t border-slate-800 divide-y divide-slate-800/50 max-h-80 overflow-y-auto">
+        <div id="test-results-body" className="border-t border-line divide-y divide-line-subtle max-h-96 overflow-y-auto">
           {testResults.collection_errors.length > 0 && (
-            <div className="px-6 py-3 space-y-1">
-              <p className="section-label text-red-500">Collection errors</p>
+            <div className="px-6 py-3 space-y-1 bg-rose-950/20 border-b border-rose-500/30">
+              <p className="section-label text-rose-400">Collection errors</p>
               {testResults.collection_errors.map((e, i) => (
-                <pre key={i} className="text-xs text-red-400 font-mono whitespace-pre-wrap">{e}</pre>
+                <pre key={i} className="text-xs text-rose-300 font-mono whitespace-pre-wrap">{e}</pre>
               ))}
             </div>
           )}
+
           {testResults.items.map((item, i) => (
-            <div key={i} className="px-4 sm:px-6 py-3 flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-3">
-              <span className={`text-xs font-semibold uppercase w-14 flex-shrink-0 ${outcomeColor(item.outcome)}`}>
-                {item.outcome}
-              </span>
-              <span className="font-mono text-xs text-slate-400 flex-1 truncate" title={item.nodeid}>
-                {item.nodeid}
-              </span>
-              {item.is_assertion_failure && item.failing_line != null && (
-                <span className="text-xs text-red-500 flex-shrink-0">
-                  L{item.failing_line}
+            <div key={i} className="px-4 sm:px-6 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-xs font-mono hover:bg-surface-lift/50">
+              <div className="flex items-center gap-3 min-w-0 flex-1">
+                <span className="w-16 flex-shrink-0">{outcomeBadge(item.outcome)}</span>
+                <span className="text-text-dim truncate font-medium" title={item.nodeid}>
+                  {item.nodeid}
                 </span>
-              )}
-              {item.duration > 0 && (
-                <span className="text-xs text-slate-500 flex-shrink-0">
-                  {item.duration.toFixed(2)}s
-                </span>
-              )}
+              </div>
+
+              <div className="flex items-center gap-3 flex-shrink-0 text-text-muted">
+                {item.is_assertion_failure && item.failing_line != null && (
+                  <span className="text-rose-400 font-semibold">
+                    Assertion at L{item.failing_line}
+                  </span>
+                )}
+                {item.duration > 0 && (
+                  <span>{item.duration.toFixed(2)}s</span>
+                )}
+              </div>
             </div>
           ))}
         </div>

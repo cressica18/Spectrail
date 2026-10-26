@@ -1,314 +1,533 @@
 /**
- * EvidenceFlowVisualization — "Signal in the Code"
+ * EvidenceFlowVisualization — Sophisticated Evidence Investigation Map.
  *
- * Animated network graph visualizing the SpecTrail verification flow:
- * Requirement → Source Code → Tests → Evidence → Verification Status
+ * Visually maps the complete SpecTrail verification trail:
+ * Requirements → Source Code AST → Test Assertions → Evidence Proof → Verdict
  *
- * Uses CSS animations and SVG — no heavy animation libraries.
- * Respects prefers-reduced-motion.
+ * Features:
+ * - 5-column forensic CAD/blueprint layout with precise orthogonal bus routing.
+ * - Purposeful signal traversal animations tracing Verified, Failed, and Unverified outcomes.
+ * - Interactive route spotlighting: filter by specific requirement (REQ-001, REQ-002, REQ-005).
+ * - Full prefers-reduced-motion static schematic fallback.
+ * - Supports real backend Report state or ground-truth golden dataset (orders_api).
+ * - Clean animation loop with visibility change detection & pause control.
  */
 
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { Report, RequirementStatus } from '../types/api'
 
-// Node positions for the verification flow network
-// Layout: 5 columns representing the verification pipeline stages
-const NODES = [
-  // Column 0: Requirements
-  { id: 'req-1', x: 50, y: 180, label: 'Requirements', type: 'requirement', color: '#8ab1ff' },
-  { id: 'req-2', x: 50, y: 320, label: 'Requirements', type: 'requirement', color: '#8ab1ff' },
-
-  // Column 1: Source Code
-  { id: 'code-1', x: 220, y: 120, label: 'Source Code', type: 'code', color: '#a78bfa' },
-  { id: 'code-2', x: 220, y: 240, label: 'Source Code', type: 'code', color: '#a78bfa' },
-  { id: 'code-3', x: 220, y: 380, label: 'Source Code', type: 'code', color: '#a78bfa' },
-
-  // Column 2: Tests
-  { id: 'test-1', x: 390, y: 80, label: 'Tests', type: 'test', color: '#34d399' },
-  { id: 'test-2', x: 390, y: 200, label: 'Tests', type: 'test', color: '#34d399' },
-  { id: 'test-3', x: 390, y: 320, label: 'Tests', type: 'test', color: '#34d399' },
-  { id: 'test-4', x: 390, y: 440, label: 'Tests', type: 'test', color: '#34d399' },
-
-  // Column 3: Evidence
-  { id: 'evidence-1', x: 560, y: 140, label: 'Evidence', type: 'evidence', color: '#fbbf24' },
-  { id: 'evidence-2', x: 560, y: 260, label: 'Evidence', type: 'evidence', color: '#fbbf24' },
-  { id: 'evidence-3', x: 560, y: 380, label: 'Evidence', type: 'evidence', color: '#fbbf24' },
-
-  // Column 4: Verification Status
-  { id: 'verified', x: 730, y: 140, label: 'Verified', type: 'status', color: '#34d399', status: 'verified' },
-  { id: 'failed', x: 730, y: 260, label: 'Failed', type: 'status', color: '#f87171', status: 'failed' },
-  { id: 'unverified', x: 730, y: 380, label: 'Unverified', type: 'status', color: '#fbbf24', status: 'unverified' },
-]
-
-// Edges connecting the nodes - represent the verification flow
-const EDGES = [
-  // Requirements → Source Code
-  { from: 'req-1', to: 'code-1' },
-  { from: 'req-1', to: 'code-2' },
-  { from: 'req-2', to: 'code-2' },
-  { from: 'req-2', to: 'code-3' },
-
-  // Source Code → Tests
-  { from: 'code-1', to: 'test-1' },
-  { from: 'code-1', to: 'test-2' },
-  { from: 'code-2', to: 'test-2' },
-  { from: 'code-2', to: 'test-3' },
-  { from: 'code-3', to: 'test-3' },
-  { from: 'code-3', to: 'test-4' },
-
-  // Tests → Evidence
-  { from: 'test-1', to: 'evidence-1' },
-  { from: 'test-2', to: 'evidence-1' },
-  { from: 'test-2', to: 'evidence-2' },
-  { from: 'test-3', to: 'evidence-2' },
-  { from: 'test-3', to: 'evidence-3' },
-  { from: 'test-4', to: 'evidence-3' },
-
-  // Evidence → Status
-  { from: 'evidence-1', to: 'verified' },
-  { from: 'evidence-2', to: 'failed' },
-  { from: 'evidence-3', to: 'unverified' },
-]
-
-// Type definitions
-interface Node {
+interface VisualNode {
   id: string
-  x: number
+  col: number
   y: number
-  label: string
-  type: 'requirement' | 'code' | 'test' | 'evidence' | 'status'
-  color: string
-  status?: 'verified' | 'failed' | 'unverified'
+  tag: string
+  title: string
+  sub?: string
+  status: RequirementStatus
 }
 
-interface Edge {
-  from: string
-  to: string
+interface VisualPath {
+  id: string
+  fromCol: number
+  fromY: number
+  toCol: number
+  toY: number
+  status: RequirementStatus
+  reqId: string
+  strokeDash?: string
 }
 
-interface SignalParticle {
+interface TraceParticle {
   id: number
-  edgeIndex: number
+  pathIndex: number
   progress: number
   speed: number
-  delay: number
+  status: RequirementStatus
 }
 
-export function EvidenceFlowVisualization({
-  width = 800,
-  height = 520,
-  className = '',
-  ariaLabel = 'SpecTrail verification flow: Requirements → Source Code → Tests → Evidence → Verification Status',
-}: {
-  width?: number
-  height?: number
+interface Props {
+  report?: Report | null
+  activeReqId?: string | null
+  onSelectReq?: (reqId: string) => void
+  isInteractive?: boolean
   className?: string
   ariaLabel?: string
-}) {
+  width?: number
+  height?: number
+}
+
+// Ground-truth golden dataset representing examples/orders_api
+const GOLDEN_SPEC = {
+  requirements: [
+    {
+      id: 'REQ-001',
+      title: 'Idempotent Payment Auth',
+      sub: '2 conditions · HTTP 201',
+      code: 'orders/app.py:ship_order',
+      codeSub: 'fn · lines 68–94',
+      test: 'test_orders.py::test_create',
+      testSub: 'assert status == 201',
+      evidence: 'AST Call-Site Link',
+      evidenceSub: 'Passing assertion match',
+      status: 'Verified' as RequirementStatus,
+    },
+    {
+      id: 'REQ-002',
+      title: 'Unpaid Shipping Guard',
+      sub: 'Intentional defect',
+      code: 'orders/app.py:ship_order',
+      codeSub: 'Missing payment guard',
+      test: 'test_orders.py::test_ship_unpaid',
+      testSub: 'assert resp.status == 400',
+      evidence: 'Assertion Error Diff',
+      evidenceSub: 'Received 200 != 400',
+      status: 'Failed' as RequirementStatus,
+    },
+    {
+      id: 'REQ-005',
+      title: 'Audit Log State Trace',
+      sub: 'Missing covering test',
+      code: 'orders/app.py:AUDIT_LOG',
+      codeSub: 'dict · line 18',
+      test: 'test_orders.py::test_ship_paid',
+      testSub: 'No AUDIT assertions',
+      evidence: 'No Covering Test',
+      evidenceSub: 'UNV_NO_COVERING_TEST',
+      status: 'Unverified' as RequirementStatus,
+    },
+  ],
+}
+
+// Column horizontal positions across 1000px coordinate space
+const COL_X = [40, 245, 455, 665, 870]
+const COL_WIDTHS = [170, 175, 175, 170, 95]
+const NODE_HEIGHT = 58
+
+export function EvidenceFlowVisualization({
+  report,
+  activeReqId: externalActiveReqId,
+  onSelectReq,
+  className = '',
+  ariaLabel = 'SpecTrail evidence investigation map: Requirements to Source Code to Tests to Evidence to Verification',
+}: Props) {
+  const [selectedReqFilter, setSelectedReqFilter] = useState<string>('all')
+  const [isPaused, setIsPaused] = useState(false)
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false)
-  const [particles, setParticles] = useState<SignalParticle[]>([])
-  const [animationFrame, setAnimationFrame] = useState<number | null>(null)
-  const canvasRef = useRef<HTMLCanvasElement>(null)
-  const particleIdRef = useRef(0)
+  const [particles, setParticles] = useState<TraceParticle[]>([])
+  const animationFrameRef = useRef<number | null>(null)
+  const lastTimeRef = useRef<number>(performance.now())
 
-  // Check for reduced motion preference
+  const isRealData = Boolean(report && report.requirements && report.requirements.length > 0)
+
+  // Sync external active requirement
   useEffect(() => {
-    if (typeof window === 'undefined' || !window.matchMedia) {
-      setPrefersReducedMotion(false)
-      return
+    if (externalActiveReqId) {
+      setSelectedReqFilter(externalActiveReqId)
     }
-    const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
-    setPrefersReducedMotion(mediaQuery.matches)
+  }, [externalActiveReqId])
 
-    const handleChange = (e: MediaQueryListEvent) => setPrefersReducedMotion(e.matches)
-    mediaQuery.addEventListener('change', handleChange)
-    return () => mediaQuery.removeEventListener('change', handleChange)
+  // Reduced motion media query detection
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
+    setPrefersReducedMotion(mq.matches)
+    const listener = (e: MediaQueryListEvent) => setPrefersReducedMotion(e.matches)
+    mq.addEventListener('change', listener)
+    return () => mq.removeEventListener('change', listener)
   }, [])
 
-  // Initialize particles
-  useEffect(() => {
-    if (prefersReducedMotion) return
+  // Build nodes & connections
+  const { nodes, paths, filterOptions } = useMemo(() => {
+    const visualNodes: VisualNode[] = []
+    const visualPaths: VisualPath[] = []
+    const options: { id: string; label: string; status: RequirementStatus }[] = []
 
-    const initialParticles: SignalParticle[] = EDGES.map((_, i) => ({
-      id: particleIdRef.current++,
-      edgeIndex: i,
-      progress: Math.random(), // Start at random positions
-      speed: 0.0008 + Math.random() * 0.0006, // 0.0008 - 0.0014 per ms
-      delay: Math.random() * 2000,
+    if (isRealData && report) {
+      // Map up to 4 real requirements from backend report
+      const displayReqs = report.requirements.slice(0, 4)
+      const rowY = [90, 165, 240, 315]
+
+      displayReqs.forEach((req, idx) => {
+        const y = rowY[idx] ?? (90 + idx * 75)
+        options.push({ id: req.req_id, label: `${req.req_id} (${req.status})`, status: req.status })
+
+        // 1. Requirement Spec
+        visualNodes.push({
+          id: `req-${req.req_id}`,
+          col: 0,
+          y,
+          tag: req.req_id,
+          title: `${req.req_id} Spec`,
+          sub: `${req.conditions.length} condition${req.conditions.length === 1 ? '' : 's'}`,
+          status: req.status,
+        })
+
+        // 2. Source Code
+        const link = report.validated_links.find((l) => req.conditions.some((c) => c.condition_id === l.condition_id))
+        const evItem = link ? report.evidence_items.find((e) => e.id === link.evidence_id) : null
+        const codeTitle = evItem ? (evItem.qualname ?? evItem.path.split('/').pop() ?? 'Source AST') : 'AST Index'
+        const codeSub = evItem?.start_line ? `L${evItem.start_line}–${evItem.end_line ?? ''}` : 'Symbol definition'
+
+        visualNodes.push({
+          id: `code-${req.req_id}`,
+          col: 1,
+          y,
+          tag: 'AST',
+          title: codeTitle,
+          sub: codeSub,
+          status: req.status,
+        })
+
+        // 3. Test
+        const testItem = report.test_results.items[idx]
+        const testTitle = testItem ? (testItem.nodeid.split('::').pop() ?? 'pytest') : 'Covering test'
+        const testSub = testItem ? `${testItem.outcome} (${testItem.duration.toFixed(2)}s)` : 'Test outcome'
+
+        visualNodes.push({
+          id: `test-${req.req_id}`,
+          col: 2,
+          y,
+          tag: 'TEST',
+          title: testTitle,
+          sub: testSub,
+          status: req.status,
+        })
+
+        // 4. Evidence
+        visualNodes.push({
+          id: `evi-${req.req_id}`,
+          col: 3,
+          y,
+          tag: 'PROOF',
+          title: req.reason_code ? req.reason_code.replace('UNV_', '') : 'Validated Link',
+          sub: req.explanation ? req.explanation.slice(0, 24) + '…' : 'Deterministic rule',
+          status: req.status,
+        })
+
+        // 5. Verdict
+        visualNodes.push({
+          id: `verdict-${req.req_id}`,
+          col: 4,
+          y,
+          tag: 'VERDICT',
+          title: req.status,
+          status: req.status,
+        })
+
+        // Connections across columns
+        for (let c = 0; c < 4; c++) {
+          visualPaths.push({
+            id: `path-${req.req_id}-${c}`,
+            fromCol: c,
+            fromY: y,
+            toCol: c + 1,
+            toY: y,
+            status: req.status,
+            reqId: req.req_id,
+            strokeDash: req.status === 'Unverified' && c >= 2 ? '4 4' : undefined,
+          })
+        }
+      })
+    } else {
+      // Golden example dataset
+      const rowY = [90, 195, 300]
+      GOLDEN_SPEC.requirements.forEach((req, idx) => {
+        const y = rowY[idx]
+        options.push({ id: req.id, label: `${req.id} · ${req.status}`, status: req.status })
+
+        // Col 0: Spec
+        visualNodes.push({
+          id: `req-${req.id}`,
+          col: 0,
+          y,
+          tag: req.id,
+          title: req.title,
+          sub: req.sub,
+          status: req.status,
+        })
+
+        // Col 1: AST Code
+        visualNodes.push({
+          id: `code-${req.id}`,
+          col: 1,
+          y,
+          tag: 'AST',
+          title: req.code,
+          sub: req.codeSub,
+          status: req.status,
+        })
+
+        // Col 2: Test Assertion
+        visualNodes.push({
+          id: `test-${req.id}`,
+          col: 2,
+          y,
+          tag: 'PYTEST',
+          title: req.test,
+          sub: req.testSub,
+          status: req.status,
+        })
+
+        // Col 3: Evidence Proof
+        visualNodes.push({
+          id: `evi-${req.id}`,
+          col: 3,
+          y,
+          tag: 'PROOF',
+          title: req.evidence,
+          sub: req.evidenceSub,
+          status: req.status,
+        })
+
+        // Col 4: Verdict
+        visualNodes.push({
+          id: `verdict-${req.id}`,
+          col: 4,
+          y,
+          tag: 'VERDICT',
+          title: req.status,
+          status: req.status,
+        })
+
+        // Orthogonal connections across the 4 segments
+        for (let c = 0; c < 4; c++) {
+          visualPaths.push({
+            id: `path-${req.id}-${c}`,
+            fromCol: c,
+            fromY: y,
+            toCol: c + 1,
+            toY: y,
+            status: req.status,
+            reqId: req.id,
+            strokeDash: req.status === 'Unverified' && c === 2 ? '4 4' : undefined,
+          })
+        }
+      })
+    }
+
+    return { nodes: visualNodes, paths: visualPaths, filterOptions: options }
+  }, [isRealData, report])
+
+  // Initialize trace particles
+  useEffect(() => {
+    if (prefersReducedMotion || paths.length === 0) {
+      setParticles([])
+      return
+    }
+
+    const initial: TraceParticle[] = paths.map((path, index) => ({
+      id: index,
+      pathIndex: index,
+      progress: (index * 0.25) % 1,
+      speed: 0.00065 + (index % 3) * 0.0001,
+      status: path.status,
     }))
+    setParticles(initial)
+  }, [paths, prefersReducedMotion])
 
-    setParticles(initialParticles)
-  }, [prefersReducedMotion])
-
-  // Animation loop using canvas for better performance
+  // Animation frame loop with visibility handling & cleanup
   useEffect(() => {
-    if (prefersReducedMotion) return
+    if (prefersReducedMotion || isPaused) {
+      if (animationFrameRef.current) cancelAnimationFrame(animationFrameRef.current)
+      return
+    }
 
-    const canvas = canvasRef.current
-    if (!canvas) return
+    let active = true
 
-    const ctx = canvas.getContext('2d', { alpha: true })
-    if (!ctx) return
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        if (animationFrameRef.current) cancelAnimationFrame(animationFrameRef.current)
+      } else {
+        lastTimeRef.current = performance.now()
+        animationFrameRef.current = requestAnimationFrame(animate)
+      }
+    }
 
-    // Set canvas size (account for device pixel ratio)
-    const dpr = window.devicePixelRatio || 1
-    canvas.width = width * dpr
-    canvas.height = height * dpr
-    canvas.style.width = `${width}px`
-    canvas.style.height = `${height}px`
-    ctx.scale(dpr, dpr)
-
-    let lastTime = performance.now()
+    document.addEventListener('visibilitychange', onVisibilityChange)
 
     const animate = (time: number) => {
-      const dt = time - lastTime
-      lastTime = time
+      if (!active) return
+      const dt = Math.min(time - lastTimeRef.current, 50) // clamp max delta time
+      lastTimeRef.current = time
 
-      // Update particles
       setParticles((prev) =>
         prev.map((p) => {
-          const edge = EDGES[p.edgeIndex]
-          const fromNode = NODES.find((n) => n.id === edge.from)
-          const toNode = NODES.find((n) => n.id === edge.to)
-
-          if (!fromNode || !toNode) return p
-
-          // Progress along edge
-          let newProgress = p.progress + p.speed * dt
-          if (newProgress >= 1) {
-            // Reset to start with small delay
-            return {
-              ...p,
-              progress: -Math.random() * 0.3,
-              speed: 0.0008 + Math.random() * 0.0006,
-            }
+          let nextProg = p.progress + p.speed * dt
+          if (nextProg > 1) {
+            nextProg = 0
           }
-          return { ...p, progress: newProgress }
+          return { ...p, progress: nextProg }
         })
       )
 
-      // Render
-      ctx.clearRect(0, 0, width, height)
-
-      // Draw edges
-      EDGES.forEach((edge, i) => {
-        const fromNode = NODES.find((n) => n.id === edge.from)
-        const toNode = NODES.find((n) => n.id === edge.to)
-        if (!fromNode || !toNode) return
-
-        // Draw curved path
-        ctx.beginPath()
-        ctx.moveTo(fromNode.x, fromNode.y)
-
-        // Quadratic curve with control point
-        const midX = (fromNode.x + toNode.x) / 2
-        const midY = (fromNode.y + toNode.y) / 2 - 30
-        ctx.quadraticCurveTo(midX, midY, toNode.x, toNode.y)
-
-        // Subtle edge style
-        ctx.strokeStyle = 'rgba(100, 116, 139, 0.15)'
-        ctx.lineWidth = 1.5
-        ctx.stroke()
-
-        // Draw particle if on this edge
-        const particle = particles.find((p) => p.edgeIndex === i)
-        if (particle && particle.progress > 0 && particle.progress < 1) {
-          // Calculate position along quadratic curve
-          const t = particle.progress
-          const mt = 1 - t
-          const x = mt * mt * fromNode.x + 2 * mt * t * midX + t * t * toNode.x
-          const y = mt * mt * fromNode.y + 2 * mt * t * midY + t * t * toNode.y
-
-          // Draw signal particle
-          ctx.beginPath()
-          ctx.arc(x, y, 3.5, 0, Math.PI * 2)
-          const gradient = ctx.createRadialGradient(x, y, 0, x, y, 4)
-          gradient.addColorStop(0, 'rgba(138, 177, 255, 1)')
-          gradient.addColorStop(0.5, 'rgba(138, 177, 255, 0.8)')
-          gradient.addColorStop(1, 'rgba(138, 177, 255, 0)')
-          ctx.fillStyle = gradient
-          ctx.fill()
-
-          // Outer glow
-          ctx.beginPath()
-          ctx.arc(x, y, 6, 0, Math.PI * 2)
-          ctx.fillStyle = 'rgba(138, 177, 255, 0.15)'
-          ctx.fill()
-        }
-      })
-
-      // Draw nodes
-      NODES.forEach((node) => {
-        // Outer glow for status nodes
-        if (node.type === 'status') {
-          const glowColor = node.color
-          ctx.beginPath()
-          ctx.arc(node.x, node.y, 22, 0, Math.PI * 2)
-          const glowGradient = ctx.createRadialGradient(node.x, node.y, 0, node.x, node.y, 22)
-          glowGradient.addColorStop(0, `${node.color}33`)
-          glowGradient.addColorStop(1, `${node.color}00`)
-          ctx.fillStyle = glowGradient
-          ctx.fill()
-        }
-
-        // Node circle
-        ctx.beginPath()
-        ctx.arc(node.x, node.y, 16, 0, Math.PI * 2)
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.95)'
-        ctx.fill()
-        ctx.strokeStyle = node.color
-        ctx.lineWidth = 2
-        ctx.stroke()
-
-        // Inner accent dot
-        ctx.beginPath()
-        ctx.arc(node.x, node.y, 6, 0, Math.PI * 2)
-        ctx.fillStyle = node.color
-        ctx.fill()
-
-        // Type label
-        ctx.font = '10px "IBM Plex Mono", monospace'
-        ctx.fillStyle = 'rgba(148, 163, 184, 0.6)'
-        ctx.textAlign = 'center'
-        ctx.fillText(node.label, node.x, node.y + 30)
-      })
-
-      // Request next frame
-      setAnimationFrame(requestAnimationFrame(animate))
+      animationFrameRef.current = requestAnimationFrame(animate)
     }
 
-    setAnimationFrame(requestAnimationFrame(animate))
+    lastTimeRef.current = performance.now()
+    animationFrameRef.current = requestAnimationFrame(animate)
 
     return () => {
-      if (animationFrame) {
-        cancelAnimationFrame(animationFrame)
-      }
+      active = false
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+      if (animationFrameRef.current) cancelAnimationFrame(animationFrameRef.current)
     }
-  }, [width, height, particles, prefersReducedMotion])
+  }, [prefersReducedMotion, isPaused])
 
-  // Static fallback rendering (for reduced motion or SSR)
-  if (prefersReducedMotion) {
-    return (
-      <div
-        className={`${className} relative overflow-hidden`}
-        style={{ width, height }}
-        role="img"
-        aria-label={ariaLabel}
-      >
+  const handleSelectReq = useCallback(
+    (reqId: string) => {
+      setSelectedReqFilter(reqId)
+      if (onSelectReq && reqId !== 'all') {
+        onSelectReq(reqId)
+      }
+    },
+    [onSelectReq]
+  )
+
+  // Compute elbow path coordinates
+  const getPathCoords = (path: VisualPath) => {
+    const x1 = COL_X[path.fromCol] + COL_WIDTHS[path.fromCol]
+    const y1 = path.fromY + NODE_HEIGHT / 2
+    const x2 = COL_X[path.toCol]
+    const y2 = path.toY + NODE_HEIGHT / 2
+    const midX = (x1 + x2) / 2
+    return {
+      d: `M ${x1} ${y1} L ${midX} ${y1} L ${midX} ${y2} L ${x2} ${y2}`,
+      x1,
+      y1,
+      midX,
+      x2,
+      y2,
+    }
+  }
+
+  // Get particle coordinates along elbow path
+  const getParticlePos = (path: VisualPath, progress: number) => {
+    const { x1, y1, midX, x2, y2 } = getPathCoords(path)
+    const leg1 = midX - x1
+    const leg2 = Math.abs(y2 - y1)
+    const leg3 = x2 - midX
+    const total = leg1 + leg2 + leg3
+
+    const tDist = progress * total
+
+    if (tDist <= leg1) {
+      return { x: x1 + tDist, y: y1 }
+    } else if (tDist <= leg1 + leg2) {
+      const vDist = tDist - leg1
+      const y = y1 < y2 ? y1 + vDist : y1 - vDist
+      return { x: midX, y }
+    } else {
+      const hDist = tDist - (leg1 + leg2)
+      return { x: midX + hDist, y: y2 }
+    }
+  }
+
+  const getStatusColor = (status: RequirementStatus) => {
+    switch (status) {
+      case 'Verified':
+        return '#10b981' // emerald-500
+      case 'Failed':
+        return '#f43f5e' // rose-500
+      case 'Unverified':
+        return '#f59e0b' // amber-500
+    }
+  }
+
+  return (
+    <div
+      className={`card relative overflow-hidden bg-surface-panel/95 border-line shadow-2xl ${className}`}
+      role="region"
+      aria-label={ariaLabel}
+    >
+      {/* CAD Coordinate Background Grid */}
+      <div className="tech-grid" aria-hidden="true" />
+
+      {/* Control Bar */}
+      <div className="flex items-center justify-between px-4 sm:px-6 py-3 border-b border-line bg-surface/80 backdrop-blur-sm flex-wrap gap-2 z-10 relative">
+        <div className="flex items-center gap-2.5">
+          <span className="w-2 h-2 rounded-full bg-accent animate-pulse" />
+          <span className="font-mono text-xs font-semibold tracking-wide text-text uppercase">
+            {isRealData ? 'Live Evidence Investigation Map' : 'Illustrative Forensic Investigation Map'}
+          </span>
+          <span className="hidden sm:inline-block text-[10px] font-mono px-2 py-0.5 rounded border border-line bg-surface-lift text-text-dim">
+            {isRealData ? `Job ${report?.job_id.slice(0, 8)}` : 'orders_api Golden Baseline'}
+          </span>
+        </div>
+
+        {/* Route Filter Controls & Pause Toggle */}
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <div className="flex items-center gap-1 bg-surface-panel p-1 rounded-lg border border-line-subtle">
+            <button
+              type="button"
+              onClick={() => handleSelectReq('all')}
+              className={`px-2 py-0.5 rounded text-[11px] font-mono transition-colors
+                ${selectedReqFilter === 'all'
+                  ? 'bg-accent/20 text-accent font-semibold border border-accent/40'
+                  : 'text-text-muted hover:text-text'}`}
+              aria-pressed={selectedReqFilter === 'all'}
+            >
+              All Routes
+            </button>
+            {filterOptions.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => handleSelectReq(opt.id)}
+                className={`px-2 py-0.5 rounded text-[11px] font-mono transition-colors flex items-center gap-1
+                  ${selectedReqFilter === opt.id
+                    ? 'bg-surface-lift text-text font-semibold border border-line-bright'
+                    : 'text-text-muted hover:text-text'}`}
+                aria-pressed={selectedReqFilter === opt.id}
+              >
+                <span
+                  className="w-1.5 h-1.5 rounded-full"
+                  style={{ backgroundColor: getStatusColor(opt.status) }}
+                />
+                <span>{opt.id}</span>
+              </button>
+            ))}
+          </div>
+
+          {!prefersReducedMotion && (
+            <button
+              type="button"
+              onClick={() => setIsPaused(!isPaused)}
+              className="px-2.5 py-1 rounded-md text-[11px] font-mono border border-line-subtle hover:border-line text-text-muted hover:text-text transition-colors flex items-center gap-1.5"
+              aria-label={isPaused ? 'Resume trace signals animation' : 'Pause trace signals animation'}
+              title={isPaused ? 'Resume trace signals animation' : 'Pause trace signals animation'}
+            >
+              {isPaused ? (
+                <>
+                  <svg width="10" height="10" viewBox="0 0 12 12" fill="currentColor">
+                    <path d="M3 2l7 4-7 4V2z" />
+                  </svg>
+                  <span>Play</span>
+                </>
+              ) : (
+                <>
+                  <svg width="10" height="10" viewBox="0 0 12 12" fill="currentColor">
+                    <path d="M2 2h3v8H2V2zm5 0h3v8H7V2z" />
+                  </svg>
+                  <span>Pause</span>
+                </>
+              )}
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* SVG Canvas Container */}
+      <div className="relative w-full overflow-x-auto p-2 sm:p-4">
         <svg
-          width={width}
-          height={height}
-          viewBox={`0 0 ${width} ${height}`}
-          preserveAspectRatio="xMidYMid meet"
-          aria-hidden="true"
+          viewBox="0 0 1000 400"
+          className="w-full h-auto min-w-[760px] max-w-full block"
           style={{ overflow: 'visible' }}
+          aria-hidden="true"
         >
           <defs>
-            <linearGradient id="edgeGradient" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stopColor="#64748b" stopOpacity="0.15" />
-              <stop offset="100%" stopColor="#64748b" stopOpacity="0.05" />
-            </linearGradient>
-            <filter id="nodeGlow" x="-50%" y="-50%" width="200%" height="200%">
-              <feGaussianBlur stdDeviation="8" result="blur" />
+            {/* Soft glow filter */}
+            <filter id="signal-glow" x="-30%" y="-30%" width="160%" height="160%">
+              <feGaussianBlur stdDeviation="3.5" result="blur" />
               <feMerge>
                 <feMergeNode in="blur" />
                 <feMergeNode in="SourceGraphic" />
@@ -316,88 +535,249 @@ export function EvidenceFlowVisualization({
             </filter>
           </defs>
 
-          {/* Edges */}
-          <g stroke="url(#edgeGradient)" strokeWidth="1.5" fill="none" strokeLinecap="round">
-            {EDGES.map((edge, i) => {
-              const fromNode = NODES.find((n) => n.id === edge.from)
-              const toNode = NODES.find((n) => n.id === edge.to)
-              if (!fromNode || !toNode) return null
+          {/* Column Header Titles */}
+          <g className="font-mono text-[10px] uppercase font-semibold fill-slate-500 tracking-wider">
+            <text x={COL_X[0]} y={38}>01 · SPECIFICATION</text>
+            <text x={COL_X[1]} y={38}>02 · SOURCE CODE AST</text>
+            <text x={COL_X[2]} y={38}>03 · TEST ASSERTIONS</text>
+            <text x={COL_X[3]} y={38}>04 · EVIDENCE PROOF</text>
+            <text x={COL_X[4]} y={38}>05 · VERDICT</text>
+          </g>
 
-              const midX = (fromNode.x + toNode.x) / 2
-              const midY = (fromNode.y + toNode.y) / 2 - 30
+          {/* Column Dividers */}
+          {COL_X.slice(1).map((x, idx) => (
+            <line
+              key={idx}
+              x1={x - 22}
+              y1={24}
+              x2={x - 22}
+              y2={385}
+              stroke="#1b2538"
+              strokeWidth="1"
+              strokeDasharray="2 4"
+            />
+          ))}
+
+          {/* Orthogonal Bus Routing Lines */}
+          <g fill="none">
+            {paths.map((path) => {
+              const { d } = getPathCoords(path)
+              const isSelected = selectedReqFilter === 'all' || selectedReqFilter === path.reqId
+              const strokeColor = isSelected ? getStatusColor(path.status) : '#222f46'
+              const strokeOpacity = isSelected ? 0.85 : 0.2
+              const strokeWidth = isSelected ? 2 : 1.25
 
               return (
                 <path
-                  key={i}
-                  d={`M${fromNode.x},${fromNode.y} Q${midX},${midY} ${toNode.x},${toNode.y}`}
-                  opacity="0.2"
+                  key={path.id}
+                  d={d}
+                  stroke={strokeColor}
+                  strokeWidth={strokeWidth}
+                  strokeOpacity={strokeOpacity}
+                  strokeDasharray={path.strokeDash}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="transition-all duration-300"
                 />
               )
             })}
           </g>
 
-          {/* Nodes */}
-          <g>
-            {NODES.map((node) => (
-              <g key={node.id} filter={node.type === 'status' ? 'url(#nodeGlow)' : undefined}>
-                {/* Node circle */}
-                <circle
-                  cx={node.x}
-                  cy={node.y}
-                  r={16}
-                  fill="rgba(15, 23, 42, 0.95)"
-                  stroke={node.color}
-                  strokeWidth="2"
-                />
-                {/* Inner accent */}
-                <circle
-                  cx={node.x}
-                  cy={node.y}
-                  r={6}
-                  fill={node.color}
-                />
-                {/* Label */}
-                <text
-                  x={node.x}
-                  y={node.y + 30}
-                  textAnchor="middle"
-                  fontFamily="'IBM Plex Mono', monospace"
-                  fontSize="10"
-                  fill="rgba(148, 163, 184, 0.6)"
+          {/* Signal Pulse Particles (Traveling along paths) */}
+          {!prefersReducedMotion &&
+            !isPaused &&
+            particles.map((p) => {
+              const path = paths[p.pathIndex]
+              if (!path) return null
+              const isSelected = selectedReqFilter === 'all' || selectedReqFilter === path.reqId
+              if (!isSelected) return null
+
+              const pos = getParticlePos(path, p.progress)
+              const color = getStatusColor(path.status)
+
+              return (
+                <g key={p.id}>
+                  {/* Outer pulse */}
+                  <circle
+                    cx={pos.x}
+                    cy={pos.y}
+                    r={5}
+                    fill={color}
+                    opacity={0.35}
+                    filter="url(#signal-glow)"
+                  />
+                  {/* Core packet */}
+                  <circle
+                    cx={pos.x}
+                    cy={pos.y}
+                    r={2.5}
+                    fill="#ffffff"
+                  />
+                </g>
+              )
+            })}
+
+          {/* Visual Node Cards */}
+          {nodes.map((node) => {
+            const isSelected =
+              selectedReqFilter === 'all' ||
+              node.id.includes(selectedReqFilter) ||
+              node.tag === selectedReqFilter
+
+            const x = COL_X[node.col]
+            const width = COL_WIDTHS[node.col]
+            const y = node.y
+            const statusColor = getStatusColor(node.status)
+            const opacity = isSelected ? 1 : 0.35
+
+            // Column 4 is a special verdict pill
+            if (node.col === 4) {
+              return (
+                <g
+                  key={node.id}
+                  opacity={opacity}
+                  className="transition-opacity duration-300"
+                  tabIndex={0}
+                  role="button"
+                  aria-label={`Verdict node: ${node.title}`}
                 >
-                  {node.label}
+                  <rect
+                    x={x}
+                    y={y + 12}
+                    width={width}
+                    height={34}
+                    rx={6}
+                    fill="#0a0e18"
+                    stroke={isSelected ? statusColor : '#25344d'}
+                    strokeWidth={isSelected ? 1.5 : 1}
+                  />
+                  <circle
+                    cx={x + 14}
+                    cy={y + 29}
+                    r={3.5}
+                    fill={statusColor}
+                  />
+                  <text
+                    x={x + 24}
+                    y={y + 33}
+                    fontFamily="ui-monospace, monospace"
+                    fontSize="11"
+                    fontWeight="700"
+                    fill={statusColor}
+                  >
+                    {node.title}
+                  </text>
+                </g>
+              )
+            }
+
+            return (
+              <g
+                key={node.id}
+                opacity={opacity}
+                className="transition-opacity duration-300 cursor-pointer"
+                onClick={() => node.col === 0 && handleSelectReq(node.tag)}
+                tabIndex={0}
+                role="button"
+                aria-label={`Node ${node.tag}: ${node.title}`}
+              >
+                {/* Node Box */}
+                <rect
+                  x={x}
+                  y={y}
+                  width={width}
+                  height={NODE_HEIGHT}
+                  rx={8}
+                  fill="#0c121d"
+                  stroke={isSelected ? '#334668' : '#1b2538'}
+                  strokeWidth={1}
+                />
+
+                {/* Left accent indicator strip for specification column */}
+                {node.col === 0 && (
+                  <rect
+                    x={x}
+                    y={y}
+                    width={3.5}
+                    height={NODE_HEIGHT}
+                    rx={2}
+                    fill={statusColor}
+                  />
+                )}
+
+                {/* Tag Chip */}
+                <rect
+                  x={x + 8}
+                  y={y + 8}
+                  width={node.col === 0 ? 56 : 38}
+                  height={15}
+                  rx={3}
+                  fill="#141c2c"
+                  stroke="#223048"
+                  strokeWidth="0.5"
+                />
+                <text
+                  x={x + 12}
+                  y={y + 19}
+                  fontFamily="ui-monospace, monospace"
+                  fontSize="9"
+                  fontWeight="600"
+                  fill="#94a3b8"
+                >
+                  {node.tag}
                 </text>
+
+                {/* Node Title */}
+                <text
+                  x={x + (node.col === 0 ? 70 : 52)}
+                  y={y + 20}
+                  fontFamily="'Space Grotesk', 'Inter', sans-serif"
+                  fontSize="11"
+                  fontWeight="600"
+                  fill="#f1f5f9"
+                >
+                  {node.title.length > 18 ? node.title.slice(0, 17) + '…' : node.title}
+                </text>
+
+                {/* Subtitle / Path */}
+                {node.sub && (
+                  <text
+                    x={x + 8}
+                    y={y + 42}
+                    fontFamily="ui-monospace, monospace"
+                    fontSize="9.5"
+                    fill="#64748b"
+                  >
+                    {node.sub.length > 25 ? node.sub.slice(0, 24) + '…' : node.sub}
+                  </text>
+                )}
               </g>
-            ))}
-          </g>
+            )
+          })}
         </svg>
       </div>
-    )
-  }
 
-  return (
-    <div
-      className={`${className} relative overflow-hidden`}
-      style={{ width, height }}
-      role="img"
-      aria-label={ariaLabel}
-    >
-      <canvas
-        ref={canvasRef}
-        width={width}
-        height={height}
-        aria-hidden="true"
-        style={{ width: '100%', height: '100%', display: 'block' }}
-      />
-      {/* Fallback for browsers without canvas support */}
-      <noscript>
-        <div className="absolute inset-0 flex items-center justify-center bg-slate-950">
-          <svg width="120" height="120" viewBox="0 0 120 120" fill="none" aria-hidden="true">
-            <circle cx="60" cy="60" r="50" stroke="#1a47d6" strokeWidth="2" fill="none" />
-            <path d="M40 60h15M40 50h25M40 70h10" stroke="#8ab1ff" strokeWidth="2" strokeLinecap="round" />
-          </svg>
+      {/* Footer Legend Bar */}
+      <div className="flex items-center justify-between px-4 sm:px-6 py-2.5 bg-surface-panel border-t border-line text-xs font-mono text-text-muted flex-wrap gap-2">
+        <div className="flex items-center gap-4">
+          <span className="flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-emerald-400" />
+            <span className="text-emerald-300 font-medium">Verified: Validated assertion proof + passing pytest</span>
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-rose-400" />
+            <span className="text-rose-300 font-medium">Failed: Defect assertion mismatch</span>
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-amber-400" />
+            <span className="text-amber-300 font-medium">Unverified: Missing or ambiguous proof</span>
+          </span>
         </div>
-      </noscript>
+
+        <span className="text-[10px] text-text-faint">
+          Deterministic Rule Engine · No LLM Verdict Bias
+        </span>
+      </div>
     </div>
   )
 }

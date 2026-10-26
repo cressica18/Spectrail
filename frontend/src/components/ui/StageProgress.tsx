@@ -1,5 +1,6 @@
 /**
- * StageProgress — pipeline stage progress display for verification jobs.
+ * StageProgress — Technical pipeline stage tracker for verification jobs.
+ * Shows deterministic stage transitions from AST indexing to final verdict evaluation.
  */
 
 import type { JobStage } from '../../types/api'
@@ -13,6 +14,16 @@ const STAGES: JobStage[] = [
   'computing_status',
   'completed',
 ]
+
+const STAGE_DESCRIPTIONS: Record<JobStage, string> = {
+  uploaded: 'Repository archive mounted in isolated execution sandbox',
+  indexing: 'Extracting AST symbols, functions, classes, and test definitions',
+  running_tests: 'Executing test suite in network-isolated container (pytest)',
+  linking_evidence: 'Tracing acceptance conditions to exact assertion statements',
+  computing_status: 'Evaluating deterministic evidence rules and proof gates',
+  completed: 'Verification complete — full evidence report generated',
+  failed: 'Pipeline halted due to execution error or sandbox exception',
+}
 
 interface Props {
   stage: JobStage
@@ -33,49 +44,60 @@ export function StageProgress({ stage, progress, error }: Props) {
 
   return (
     <div className="space-y-6" role="status" aria-live="polite" aria-label={`Verification stage: ${stageLabel(stage)}`}>
-      {/* Stage steps */}
-      <ol className="flex items-start gap-0 relative" aria-label="Pipeline stages">
+      {/* CAD-like Step Sequence */}
+      <ol className="flex items-start justify-between relative" aria-label="Pipeline stages">
         {STAGES.map((s, i) => {
           const isPast = i < currentIdx
           const isCurrent = i === currentIdx && !isFailed
 
-          let dotClass = 'w-3 h-3 rounded-full border-2 flex-shrink-0 mt-0.5'
-          if (isFailed && i <= currentIdx) {
-            dotClass += ' bg-red-500 border-red-500'
-          } else if (isPast || isComplete) {
-            dotClass += ' bg-brand-500 border-brand-500'
-          } else if (isCurrent) {
-            dotClass += ' bg-brand-400 border-brand-400 animate-pulse'
-          } else {
-            dotClass += ' bg-transparent border-slate-700'
-          }
+          let stepBoxClass = 'border bg-surface-panel'
+          let stepNumberClass = 'text-text-faint'
+          let labelClass = 'text-text-muted'
 
-          let labelClass = 'text-xs mt-1 text-center w-full truncate'
           if (isFailed && i <= currentIdx) {
-            labelClass += ' text-red-400'
+            stepBoxClass = 'border-rose-500/50 bg-rose-950/20 text-rose-400'
+            stepNumberClass = 'text-rose-400 font-bold'
+            labelClass = 'text-rose-300 font-semibold'
           } else if (isPast || isComplete) {
-            labelClass += ' text-brand-400'
+            stepBoxClass = 'border-emerald-500/40 bg-emerald-950/20 text-emerald-400'
+            stepNumberClass = 'text-emerald-400 font-medium'
+            labelClass = 'text-text-dim'
           } else if (isCurrent) {
-            labelClass += ' text-slate-200 font-medium'
+            stepBoxClass = 'border-accent bg-accent-dim/20 text-accent ring-2 ring-accent/30'
+            stepNumberClass = 'text-accent font-bold'
+            labelClass = 'text-text font-semibold'
           } else {
-            labelClass += ' text-slate-600'
+            stepBoxClass = 'border-line bg-surface-panel text-text-faint'
           }
 
           return (
-            <li key={s} className="flex-1 flex flex-col items-center relative">
-              {/* Connector line */}
+            <li key={s} className="flex-1 flex flex-col items-center relative text-center px-1">
+              {/* Connector line between nodes */}
               {i < STAGES.length - 1 && (
                 <div
-                  className={`absolute left-1/2 top-1.5 h-0.5 w-full transition-colors duration-500
-                    ${(isPast || isComplete) && !isFailed ? 'bg-brand-600' : 'bg-slate-800'}`}
+                  className={`absolute left-1/2 top-3 h-[2px] w-full z-0 transition-colors duration-500
+                    ${(isPast || isComplete) && !isFailed ? 'bg-emerald-500/50' : 'bg-line'}`}
                   aria-hidden="true"
                 />
               )}
-              <span
-                className={dotClass}
+
+              {/* Node Indicator */}
+              <div
+                className={`relative z-10 w-6 h-6 rounded-md flex items-center justify-center font-mono text-[10px] transition-all
+                  ${stepBoxClass}`}
                 aria-current={isCurrent ? 'step' : undefined}
-              />
-              <span className={labelClass} aria-hidden="true">
+              >
+                {isPast || isComplete ? (
+                  <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <path d="M3.5 8.5l3 3 6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                ) : (
+                  <span className={stepNumberClass}>0{i + 1}</span>
+                )}
+              </div>
+
+              {/* Label */}
+              <span className={`text-[11px] font-mono mt-2 truncate w-full ${labelClass}`} aria-hidden="true">
                 {stageLabel(s)}
               </span>
             </li>
@@ -83,34 +105,52 @@ export function StageProgress({ stage, progress, error }: Props) {
         })}
       </ol>
 
-      {/* Progress bar */}
-      <div>
-        <div className="flex justify-between items-center mb-1.5">
-          <span className="text-xs text-slate-400">
-            {isFailed ? 'Verification failed' : isComplete ? 'Verification complete' : stageLabel(stage)}
+      {/* Active Phase Card */}
+      <div className="bg-surface-panel border border-line rounded-lg p-3.5 space-y-2">
+        <div className="flex items-center justify-between text-xs font-mono">
+          <span className="text-text font-medium flex items-center gap-2">
+            {!isFailed && !isComplete && (
+              <span className="w-2 h-2 rounded-full bg-accent animate-pulse" />
+            )}
+            {isFailed
+              ? 'Verification halted'
+              : isComplete
+              ? 'Verification complete'
+              : `${stageLabel(stage)}…`}
           </span>
-          <span className="text-xs text-slate-500 font-mono">{progressPct}%</span>
+          <span className="text-text-muted font-mono">{progressPct}%</span>
         </div>
-        <div className="progress-track" role="progressbar" aria-valuenow={progressPct} aria-valuemin={0} aria-valuemax={100}>
+
+        {/* Progress Track */}
+        <div
+          className="progress-track h-2"
+          role="progressbar"
+          aria-valuenow={progressPct}
+          aria-valuemin={0}
+          aria-valuemax={100}
+        >
           <div
-            className={`progress-fill ${isFailed ? 'bg-red-600' : ''}`}
+            className={`progress-fill ${isFailed ? 'bg-rose-500' : isComplete ? 'bg-emerald-500' : 'bg-accent'}`}
             style={{ width: `${progressPct}%` }}
           />
         </div>
+
+        <p className="text-[11px] text-text-muted leading-relaxed">
+          {STAGE_DESCRIPTIONS[stage] ?? 'Processing pipeline events…'}
+        </p>
       </div>
 
-      {/* Error message */}
+      {/* Error alert */}
       {error && (
-        <div role="alert" className="bg-red-900/30 border border-red-800/50 rounded-lg p-4 text-sm text-red-300">
-          <span className="font-medium">Error: </span>{error}
+        <div role="alert" className="bg-rose-950/20 border border-rose-500/50 rounded-lg p-4 text-xs font-mono text-rose-300 space-y-1">
+          <div className="flex items-center gap-2 font-bold text-rose-400">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M8 2L1 14h14L8 2zM8 6v4M8 12v.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+            </svg>
+            <span>Pipeline Execution Failure</span>
+          </div>
+          <p className="text-rose-200/90">{error}</p>
         </div>
-      )}
-
-      {/* Current activity */}
-      {!isFailed && !isComplete && (
-        <p className="text-sm text-slate-500 text-center animate-pulse">
-          {stageLabel(stage)}…
-        </p>
       )}
     </div>
   )

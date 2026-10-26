@@ -27,20 +27,26 @@ export function SourceExcerpt({
   const range = lineRangeText(startLine, endLine)
 
   return (
-    <figure className="m-0" aria-label={label ?? `Source from ${path}`}>
-      <figcaption className="flex items-center gap-2 px-3 py-1.5 bg-slate-800 border border-slate-700/50 rounded-t-lg border-b-0">
-        <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
-          <rect x="1" y="1" width="10" height="10" rx="1.5" stroke="#6b7280" strokeWidth="1"/>
-          <path d="M3 4h6M3 6h4M3 8h5" stroke="#6b7280" strokeWidth="1" strokeLinecap="round"/>
-        </svg>
-        <code className="text-xs text-slate-400 font-mono flex-1 truncate" title={path}>
-          {path}
-          {range ? <span className="text-slate-500 ml-1">{range}</span> : null}
-        </code>
+    <figure className="m-0 overflow-hidden rounded-lg border border-line" aria-label={label ?? `Source from ${path}`}>
+      <figcaption className="flex items-center justify-between gap-2 px-3 py-1.5 bg-surface-lift border-b border-line text-xs font-mono">
+        <div className="flex items-center gap-2 min-w-0">
+          <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true" className="text-text-muted flex-shrink-0">
+            <path d="M3 2h7l4 4v8a1 1 0 01-1 1H3a1 1 0 01-1-1V3a1 1 0 011-1z" stroke="currentColor" strokeWidth="1.5" />
+            <path d="M10 2v4h4" stroke="currentColor" strokeWidth="1.5" />
+          </svg>
+          <span className="text-text-dim truncate font-medium" title={path}>
+            {path}
+          </span>
+        </div>
+        {range && (
+          <span className="text-[11px] font-mono text-text-muted px-1.5 py-0.5 rounded bg-surface-panel border border-line-subtle flex-shrink-0">
+            Lines {range}
+          </span>
+        )}
       </figcaption>
       <pre
-        className={`font-mono bg-slate-900 border border-slate-700/50 rounded-b-lg p-3 overflow-x-auto
-          whitespace-pre-wrap break-words m-0 ${compact ? 'text-[11px] leading-5' : 'text-xs leading-6'}`}
+        className={`font-mono bg-surface-panel p-3 overflow-x-auto whitespace-pre-wrap break-words m-0 text-text leading-relaxed
+          ${compact ? 'text-[11px]' : 'text-xs'}`}
       >
         <code>{content}</code>
       </pre>

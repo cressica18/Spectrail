@@ -1,5 +1,4 @@
 import { render, screen, waitFor } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ProgressPage } from './ProgressPage'
 import * as hooks from '../hooks/useJobPoller'
@@ -39,7 +38,7 @@ describe('ProgressPage', () => {
 
   it('renders pipeline stages when status is available', () => {
     vi.spyOn(hooks, 'useJobPoller').mockImplementation(() => ({
-      status: { jobId: 'test-job-id', stage: 'indexing', progress: 0.3, error: null, hasReport: false },
+      status: { job_id: 'test-job-id', stage: 'indexing', progress: 0.3, error: null, has_report: false },
       error: null,
       isPolling: true,
     }))
@@ -55,7 +54,7 @@ describe('ProgressPage', () => {
 
   it('renders pipeline failure error when job fails', () => {
     vi.spyOn(hooks, 'useJobPoller').mockImplementation(() => ({
-      status: { jobId: 'test-job-id', stage: 'failed', progress: 0.5, error: 'Sandbox timeout', hasReport: false },
+      status: { job_id: 'test-job-id', stage: 'failed', progress: 0.5, error: 'Sandbox timeout', has_report: false },
       error: null,
       isPolling: false,
     }))
@@ -73,7 +72,7 @@ describe('ProgressPage', () => {
   it('calls onComplete when stage is completed', async () => {
     const onComplete = vi.fn()
     vi.spyOn(hooks, 'useJobPoller').mockImplementation(() => ({
-      status: { jobId: 'test-job-id', stage: 'completed', progress: 1.0, error: null, hasReport: true },
+      status: { job_id: 'test-job-id', stage: 'completed', progress: 1.0, error: null, has_report: true },
       error: null,
       isPolling: false,
     }))
@@ -88,7 +87,7 @@ describe('ProgressPage', () => {
   it('calls onFailed when stage is failed', async () => {
     const onFailed = vi.fn()
     vi.spyOn(hooks, 'useJobPoller').mockImplementation(() => ({
-      status: { jobId: 'test-job-id', stage: 'failed', progress: 0.5, error: 'Pipeline error', hasReport: false },
+      status: { job_id: 'test-job-id', stage: 'failed', progress: 0.5, error: 'Pipeline error', has_report: false },
       error: null,
       isPolling: false,
     }))

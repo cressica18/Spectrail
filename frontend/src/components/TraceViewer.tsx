@@ -1,5 +1,5 @@
 /**
- * TraceViewer — expandable pipeline trace event log.
+ * TraceViewer — Expandable pipeline trace event log.
  *
  * Shows events from GET /api/jobs/{jobId}/trace.
  * Does NOT expose secrets, raw credentials, or full source paths.
@@ -30,11 +30,11 @@ function sanitizeEvent(event: TraceEvent): Record<string, unknown> {
 }
 
 function eventTypeColor(type: string): string {
-  if (type.includes('error') || type.includes('fail')) return 'text-red-400'
-  if (type.includes('complete') || type.includes('finish')) return 'text-emerald-400'
-  if (type.includes('skip') || type.includes('reject') || type.includes('duplicate')) return 'text-amber-400'
-  if (type.includes('investigate') || type.includes('retriev')) return 'text-blue-400'
-  return 'text-slate-400'
+  if (type.includes('error') || type.includes('fail')) return 'text-rose-400 font-semibold'
+  if (type.includes('complete') || type.includes('finish') || type.includes('pass')) return 'text-emerald-400 font-semibold'
+  if (type.includes('skip') || type.includes('reject') || type.includes('duplicate')) return 'text-amber-400 font-semibold'
+  if (type.includes('investigate') || type.includes('retriev') || type.includes('link')) return 'text-accent font-semibold'
+  return 'text-text-dim'
 }
 
 interface Props {
@@ -49,7 +49,7 @@ export function TraceViewer({ events, isLoading, error }: Props) {
 
   if (isLoading) {
     return (
-      <div className="card p-4 text-sm text-slate-500 animate-pulse">
+      <div className="card p-4 text-xs font-mono text-text-muted animate-pulse bg-surface-panel">
         Loading trace…
       </div>
     )
@@ -57,7 +57,7 @@ export function TraceViewer({ events, isLoading, error }: Props) {
 
   if (error) {
     return (
-      <div className="card p-4 text-sm text-red-400">
+      <div className="card p-4 text-xs font-mono text-rose-400 bg-rose-950/20 border-rose-500/40">
         Could not load trace: {error}
       </div>
     )
@@ -65,83 +65,86 @@ export function TraceViewer({ events, isLoading, error }: Props) {
 
   if (events.length === 0) {
     return (
-      <div className="card p-4 text-sm text-slate-500">
+      <div className="card p-4 text-xs font-mono text-text-muted bg-surface-panel">
         No trace events recorded for this job.
       </div>
     )
   }
 
   return (
-    <div className="card overflow-hidden">
-      {/* Header */}
+    <div className="card overflow-hidden bg-surface-panel border-line">
+      {/* Header Toggle */}
       <button
-        className="w-full flex items-center justify-between px-4 py-3 hover:bg-slate-800/40 transition-colors"
+        className="w-full flex items-center justify-between px-4 sm:px-6 py-3.5 hover:bg-surface-lift transition-colors"
         onClick={() => setExpanded((v) => !v)}
         aria-expanded={expanded}
         aria-controls="trace-events"
       >
-        <div className="flex items-center gap-2">
-          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
-            <path d="M2 4h10M2 7h7M2 10h5" stroke="#64748b" strokeWidth="1.2" strokeLinecap="round"/>
+        <div className="flex items-center gap-3">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true" className="text-text-muted">
+            <path d="M2 3h12M2 8h8M2 13h5" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
           </svg>
-          <span className="text-sm font-medium text-slate-300">Execution Trace</span>
-          <span className="text-xs text-slate-500 font-mono bg-slate-800 px-1.5 py-0.5 rounded">
+          <span className="text-sm font-semibold text-text">Execution Trace</span>
+          <span className="text-[11px] text-text-muted font-mono bg-surface-lift border border-line-subtle px-2 py-0.5 rounded">
             {events.length} events
           </span>
         </div>
-        <span className="text-slate-500 text-xs">{expanded ? '▲' : '▼'}</span>
+        <span className="text-text-muted text-xs font-mono">{expanded ? '▲ Hide' : '▼ View Trace'}</span>
       </button>
 
       {expanded && (
-        <div id="trace-events" className="border-t border-slate-800">
-          {/* Event list */}
-          <div className="max-h-96 overflow-y-auto divide-y divide-slate-800/50">
+        <div id="trace-events" className="border-t border-line">
+          {/* Events list */}
+          <div className="max-h-96 overflow-y-auto divide-y divide-line-subtle">
             {events.map((event, i) => {
               const isSelected = selectedIdx === i
               return (
                 <button
                   key={i}
-                  className={`w-full flex items-start gap-3 px-4 py-2.5 text-left hover:bg-slate-800/40 transition-colors
-                    ${isSelected ? 'bg-slate-800/60' : ''}`}
+                  className={`w-full flex items-start gap-3 px-4 sm:px-6 py-2.5 text-left hover:bg-surface-lift transition-colors text-xs font-mono
+                    ${isSelected ? 'bg-surface-lift border-l-2 border-accent' : ''}`}
                   onClick={() => setSelectedIdx(isSelected ? null : i)}
                   aria-expanded={isSelected}
                   aria-controls={`trace-event-${i}`}
                 >
                   {/* Timestamp */}
-                  <span className="text-xs font-mono text-slate-500 flex-shrink-0 w-20 truncate mt-0.5">
-                    {event.ts?.slice(11, 19) ?? '?'}
+                  <span className="text-text-muted flex-shrink-0 w-20 truncate">
+                    {event.ts?.slice(11, 19) ?? '--:--:--'}
                   </span>
 
-                  {/* Stage badge */}
+                  {/* Stage */}
                   {event.stage && (
-                    <span className="text-xs font-mono text-slate-500 flex-shrink-0 w-24 truncate mt-0.5 hidden sm:block">
-                      {event.stage}
+                    <span className="text-text-faint flex-shrink-0 w-24 truncate hidden sm:block">
+                      [{event.stage}]
                     </span>
                   )}
 
-                  {/* Event type */}
-                  <span className={`text-xs font-medium flex-1 truncate mt-0.5 ${eventTypeColor(event.type)}`}>
+                  {/* Event Type */}
+                  <span className={`flex-1 truncate ${eventTypeColor(event.type)}`}>
                     {event.type}
                   </span>
 
-                  <span className="text-slate-500 text-xs flex-shrink-0 mt-0.5">{isSelected ? '▲' : '▼'}</span>
+                  <span className="text-text-muted text-[10px] flex-shrink-0">{isSelected ? '▲' : '▼'}</span>
                 </button>
               )
             })}
           </div>
 
-          {/* Selected event detail */}
+          {/* Selected Event Detail */}
           {selectedIdx !== null && (
             <div
               id={`trace-event-${selectedIdx}`}
-              className="border-t border-slate-800 p-4"
+              className="border-t border-line p-4 sm:p-5 bg-surface space-y-2"
             >
-              <p className="section-label mb-2">Event detail</p>
-              <pre className="code-block text-xs leading-5 max-h-64">
+              <div className="flex items-center justify-between">
+                <p className="section-label">Event Record Payload</p>
+                <span className="text-[10px] font-mono text-text-muted">Index #{selectedIdx}</span>
+              </div>
+              <pre className="code-block text-[11px] leading-relaxed max-h-64">
                 {JSON.stringify(sanitizeEvent(events[selectedIdx]), null, 2)}
               </pre>
-              <p className="text-xs text-slate-500 mt-2">
-                Note: Some fields are omitted from the trace display to avoid exposing server internals.
+              <p className="text-[11px] text-text-muted">
+                Internal parameters redacted for security.
               </p>
             </div>
           )}

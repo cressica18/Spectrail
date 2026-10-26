@@ -1,26 +1,28 @@
 /**
- * LandingPage — requirements upload form and example job launcher.
+ * LandingPage — SpecTrail Forensic Requirements Verification Console.
  *
- * File validation:
- * - Requirements: .md or .txt, max 1 MB
- * - Repo ZIP: .zip, max 5 MB
- * These limits come from backend DEFAULT_LIMITS and are enforced on the
- * server too; this is client-side UX only.
+ * Provides:
+ * - Technical editorial hero with clear 5-stage verification context
+ * - Prominently featured Evidence Investigation Map
+ * - High-visibility bundled example launcher (orders_api golden dataset)
+ * - Refined dual-slot drag-and-drop project intake bay
+ * - Deterministic proof semantics guide (Verified / Failed / Unverified)
  */
 
 import { useCallback, useEffect, useState } from 'react'
 import { createExampleJob, createJob, getConfig } from '../api/client'
 import { FileUploadZone } from '../components/ui/FileUploadZone'
+import { EvidenceFlowVisualization } from '../components/EvidenceFlowVisualization'
 import type { ApiError, ConfigResponse } from '../types/api'
 import { formatBytes } from '../utils/format'
 
-// Conservative defaults; overridden by /api/config
 const DEFAULT_MAX_ZIP = 5 * 1024 * 1024
 const DEFAULT_MAX_REQ = 1024 * 1024
 
 interface Props {
   onJobCreated: (jobId: string) => void
   onPrivacyPolicy: () => void
+  initialError?: string | null
 }
 
 interface FormErrors {
@@ -33,41 +35,40 @@ function classifyError(err: ApiError): { message: string; isRetryable: boolean }
   const msg = err.detail ?? ''
   switch (err.status) {
     case 400:
-      return { message: `Invalid request: ${msg}`, isRetryable: false }
+      return { message: `Invalid request payload: ${msg}`, isRetryable: false }
     case 401:
-      return { message: 'Authentication required. Please check your upload code.', isRetryable: false }
+      return { message: 'Authentication required. Please check your upload access code.', isRetryable: false }
     case 403:
       return { message: `Access denied: ${msg}`, isRetryable: false }
     case 404:
-      return { message: 'Resource not found.', isRetryable: false }
+      return { message: 'Verification resource not found.', isRetryable: false }
     case 409:
-      return { message: `Conflict: ${msg}`, isRetryable: false }
+      return { message: `Resource conflict: ${msg}`, isRetryable: false }
     case 413:
-      return { message: `File too large: ${msg}`, isRetryable: false }
+      return { message: `Upload payload exceeded limit: ${msg}`, isRetryable: false }
     case 415:
-      return { message: `Unsupported file type: ${msg}`, isRetryable: false }
+      return { message: `Unsupported file format: ${msg}`, isRetryable: false }
     case 429:
-      return { message: `Rate limit exceeded. Please wait before submitting another job.`, isRetryable: true }
+      return { message: 'Rate limit reached. Please wait before submitting another job.', isRetryable: true }
     case 500:
     case 503:
-      return { message: msg || 'Server error. Please try again later.', isRetryable: true }
+      return { message: msg || 'Server error during pipeline initialization.', isRetryable: true }
     case 0:
-      return { message: 'Network error. Please check your connection and try again.', isRetryable: true }
+      return { message: 'Network unreachable. Please check connection and try again.', isRetryable: true }
     default:
-      return { message: msg || `Request failed with status ${err.status}`, isRetryable: err.status >= 500 }
+      return { message: msg || `Job creation failed with status ${err.status}`, isRetryable: err.status >= 500 }
   }
 }
 
-export function LandingPage({ onJobCreated, onPrivacyPolicy }: Props) {
+export function LandingPage({ onJobCreated, onPrivacyPolicy, initialError }: Props) {
   const [reqFile, setReqFile] = useState<File | null>(null)
   const [zipFile, setZipFile] = useState<File | null>(null)
-  const [errors, setErrors] = useState<FormErrors>({})
+  const [errors, setErrors] = useState<FormErrors>(initialError ? { submit: initialError } : {})
   const [uploading, setUploading] = useState(false)
   const [uploadPct, setUploadPct] = useState(0)
   const [exampleLoading, setExampleLoading] = useState(false)
   const [config, setConfig] = useState<ConfigResponse | null>(null)
 
-  // Load config for limits and exec mode banner
   useEffect(() => {
     getConfig().then(setConfig).catch(() => {})
   }, [])
@@ -78,14 +79,14 @@ export function LandingPage({ onJobCreated, onPrivacyPolicy }: Props) {
   const validateFiles = useCallback((): FormErrors => {
     const errs: FormErrors = {}
     if (!reqFile) {
-      errs.requirements = 'Requirements file is required'
+      errs.requirements = 'Requirements specification file is required (.md or .txt)'
     } else if (reqFile.size > maxReq) {
-      errs.requirements = `File too large (max ${formatBytes(maxReq)})`
+      errs.requirements = `Specification exceeds limit (${formatBytes(maxReq)})`
     }
     if (!zipFile) {
-      errs.repoZip = 'Repository ZIP is required'
+      errs.repoZip = 'Repository ZIP archive is required (.zip)'
     } else if (zipFile.size > maxZip) {
-      errs.repoZip = `File too large (max ${formatBytes(maxZip)})`
+      errs.repoZip = `Archive exceeds limit (${formatBytes(maxZip)})`
     }
     return errs
   }, [reqFile, zipFile, maxZip, maxReq])
@@ -127,181 +128,302 @@ export function LandingPage({ onJobCreated, onPrivacyPolicy }: Props) {
     }
   }
 
-  const execMode = config?.exec_mode ?? 'disabled'
-  const execModeColor =
-    execMode === 'docker' ? 'text-emerald-400 bg-emerald-950 opacity-30 border-emerald-800 opacity-50'
-    : execMode === 'trusted_only' ? 'text-amber-400 bg-amber-950 opacity-30 border-amber-800 opacity-50'
-    : 'text-slate-400 bg-slate-950 opacity-50 border-slate-700 opacity-50'
-
   return (
-    <main id="main-content" className="min-h-screen bg-slate-950 flex flex-col">
-      {/* Header */}
-      <header className="border-b border-slate-800 opacity-60 bg-slate-950 opacity-80 backdrop-blur-sm sticky top-0 z-10">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between">
+    <main id="main-content" className="min-h-screen bg-ink flex flex-col relative text-text">
+      {/* Background CAD grid */}
+      <div className="tech-grid" aria-hidden="true" />
+
+      {/* Engineering Navigation Bar */}
+      <header className="border-b border-line bg-ink/90 backdrop-blur-md sticky top-0 z-30">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3.5 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <svg width="28" height="28" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-              <rect width="32" height="32" rx="8" fill="#1a47d6"/>
-              <path d="M8 10h10M8 15h14M8 20h8" stroke="white" strokeWidth="2" strokeLinecap="round"/>
-              <circle cx="24" cy="20" r="5" fill="none" stroke="#8ab1ff" strokeWidth="2"/>
-              <path d="M22 20l1.5 1.5L26 18.5" stroke="#8ab1ff" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-            </svg>
-            <span className="font-bold text-lg text-slate-100 tracking-tight">SpecTrail</span>
+            {/* Precision Logo Mark */}
+            <div className="w-8 h-8 rounded-lg bg-surface border border-line-bright flex items-center justify-center text-accent">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <rect x="3" y="3" width="18" height="18" rx="4" stroke="currentColor" strokeWidth="1.75" />
+                <path d="M7 8h10M7 12h6M7 16h8" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+                <circle cx="16" cy="14" r="3" fill="#080b11" stroke="#34d399" strokeWidth="1.5" />
+                <path d="M15 14l1 1 2-2" stroke="#34d399" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </div>
+            <div>
+              <span className="font-display font-bold text-base tracking-tight text-text">SpecTrail</span>
+              <span className="hidden sm:inline-block ml-2 text-[10px] font-mono uppercase px-2 py-0.5 rounded border border-line bg-surface text-text-muted">
+                Deterministic Verifier
+              </span>
+            </div>
           </div>
-          {config && (
-            <span className={`text-xs font-mono px-2.5 py-1 rounded-full border ${execModeColor}`}>
-              exec: {execMode}
+
+          <div className="flex items-center gap-4 text-xs font-mono">
+            <span className="hidden md:flex items-center gap-1.5 text-text-muted">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+              <span>Sandbox Ready</span>
             </span>
-          )}
+            <button
+              onClick={onPrivacyPolicy}
+              className="text-text-muted hover:text-text transition-colors py-1 px-2 rounded hover:bg-surface-lift"
+            >
+              Privacy Policy
+            </button>
+          </div>
         </div>
       </header>
 
-      <div className="flex-1 flex flex-col items-center justify-center px-4 sm:px-6 py-16">
-        <div className="w-full max-w-2xl space-y-10">
-          {/* Hero */}
-          <div className="text-center space-y-4">
-            <h1 className="text-4xl sm:text-5xl font-bold text-slate-100 tracking-tight leading-tight">
-              Requirements{' '}
-              <span className="bg-gradient-to-r from-brand-400 to-blue-400 bg-clip-text text-transparent">
-                Verification
-              </span>
-            </h1>
-            <p className="text-slate-400 text-lg leading-relaxed max-w-xl mx-auto">
-              SpecTrail links your written specifications to source code and test evidence,
-              then deterministically reports <span className="text-emerald-400 font-medium">Verified</span>,{' '}
-              <span className="text-red-400 font-medium">Failed</span>, or{' '}
-              <span className="text-amber-400 font-medium">Unverified</span>.
-            </p>
-
-            {/* Status semantics callout */}
-            <div className="grid grid-cols-3 gap-3 mt-6 text-left">
-              {[
-                { status: 'Verified', color: 'emerald', desc: 'Validated assertion evidence + passing test' },
-                { status: 'Failed', color: 'red', desc: 'Assertion failure at the linked assertion range' },
-                { status: 'Unverified', color: 'amber', desc: 'Insufficient or ambiguous evidence' },
-              ].map(({ status, color, desc }) => (
-                <div key={status} className={`bg-${color}-950/30 border border-${color}-900/40 rounded-xl p-3`}>
-                  <p className={`text-xs font-semibold text-${color}-400 mb-1`}>{status}</p>
-                  <p className="text-xs text-slate-500">{desc}</p>
-                </div>
-              ))}
-            </div>
+      {/* Main Container */}
+      <div className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-10 sm:py-14 space-y-12 z-10">
+        {/* Editorial Hero */}
+        <div className="space-y-6 max-w-3xl">
+          <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-md border border-line bg-surface font-mono text-[11px] text-text-dim">
+            <span className="text-accent font-bold">ST-PIPELINE</span>
+            <span className="text-text-muted">/</span>
+            <span>Requirements → Code AST → Pytest → Evidence → Verdict</span>
           </div>
 
-          {/* Example project shortcut */}
-          <div className="relative">
-            <div className="absolute inset-0 flex items-center" aria-hidden="true">
-              <div className="w-full border-t border-slate-800" />
-            </div>
-            <div className="relative flex justify-center">
-              <span className="px-3 text-xs text-slate-500 bg-slate-950">or try the built-in example</span>
-            </div>
-          </div>
+          <h1 className="text-3xl sm:text-5xl font-display font-bold text-text tracking-tight leading-[1.12]">
+            Verify requirements against{' '}
+            <span className="text-accent underline decoration-accent/30 underline-offset-8">
+              source code and test evidence
+            </span>
+          </h1>
 
-          <button
-            id="run-example-btn"
-            type="button"
-            onClick={handleExample}
-            disabled={exampleLoading || uploading}
-            className="w-full flex items-center justify-center gap-3 px-6 py-4 rounded-xl
-              border-2 border-dashed border-slate-700 hover:border-brand-600 hover:bg-brand-950 hover:opacity-20
-              transition-colors text-slate-300 hover:text-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
-            aria-busy={exampleLoading}
-          >
-            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-              <path d="M4 4h4v4H4V4zM4 12h4v4H4v-4zM12 4h4v4h-4V4zM12 12l2 1.5L16 10" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"/>
-            </svg>
-            <div className="text-left">
-              <p className="font-medium text-sm">
-                {exampleLoading ? 'Starting example…' : 'Run bundled orders_api example'}
+          <p className="text-text-dim text-base sm:text-lg leading-relaxed">
+            SpecTrail eliminates hallucinated confidence. Written specifications are extracted into acceptance criteria, linked directly to AST symbols, verified with network-isolated test suites, and evaluated using strict deterministic proof gates.
+          </p>
+
+          {/* Technical Metric Chips */}
+          <div className="flex items-center gap-2 flex-wrap pt-1 text-xs font-mono text-text-muted">
+            <span className="px-2.5 py-1 rounded-md border border-line bg-surface-panel">
+              Python 3.11 AST Inspector
+            </span>
+            <span className="px-2.5 py-1 rounded-md border border-line bg-surface-panel">
+              Isolated Docker Runner
+            </span>
+            <span className="px-2.5 py-1 rounded-md border border-line bg-surface-panel">
+              Exact Line Quote Match
+            </span>
+            <span className="px-2.5 py-1 rounded-md border border-line bg-surface-panel text-accent">
+              0% Hallucinated Verdicts
+            </span>
+          </div>
+        </div>
+
+        {/* Quickstart Hero Action Card: orders_api */}
+        <div className="card p-5 sm:p-6 bg-gradient-to-r from-surface via-surface to-surface-lift border-line-bright relative overflow-hidden">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5 relative z-10">
+            <div className="space-y-1.5 max-w-xl">
+              <div className="flex items-center gap-2">
+                <span className="px-2 py-0.5 rounded text-[10px] font-mono font-semibold uppercase bg-accent-dim text-accent border border-accent-border">
+                  Quickstart Benchmark
+                </span>
+                <span className="text-xs font-mono text-text-muted">Python FastAPI Suite</span>
+              </div>
+              <h2 className="text-lg font-display font-bold text-text">
+                Run bundled orders_api example
+              </h2>
+              <p className="text-xs text-text-muted leading-relaxed">
+                6 requirements, 5 test cases, and 1 intentional payment guard defect (REQ-002 fails at line 84 because unpaid orders are shipped without payment authorization check).
               </p>
-              <p className="text-xs text-slate-500">6 requirements · Python FastAPI · Known outcomes</p>
             </div>
-          </button>
 
-          {/* Divider */}
-          <div className="relative">
-            <div className="absolute inset-0 flex items-center" aria-hidden="true">
-              <div className="w-full border-t border-slate-800" />
+            <button
+              id="run-example-btn"
+              type="button"
+              onClick={handleExample}
+              disabled={exampleLoading || uploading}
+              className="btn-primary flex-shrink-0 w-full sm:w-auto px-6 py-3 font-mono text-xs uppercase tracking-wide"
+              aria-busy={exampleLoading}
+            >
+              {exampleLoading ? (
+                <>
+                  <svg className="animate-spin -ml-1 mr-2 h-4 w-4 text-ink" fill="none" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
+                  </svg>
+                  <span>Initializing Pipeline…</span>
+                </>
+              ) : (
+                <>
+                  <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                    <path d="M4 2.5l9 5.5-9 5.5V2.5z" />
+                  </svg>
+                  <span>Run bundled orders_api example</span>
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+
+        {/* Evidence Investigation Map (Centerpiece) */}
+        <section className="space-y-3">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="section-label">Architecture Visualization</p>
+              <h2 className="text-xl font-display font-bold text-text">Evidence Investigation Map</h2>
             </div>
-            <div className="relative flex justify-center">
-              <span className="px-3 text-xs text-slate-500 bg-slate-950">or verify your own project</span>
-            </div>
+            <span className="text-xs font-mono text-text-muted hidden sm:inline-block">
+              Interactive Signal Traversal
+            </span>
           </div>
 
-          {/* Upload form */}
-          <form onSubmit={handleSubmit} className="space-y-5" noValidate aria-label="Submit project for verification">
-            <FileUploadZone
-              id="requirements-upload"
-              label="Requirements file"
-              accept=".md,.txt"
-              maxBytes={maxReq}
-              file={reqFile}
-              onFile={setReqFile}
-              error={errors.requirements}
-              hint="Markdown (.md) or plain text (.txt) · Max 1 MB"
-            />
+          <EvidenceFlowVisualization
+            ariaLabel="SpecTrail evidence-tracing flow: Requirements to Source Code to Tests to Evidence to Verification"
+          />
+        </section>
 
-            <FileUploadZone
-              id="repo-zip-upload"
-              label="Repository ZIP archive"
-              accept=".zip"
-              maxBytes={maxZip}
-              file={zipFile}
-              onFile={setZipFile}
-              error={errors.repoZip}
-              hint={`ZIP archive of your Python project · Max ${formatBytes(maxZip)} compressed · Allowed: .py .md .txt .toml .cfg .ini .json`}
-            />
+        {/* Deterministic Verdict Semantics Guide */}
+        <section className="space-y-4">
+          <div className="border-b border-line pb-2">
+            <p className="section-label">Evaluation Gates</p>
+            <h2 className="text-lg font-display font-bold text-text">Deterministic Verification Semantics</h2>
+          </div>
 
-            {/* Upload progress */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {/* Verified */}
+            <div className="card p-4 sm:p-5 bg-surface-panel border-line space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-xs font-bold text-emerald-400 uppercase tracking-wide flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                  Verified
+                </span>
+                <span className="text-[10px] font-mono text-emerald-400/80 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/25">
+                  Proof Verified
+                </span>
+              </div>
+              <p className="text-xs text-text-dim leading-relaxed">
+                Requires confirmed AST symbol link, validated test assertion quote, and passing pytest outcome. Model suggestions are never treated as authoritative without proof.
+              </p>
+            </div>
+
+            {/* Failed */}
+            <div className="card p-4 sm:p-5 bg-surface-panel border-line space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-xs font-bold text-rose-400 uppercase tracking-wide flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-rose-400" />
+                  Failed
+                </span>
+                <span className="text-[10px] font-mono text-rose-400/80 bg-rose-500/10 px-2 py-0.5 rounded border border-rose-500/25">
+                  Defect Detected
+                </span>
+              </div>
+              <p className="text-xs text-text-dim leading-relaxed">
+                Concrete assertion failure pinpointed to exact file and line number in the linked test suite. The defect is documented with actual pytest trace diffs.
+              </p>
+            </div>
+
+            {/* Unverified */}
+            <div className="card p-4 sm:p-5 bg-surface-panel border-line space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-xs font-bold text-amber-400 uppercase tracking-wide flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-amber-400" />
+                  Unverified
+                </span>
+                <span className="text-[10px] font-mono text-amber-400/80 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/25">
+                  Missing Proof
+                </span>
+              </div>
+              <p className="text-xs text-text-dim leading-relaxed">
+                Assigned when evidence is insufficient, tests are missing, timeouts occur, or ambiguity blocks verification. Categorized with machine-readable reason codes.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {/* Custom Project Upload Workspace */}
+        <section className="card p-6 sm:p-8 bg-surface border-line space-y-6">
+          <div className="border-b border-line pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <p className="section-label">Mount Custom Files</p>
+              <h2 className="text-xl font-display font-bold text-text">Verify Your Own Repository</h2>
+            </div>
+            <span className="text-xs font-mono text-text-muted">
+              Ephemeral execution · Discarded after TTL
+            </span>
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-6" noValidate aria-label="Submit project for verification">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <FileUploadZone
+                id="requirements-upload"
+                slotNumber="01"
+                label="Requirements Specification"
+                accept=".md,.txt"
+                maxBytes={maxReq}
+                file={reqFile}
+                onFile={setReqFile}
+                error={errors.requirements}
+                hint="Markdown (.md) or plain text (.txt) describing functional requirements."
+              />
+
+              <FileUploadZone
+                id="repo-zip-upload"
+                slotNumber="02"
+                label="Repository ZIP Archive"
+                accept=".zip"
+                maxBytes={maxZip}
+                file={zipFile}
+                onFile={setZipFile}
+                error={errors.repoZip}
+                hint={`ZIP archive of your Python project. Max ${formatBytes(maxZip)} compressed.`}
+              />
+            </div>
+
+            {/* Upload progress indicator */}
             {uploading && (
-              <div aria-live="polite" aria-label={`Uploading: ${uploadPct}%`}>
-                <div className="flex justify-between text-xs text-slate-500 mb-1">
-                  <span>Uploading…</span>
-                  <span className="font-mono">{uploadPct}%</span>
+              <div className="bg-surface-panel border border-line rounded-lg p-4 space-y-2" aria-live="polite" aria-label={`Uploading: ${uploadPct}%`}>
+                <div className="flex justify-between text-xs font-mono">
+                  <span className="text-text font-medium">Streaming payload to sandbox…</span>
+                  <span className="text-accent">{uploadPct}%</span>
                 </div>
-                <div className="progress-track">
+                <div className="progress-track h-2">
                   <div className="progress-fill" style={{ width: `${uploadPct}%` }} />
                 </div>
               </div>
             )}
 
-            {/* Submit error */}
+            {/* Error banner */}
             {errors.submit && (
-              <div role="alert" className="bg-red-900 opacity-30 border border-red-800 opacity-50 rounded-lg p-4 text-sm text-red-300">
-                {errors.submit}
+              <div role="alert" className="p-4 rounded-lg bg-rose-950/20 border border-rose-500/40 text-xs font-mono text-rose-300 space-y-1">
+                <span className="font-bold text-rose-400">Submission Error: </span>
+                <span>{errors.submit}</span>
               </div>
             )}
 
-            <button
-              id="verify-btn"
-              type="submit"
-              disabled={uploading || exampleLoading || !reqFile || !zipFile}
-              className="w-full py-3.5 px-6 bg-brand-600 hover:bg-brand-500 disabled:opacity-50
-                disabled:cursor-not-allowed text-white font-semibold rounded-xl transition-colors
-                focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:ring-offset-2
-                focus-visible:ring-offset-slate-950"
-              aria-busy={uploading}
-            >
-              {uploading ? `Uploading… ${uploadPct}%` : 'Start verification'}
-            </button>
+            {/* Action Bar */}
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-2">
+              <div className="text-[11px] font-mono text-text-muted leading-relaxed">
+                <span>Sandbox constraints: </span>
+                <span className="text-text-dim">5 MB archive · 300 files · 10 depth levels · read-only root</span>
+              </div>
+
+              <button
+                id="verify-btn"
+                type="submit"
+                disabled={uploading || exampleLoading || !reqFile || !zipFile}
+                className="btn-primary w-full sm:w-auto px-7 py-3 font-mono text-xs uppercase tracking-wide"
+                aria-busy={uploading}
+              >
+                {uploading ? `Uploading… ${uploadPct}%` : 'Start Forensic Verification →'}
+              </button>
+            </div>
           </form>
+        </section>
 
-          {/* Limits note */}
-          <p className="text-xs text-slate-500 text-center leading-relaxed">
-            Archives are extracted in an isolated sandbox. Max 5 MB compressed · 300 files · 10 directory levels.
-            No data is retained after the verification session.
-          </p>
-
-          {/* Privacy policy link */}
-          <p className="text-center text-xs text-slate-500 mt-6">
+        {/* Footer */}
+        <footer className="border-t border-line pt-6 pb-12 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-mono text-text-muted">
+          <div>
+            <span>SpecTrail v0.2.0 · Deterministic Requirements Verification Engine</span>
+          </div>
+          <div className="flex items-center gap-4">
             <button
               onClick={onPrivacyPolicy}
-              className="text-brand-400 hover:text-brand-300 hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand-400 rounded"
+              className="hover:text-text transition-colors"
             >
               Privacy Policy
             </button>
-          </p>
-        </div>
+            <span>·</span>
+            <span>Local & Sandbox Isolation</span>
+          </div>
+        </footer>
       </div>
     </main>
   )

@@ -1,5 +1,8 @@
 /**
- * ProgressPage — polls job status and transitions to results when complete.
+ * ProgressPage — Real-time Forensic Verification Pipeline Workspace.
+ *
+ * Polls job status and transitions to results upon completion.
+ * Displays real pipeline telemetry without fabricated state.
  */
 
 import { useEffect } from 'react'
@@ -28,100 +31,103 @@ export function ProgressPage({ jobId, onComplete, onFailed, onReset }: Props) {
   }, [status, onComplete, onFailed])
 
   const isTerminal = status ? TERMINAL_STAGES.has(status.stage) : false
-
-  // Determine if we have a pipeline error vs connection error
-  const hasPipelineError = status?.stage === 'failed' && status?.error
+  const hasPipelineError = status?.stage === 'failed' && Boolean(status?.error)
 
   return (
-    <main id="main-content" className="min-h-screen bg-slate-950 flex flex-col">
+    <main id="main-content" className="min-h-screen bg-ink flex flex-col relative text-text">
+      {/* Background CAD grid */}
+      <div className="tech-grid" aria-hidden="true" />
+
       {/* Header */}
-      <header className="border-b border-slate-800/60 bg-slate-950/80 backdrop-blur-sm">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between">
+      <header className="border-b border-line bg-ink/90 backdrop-blur-md sticky top-0 z-30">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 py-3.5 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <svg width="28" height="28" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-              <rect width="32" height="32" rx="8" fill="#1a47d6"/>
-              <path d="M8 10h10M8 15h14M8 20h8" stroke="white" strokeWidth="2" strokeLinecap="round"/>
-              <circle cx="24" cy="20" r="5" fill="none" stroke="#8ab1ff" strokeWidth="2"/>
-              <path d="M22 20l1.5 1.5L26 18.5" stroke="#8ab1ff" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-            </svg>
-            <span className="font-bold text-lg text-slate-100 tracking-tight">SpecTrail</span>
+            <div className="w-8 h-8 rounded-lg bg-surface border border-line-bright flex items-center justify-center text-accent">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <rect x="3" y="3" width="18" height="18" rx="4" stroke="currentColor" strokeWidth="1.75" />
+                <path d="M7 8h10M7 12h6M7 16h8" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+                <circle cx="16" cy="14" r="3" fill="#080b11" stroke="#34d399" strokeWidth="1.5" />
+                <path d="M15 14l1 1 2-2" stroke="#34d399" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </div>
+            <div>
+              <span className="font-display font-bold text-base tracking-tight text-text">SpecTrail</span>
+              <span className="hidden sm:inline-block ml-2 text-[10px] font-mono uppercase px-2 py-0.5 rounded border border-line bg-surface text-text-muted">
+                Active Job Run
+              </span>
+            </div>
           </div>
+
           <button
             onClick={onReset}
-            className="text-xs text-slate-500 hover:text-slate-300 transition-colors"
+            className="text-xs font-mono text-text-muted hover:text-text transition-colors py-1 px-2 rounded hover:bg-surface-lift"
           >
             ← New verification
           </button>
         </div>
       </header>
 
-      <div className="flex-1 flex items-center justify-center px-4 sm:px-6 py-16">
-        <div className="w-full max-w-xl space-y-8">
-          <div className="text-center">
-            <h1 className="text-2xl font-bold text-slate-100 mb-2">Verifying requirements</h1>
-            <p className="text-slate-500 text-sm">
-              Job <code className="font-mono text-slate-400">{jobId.slice(0, 8)}…</code>
+      {/* Main Content Workspace */}
+      <div className="flex-1 flex items-center justify-center px-4 sm:px-6 py-12 z-10">
+        <div className="w-full max-w-2xl space-y-8">
+          {/* Workspace Title & Telemetry Header */}
+          <div className="text-center space-y-2">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-line bg-surface-panel font-mono text-xs text-text-dim">
+              <span className="w-2 h-2 rounded-full bg-accent animate-pulse" />
+              <span>Job Execution: </span>
+              <code className="text-accent font-semibold">{jobId.slice(0, 8)}…</code>
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-display font-bold text-text">
+              Verifying requirements
+            </h1>
+            <p className="text-xs font-mono text-text-muted">
+              Deterministic AST traversal & isolated pytest test runner
             </p>
           </div>
 
-          {/* Mini visualization showing the verification flow */}
-          <div className="relative motion-safe hidden md:block" aria-hidden="true">
-            <div className="tech-grid" />
-            <div className="gradient-mesh" />
-            <div className="relative z-10 aspect-[400/260] max-h-[260px]">
-              <EvidenceFlowVisualization
-                width={400}
-                height={260}
-                ariaLabel="SpecTrail verification flow"
-              />
-            </div>
-          </div>
-          <div className="relative motion-reduce md:hidden" aria-hidden="true">
-            <div className="tech-grid" />
-            <div className="gradient-mesh" />
-            <div className="relative z-10 aspect-[400/260] max-h-[260px]">
-              <EvidenceFlowVisualization
-                width={400}
-                height={260}
-                ariaLabel="SpecTrail verification flow"
-              />
-            </div>
+          {/* Active Flow Visualization */}
+          <div className="relative">
+            <EvidenceFlowVisualization
+              className="max-h-[320px]"
+              ariaLabel="SpecTrail verification flow in progress"
+            />
           </div>
 
-          <div className="card p-6">
-            {/* Connection error (polling failed) */}
+          {/* Pipeline Stage Card */}
+          <div className="card p-6 sm:p-7 bg-surface border-line space-y-6">
+            {/* Connection Error (Polling Failed) */}
             {error && !status ? (
               <div role="alert" className="space-y-4">
-                <div className="bg-red-900/30 border border-red-800/50 rounded-lg p-4 text-sm text-red-300">
-                  <p className="font-medium mb-1">Connection error</p>
-                  <p>{error.detail ?? 'Could not reach the server. Please check your connection and try again.'}</p>
+                <div className="bg-rose-950/20 border border-rose-500/40 rounded-lg p-4 text-xs font-mono text-rose-300 space-y-1">
+                  <p className="font-bold text-rose-400">Connection error</p>
+                  <p>{error.detail ?? 'Network error'}</p>
                 </div>
                 <button
                   onClick={onReset}
-                  className="w-full py-2.5 px-4 bg-slate-800 hover:bg-slate-700 text-slate-300
-                    rounded-lg text-sm transition-colors"
+                  className="btn-secondary w-full text-xs font-mono uppercase"
                 >
                   Start over
                 </button>
               </div>
             ) : status ? (
               <>
-                {/* Pipeline failed — show job error via StageProgress and explicit message */}
+                {/* Pipeline Execution Failure Alert */}
                 {hasPipelineError && (
                   <div role="alert" className="space-y-4 mb-4">
-                    <div className="bg-red-900/30 border border-red-800/50 rounded-lg p-4 text-sm text-red-300">
-                      <p className="font-medium mb-1">Verification failed</p>
+                    <div className="bg-rose-950/20 border border-rose-500/50 rounded-lg p-4 text-xs font-mono text-rose-300 space-y-1">
+                      <p className="font-bold text-rose-400">Verification failed</p>
                       <p>{status.error}</p>
                     </div>
                     <button
                       onClick={onReset}
-                      className="w-full py-2.5 px-4 bg-slate-800 hover:bg-slate-700 text-slate-300
-                        rounded-lg text-sm transition-colors"
+                      className="btn-secondary w-full text-xs font-mono uppercase"
                     >
                       Start over
                     </button>
                   </div>
                 )}
+
+                {/* Pipeline Stage Tracker */}
                 <StageProgress
                   stage={status.stage}
                   progress={status.progress}
@@ -129,23 +135,20 @@ export function ProgressPage({ jobId, onComplete, onFailed, onReset }: Props) {
                 />
               </>
             ) : (
-              <div className="flex items-center justify-center gap-3 py-8 text-slate-500 text-sm animate-pulse">
+              <div className="flex items-center justify-center gap-3 py-10 text-text-muted text-xs font-mono animate-pulse">
+                <span className="w-2 h-2 rounded-full bg-accent animate-ping" />
                 <span>Connecting to verification service…</span>
               </div>
             )}
           </div>
 
-          {/* Polling indicator */}
+          {/* Polling Heartbeat Footer */}
           {isPolling && !isTerminal && (
-            <p className="text-center text-xs text-slate-500">
-              Polling every 1.5 s · This may take up to a minute
+            <p className="text-center text-xs font-mono text-text-muted flex items-center justify-center gap-2">
+              <span className="w-1.5 h-1.5 rounded-full bg-accent/60" />
+              <span>Polling pipeline telemetry every 1.5s · Results persist on reload</span>
             </p>
           )}
-
-          {/* Note about synchronous backend */}
-          <div className="text-center text-xs text-slate-500 space-y-1">
-            <p>The pipeline runs server-side. You can refresh this page — results are preserved.</p>
-          </div>
         </div>
       </div>
     </main>

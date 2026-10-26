@@ -1,15 +1,14 @@
 /**
- * EvidenceDrawer — full requirement evidence inspector panel.
+ * EvidenceDrawer — Forensic Requirement Evidence Inspector Panel.
  *
  * Shows:
- * - Requirement text and conditions
- * - Per-condition evidence with source excerpts
- * - Validated links (asserts vs context)
- * - Rejected claims with reasons
- * - Test results for this requirement
- * - Status explanation and reason code
+ * - Requirement definition & acceptance conditions
+ * - Validated covering assertions (with exact code quote & line ranges)
+ * - Contextual evidence references
+ * - Deterministically rejected model claims with reason codes
+ * - Safe preformatted source code excerpts (never innerHTML)
  *
- * Renders source excerpts as escaped text — never innerHTML.
+ * Focus-trapped & ESC key accessible.
  */
 
 import { useState, useEffect, useRef } from 'react'
@@ -43,74 +42,80 @@ function EvidenceItemCard({
   const [expanded, setExpanded] = useState(false)
 
   return (
-    <div className="border border-slate-800 rounded-lg overflow-hidden">
+    <div className="card overflow-hidden bg-surface-panel border-line">
       <button
-        className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-slate-800/40 transition-colors"
+        className="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 text-left hover:bg-surface-lift transition-colors"
         onClick={() => setExpanded((v) => !v)}
         aria-expanded={expanded}
       >
-        {/* Kind badge */}
-        <span
-          className={`text-xs px-1.5 py-0.5 rounded font-mono font-medium flex-shrink-0
-            ${item.kind === 'test'
-              ? 'bg-blue-900/60 text-blue-300'
-              : item.kind === 'symbol'
-              ? 'bg-purple-900/60 text-purple-300'
-              : 'bg-slate-700 text-slate-400'}`}
-        >
-          {evidenceKindLabel(item.kind)}
-        </span>
+        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+          {/* Kind badge */}
+          <span
+            className={`text-[10px] px-1.5 py-0.5 rounded font-mono font-semibold uppercase flex-shrink-0
+              ${item.kind === 'test'
+                ? 'bg-blue-950/60 text-blue-300 border border-blue-800/40'
+                : item.kind === 'symbol'
+                ? 'bg-purple-950/60 text-purple-300 border border-purple-800/40'
+                : 'bg-surface-lift text-text-muted border border-line'}`}
+          >
+            {evidenceKindLabel(item.kind)}
+          </span>
 
-        <span className="font-mono text-xs text-slate-300 flex-1 truncate" title={item.id}>
-          {item.qualname ?? item.path}
-          {item.start_line != null && (
-            <span className="text-slate-500 ml-1">
-              {lineRangeText(item.start_line, item.end_line)}
+          <span className="font-mono text-xs text-text truncate font-medium" title={item.id}>
+            {item.qualname ?? item.path}
+            {item.start_line != null && (
+              <span className="text-text-muted ml-1 font-normal">
+                {lineRangeText(item.start_line, item.end_line)}
+              </span>
+            )}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2 flex-shrink-0">
+          {/* Relation label */}
+          {link && (
+            <span
+              className={`text-[11px] font-mono font-semibold px-2 py-0.5 rounded ${
+                isContext
+                  ? 'bg-surface text-text-muted border border-line-subtle'
+                  : 'bg-emerald-950/50 text-emerald-400 border border-emerald-800/40'
+              }`}
+              title={isContext ? 'Contextual reference — not a covering assertion' : 'Assertion validated by the pipeline'}
+            >
+              {isContext ? 'context' : 'asserts ✓'}
             </span>
           )}
-        </span>
 
-        {/* Relation label */}
-        {link && (
-          <span
-            className={`text-xs font-medium flex-shrink-0 ${
-              isContext ? 'text-slate-500' : 'text-emerald-400'
-            }`}
-            title={isContext ? 'Contextual reference — not a covering assertion' : 'Assertion validated by the pipeline'}
-          >
-            {isContext ? 'context' : 'asserts ✓'}
-          </span>
-        )}
-
-        <span className="text-slate-600 text-xs flex-shrink-0">{expanded ? '▲' : '▼'}</span>
+          <span className="text-text-muted text-xs">{expanded ? '▲' : '▼'}</span>
+        </div>
       </button>
 
       {expanded && (
-        <div className="border-t border-slate-800 p-4 space-y-3">
-          {/* Assertion quote (validated link only) */}
+        <div className="border-t border-line p-4 space-y-3 bg-surface">
+          {/* Validated assertion quote */}
           {link?.assertion_quote && !isContext && (
-            <div className="rounded-lg bg-emerald-950/40 border border-emerald-900/50 p-3">
-              <p className="section-label mb-1.5">Validated assertion quote</p>
-              <pre className="text-xs font-mono text-emerald-300 whitespace-pre-wrap break-words">
+            <div className="rounded-lg bg-emerald-950/30 border border-emerald-500/30 p-3 space-y-1.5">
+              <p className="section-label text-emerald-400">Validated assertion quote</p>
+              <pre className="text-xs font-mono text-emerald-200 whitespace-pre-wrap break-words leading-relaxed">
                 {link.assertion_quote}
               </pre>
               {link.line_range && (
-                <p className="text-xs text-emerald-700 mt-1">
+                <p className="text-[11px] font-mono text-emerald-400/80">
                   Lines {link.line_range[0]}–{link.line_range[1]}
                 </p>
               )}
             </div>
           )}
 
-          {/* Context notice */}
+          {/* Contextual notice */}
           {isContext && (
-            <p className="text-xs text-slate-500 italic">
+            <p className="text-xs text-text-muted italic bg-surface-panel p-2.5 rounded-lg border border-line-subtle">
               This item provides contextual evidence (implementation or documentation) — it is{' '}
-              <strong className="font-medium text-slate-400">not</strong> a covering test assertion.
+              <strong className="font-medium text-text-dim">not</strong> a covering test assertion.
             </p>
           )}
 
-          {/* Source content */}
+          {/* Source excerpt */}
           {item.content ? (
             <SourceExcerpt
               path={item.path}
@@ -121,14 +126,14 @@ function EvidenceItemCard({
               label={`Source for ${item.qualname ?? item.path}`}
             />
           ) : (
-            <p className="text-xs text-slate-500">Source content not available.</p>
+            <p className="text-xs text-text-muted">Source content not available.</p>
           )}
 
           {/* Docstring if present */}
           {item.docstring && (
             <div>
               <p className="section-label mb-1">Docstring</p>
-              <pre className="text-xs text-slate-400 font-mono whitespace-pre-wrap bg-slate-900 p-3 rounded-lg border border-slate-800">
+              <pre className="text-xs text-text-dim font-mono whitespace-pre-wrap bg-surface-panel p-3 rounded-lg border border-line leading-relaxed">
                 {item.docstring}
               </pre>
             </div>
@@ -141,10 +146,12 @@ function EvidenceItemCard({
 
 function RejectedClaimRow({ claim }: { claim: RejectedClaim }) {
   return (
-    <div className="flex gap-3 text-xs bg-red-950/20 border border-red-900/30 rounded-lg p-3">
-      <div className="flex-1 min-w-0">
-        <span className="font-mono text-slate-400 truncate block">{claim.evidence_id}</span>
-        <span className="text-red-400 mt-0.5 block">{claim.reason_code}: {claim.detail}</span>
+    <div className="flex items-start gap-3 text-xs bg-rose-950/20 border border-rose-500/30 rounded-lg p-3">
+      <div className="flex-1 min-w-0 space-y-0.5">
+        <span className="font-mono text-text-dim truncate block text-[11px] font-semibold">{claim.evidence_id}</span>
+        <span className="text-rose-400 block font-mono text-xs">
+          {claim.reason_code}: {claim.detail}
+        </span>
       </div>
     </div>
   )
@@ -180,7 +187,7 @@ export function EvidenceDrawer({ req, report, onClose }: Props) {
     if (panel) {
       panel.focus()
     }
-    // Trap focus within the panel
+
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Tab') {
         const focusableElements = panel?.querySelectorAll<HTMLElement>(
@@ -201,10 +208,10 @@ export function EvidenceDrawer({ req, report, onClose }: Props) {
         onClose()
       }
     }
+
     document.addEventListener('keydown', handleKeyDown)
     return () => {
       document.removeEventListener('keydown', handleKeyDown)
-      // Restore focus on close
       if (previousActiveElement.current) {
         previousActiveElement.current.focus()
       }
@@ -218,86 +225,90 @@ export function EvidenceDrawer({ req, report, onClose }: Props) {
       aria-label={`Evidence for ${req.req_id}: ${req.title}`}
       className="fixed inset-0 z-50 flex"
     >
-      {/* Backdrop */}
+      {/* Dark backdrop */}
       <div
-        className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+        className="absolute inset-0 bg-ink/80 backdrop-blur-sm transition-opacity"
         onClick={onClose}
         aria-hidden="true"
       />
 
-      {/* Panel */}
+      {/* Forensic Panel */}
       <div
         ref={panelRef}
         tabIndex={-1}
-        className="relative ml-auto w-full max-w-2xl bg-slate-950 border-l border-slate-800 flex flex-col h-full shadow-2xl"
+        className="relative ml-auto w-full max-w-2xl bg-surface border-l border-line flex flex-col h-full shadow-2xl z-10"
       >
         {/* Header */}
-        <div className="flex items-center gap-3 px-6 py-4 border-b border-slate-800 flex-shrink-0">
+        <div className="flex items-center justify-between gap-3 px-6 py-4 border-b border-line bg-surface-panel/80 flex-shrink-0">
           <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2 mb-0.5">
-              <span className="text-xs font-mono text-slate-500">{req.req_id}</span>
+            <div className="flex items-center gap-2 mb-1">
+              <span className="text-xs font-mono font-bold text-accent">{req.req_id}</span>
               <StatusBadge status={req.status} size="sm" />
             </div>
-            <h2 className="text-base font-semibold text-slate-100 truncate">{req.title}</h2>
+            <h2 className="text-base font-semibold text-text truncate">{req.title}</h2>
           </div>
           <button
             onClick={onClose}
-            className="p-2 rounded-lg text-slate-400 hover:text-slate-100 hover:bg-slate-800 transition-colors flex-shrink-0"
+            className="p-2 rounded-lg text-text-muted hover:text-text hover:bg-surface-lift transition-colors flex-shrink-0"
             aria-label="Close evidence panel"
           >
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <path d="M3 3l10 10M13 3L3 13" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
+            <svg width="18" height="18" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M3 3l10 10M13 3L3 13" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
             </svg>
           </button>
         </div>
 
-        {/* Body — scrollable */}
+        {/* Scrollable Body */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
-          {/* Status explanation */}
-          <div className="bg-slate-900 rounded-xl border border-slate-800 p-4 space-y-2">
-            <p className="section-label">Verification result</p>
-            <StatusBadge status={req.status} />
+          {/* Status Explanation Card */}
+          <div className="bg-surface-panel rounded-xl border border-line p-4 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <p className="section-label">Verification Result</p>
+              <StatusBadge status={req.status} size="sm" />
+            </div>
+
             {req.reason_code && (
-              <p className="text-sm text-amber-400 mt-1">{reasonLabel(req.reason_code)}</p>
+              <p className="text-xs font-mono text-amber-400 font-semibold">{reasonLabel(req.reason_code)}</p>
             )}
             {req.explanation && (
-              <p className="text-sm text-slate-400 leading-relaxed">{req.explanation}</p>
+              <p className="text-xs text-text-dim leading-relaxed">{req.explanation}</p>
             )}
             {req.suspected_issue && (
-              <p className="text-sm text-red-400 italic mt-1">{req.suspected_issue}</p>
+              <p className="text-xs text-rose-400 italic mt-1 font-mono">{req.suspected_issue}</p>
             )}
           </div>
 
-          {/* Conditions */}
+          {/* Conditions List */}
           <div className="space-y-4">
+            <p className="section-label">Acceptance Conditions & Proof</p>
             {req.conditions.map((cond) => {
               const links = linksByCondition.get(cond.condition_id) ?? []
               const assertLinks = links.filter((l) => l.relation === 'asserts')
               const contextLinks = links.filter((l) => l.relation !== 'asserts')
 
               return (
-                <div key={cond.condition_id} className="card p-4 space-y-3">
-                  {/* Condition header */}
-                  <div className="flex items-start gap-2">
+                <div key={cond.condition_id} className="card p-4 space-y-3 bg-surface-panel">
+                  {/* Condition Header */}
+                  <div className="flex items-start gap-2.5">
                     <ConditionStatusDot status={cond.status} />
                     <div className="flex-1 min-w-0">
-                      <span className="text-xs font-mono text-slate-500">{cond.condition_id}</span>
+                      <span className="text-xs font-mono font-semibold text-accent">{cond.condition_id}</span>
                       {cond.explanation && (
-                        <p className="text-sm text-slate-300 mt-0.5">{cond.explanation}</p>
+                        <p className="text-xs text-text-dim mt-0.5 leading-relaxed">{cond.explanation}</p>
                       )}
                     </div>
                   </div>
 
-                  {/* Covering assertions */}
+                  {/* Covering Assertions */}
                   {assertLinks.length > 0 && (
-                    <div className="space-y-2">
-                      <p className="section-label">Covering assertions</p>
+                    <div className="space-y-2 mt-2">
+                      <p className="section-label text-emerald-400">Covering assertions</p>
                       {assertLinks.map((link) => {
                         const item = evidenceMap.get(link.evidence_id)
                         if (!item) {
                           return (
-                            <p key={link.evidence_id} className="text-xs text-slate-500">
-                              Evidence item <code className="font-mono">{link.evidence_id}</code> not in report.
+                            <p key={link.evidence_id} className="text-xs text-text-muted font-mono">
+                              Evidence item {link.evidence_id} not in report.
                             </p>
                           )
                         }
@@ -313,9 +324,9 @@ export function EvidenceDrawer({ req, report, onClose }: Props) {
                     </div>
                   )}
 
-                  {/* Context evidence */}
+                  {/* Context Evidence */}
                   {contextLinks.length > 0 && (
-                    <div className="space-y-2">
+                    <div className="space-y-2 mt-2">
                       <p className="section-label">Context evidence</p>
                       {contextLinks.map((link) => {
                         const item = evidenceMap.get(link.evidence_id)
@@ -332,14 +343,14 @@ export function EvidenceDrawer({ req, report, onClose }: Props) {
                     </div>
                   )}
 
-                  {/* Candidate IDs (no links found) */}
+                  {/* Candidate IDs */}
                   {links.length === 0 && cond.candidate_evidence_ids.length > 0 && (
-                    <div>
-                      <p className="section-label mb-1.5">Candidates retrieved (no validated link)</p>
-                      <ul className="space-y-1">
+                    <div className="mt-2">
+                      <p className="section-label mb-1">Candidates retrieved (no validated link)</p>
+                      <ul className="space-y-1 font-mono text-[11px] text-text-muted">
                         {cond.candidate_evidence_ids.slice(0, 5).map((id) => (
-                          <li key={id} className="font-mono text-xs text-slate-500 truncate">
-                            {id}
+                          <li key={id} className="truncate">
+                            · {id}
                           </li>
                         ))}
                       </ul>
@@ -347,28 +358,32 @@ export function EvidenceDrawer({ req, report, onClose }: Props) {
                   )}
 
                   {links.length === 0 && cond.candidate_evidence_ids.length === 0 && (
-                    <p className="text-xs text-slate-500 italic">No evidence retrieved for this condition.</p>
+                    <p className="text-xs text-text-muted italic">No evidence retrieved for this condition.</p>
                   )}
 
                   {/* Reason code */}
                   {cond.reason_code && (
-                    <p className="text-xs text-amber-400">{reasonLabel(cond.reason_code)}</p>
+                    <p className="text-[11px] font-mono text-amber-400 font-medium">
+                      Reason: {reasonLabel(cond.reason_code)}
+                    </p>
                   )}
                 </div>
               )
             })}
           </div>
 
-          {/* Rejected claims */}
+          {/* Rejected Claims */}
           {rejectedForReq.length > 0 && (
-            <div className="space-y-2">
-              <p className="section-label">Rejected model-proposed links</p>
-              <p className="text-xs text-slate-500 mb-2">
-                These links were proposed by the model but failed validation (invalid IDs, quote not found, etc.).
+            <div className="space-y-2.5">
+              <p className="section-label text-rose-400">Rejected model-proposed links</p>
+              <p className="text-xs text-text-muted leading-relaxed">
+                These candidate links were proposed by the model but failed deterministic validation (invalid IDs, quote not found, or constraint mismatch).
               </p>
-              {rejectedForReq.map((r, i) => (
-                <RejectedClaimRow key={i} claim={r} />
-              ))}
+              <div className="space-y-2">
+                {rejectedForReq.map((r, i) => (
+                  <RejectedClaimRow key={i} claim={r} />
+                ))}
+              </div>
             </div>
           )}
         </div>
