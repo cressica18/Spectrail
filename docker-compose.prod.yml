@@ -18,25 +18,6 @@ services:
       - upload_code
       - admin_secret
       - ownership_hmac_secret
-    # Security hardening (override base compose)
-    read_only: true
-    cap_drop:
-      - ALL
-    security_opt:
-      - no-new-privileges:true
-    tmpfs:
-      - /app/tmp:rw,size=64m,uid=10001,gid=10001
-      - /app/cache:rw,size=32m,uid=10001,gid=10001
-    # Resource limits
-    deploy:
-      resources:
-        limits:
-          cpus: '1.0'
-          memory: 1G
-        reservations:
-          cpus: '0.5'
-          memory: 512M
-    pids_limit: 128
     # Logging to stdout for container log aggregation
     logging:
       driver: "json-file"

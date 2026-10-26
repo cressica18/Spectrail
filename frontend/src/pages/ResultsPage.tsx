@@ -278,7 +278,12 @@ export function ResultsPage({ jobId, onReset }: Props) {
     sortKey === key ? (sortDir === 'asc' ? ' ↑' : ' ↓') : ''
 
   return (
-    <main id="main-content" className="min-h-screen bg-slate-950">
+    <main id="main-content" className="min-h-screen bg-slate-950 relative">
+      {/* Technical background */}
+      <div className="absolute inset-0 pointer-events-none">
+        <div className="tech-grid" />
+        <div className="gradient-mesh" />
+      </div>
       {/* Header */}
       <header className="border-b border-slate-800/60 bg-slate-950/80 backdrop-blur-sm sticky top-0 z-10">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between gap-4">

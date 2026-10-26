@@ -5,6 +5,7 @@
 import { useEffect } from 'react'
 import { useJobPoller } from '../hooks/useJobPoller'
 import { StageProgress } from '../components/ui/StageProgress'
+import { EvidenceFlowVisualization } from '../components/EvidenceFlowVisualization'
 import { TERMINAL_STAGES } from '../types/api'
 
 interface Props {
@@ -61,6 +62,30 @@ export function ProgressPage({ jobId, onComplete, onFailed, onReset }: Props) {
             <p className="text-slate-500 text-sm">
               Job <code className="font-mono text-slate-400">{jobId.slice(0, 8)}…</code>
             </p>
+          </div>
+
+          {/* Mini visualization showing the verification flow */}
+          <div className="relative motion-safe hidden md:block" aria-hidden="true">
+            <div className="tech-grid" />
+            <div className="gradient-mesh" />
+            <div className="relative z-10 aspect-[400/260] max-h-[260px]">
+              <EvidenceFlowVisualization
+                width={400}
+                height={260}
+                ariaLabel="SpecTrail verification flow"
+              />
+            </div>
+          </div>
+          <div className="relative motion-reduce md:hidden" aria-hidden="true">
+            <div className="tech-grid" />
+            <div className="gradient-mesh" />
+            <div className="relative z-10 aspect-[400/260] max-h-[260px]">
+              <EvidenceFlowVisualization
+                width={400}
+                height={260}
+                ariaLabel="SpecTrail verification flow"
+              />
+            </div>
           </div>
 
           <div className="card p-6">

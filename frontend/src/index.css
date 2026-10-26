@@ -5,6 +5,9 @@
 @layer base {
   :root {
     --focus-ring: 0 0 0 3px rgba(43, 96, 240, 0.4);
+    --brand-500: #2b60f0;
+    --brand-400: #4a7cff;
+    --brand-600: #1e4ed8;
   }
 
   html {
@@ -43,6 +46,11 @@
   .sr-only {
     @apply absolute w-px h-px p-0 -m-px overflow-hidden whitespace-nowrap border-0;
     clip: rect(0, 0, 0, 0);
+  }
+
+  /* Selection styling */
+  ::selection {
+    @apply bg-brand-500/30 text-white;
   }
 }
 
@@ -92,5 +100,109 @@
   .sr-only {
     @apply absolute w-px h-px p-0 -m-px overflow-hidden whitespace-nowrap border-0;
     clip: rect(0, 0, 0, 0);
+  }
+
+  /* Progress track */
+  .progress-track {
+    @apply h-2 bg-slate-800/50 rounded-full overflow-hidden;
+  }
+  .progress-fill {
+    @apply h-full rounded-full transition-all duration-500 ease-out;
+  }
+
+  /* Technical grid background */
+  .tech-grid {
+    @apply absolute inset-0 opacity-[0.03] pointer-events-none;
+    background-image:
+      linear-gradient(to right, rgba(138, 177, 255, 0.15) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(138, 177, 255, 0.15) 1px, transparent 1px);
+    background-size: 48px 48px;
+  }
+  .tech-grid-dots {
+    @apply absolute inset-0 opacity-[0.02] pointer-events-none;
+    background-image: radial-gradient(rgba(138, 177, 255, 0.4) 1px, transparent 1px);
+    background-size: 32px 32px;
+  }
+
+  /* Gradient mesh overlay */
+  .gradient-mesh {
+    @apply absolute inset-0 pointer-events-none;
+    background:
+      radial-gradient(ellipse 60% 50% at 20% 10%, rgba(43, 96, 240, 0.08) 0%, transparent 70%),
+      radial-gradient(ellipse 50% 60% at 80% 90%, rgba(167, 139, 250, 0.06) 0%, transparent 70%),
+      radial-gradient(ellipse 40% 40% at 50% 50%, rgba(52, 211, 153, 0.04) 0%, transparent 80%);
+  }
+
+  /* Card hover effect */
+  .card-hover {
+    @apply transition-all duration-300 hover:border-brand-800/50 hover:shadow-[0_0_40px_-10px_rgba(43,96,240,0.15)];
+  }
+
+  /* Button micro-interactions */
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 px-6 py-3 bg-brand-600 hover:bg-brand-500
+           disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold rounded-xl
+           transition-all duration-200
+           focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:ring-offset-2
+           focus-visible:ring-offset-slate-950
+           active:scale-[0.98];
+  }
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-slate-800 hover:bg-slate-700
+           text-slate-300 rounded-lg text-sm font-medium
+           transition-all duration-200
+           focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500
+           active:scale-[0.98];
+  }
+  .btn-ghost {
+    @apply inline-flex items-center justify-center gap-2 px-3 py-1.5
+           text-slate-400 hover:text-slate-200 hover:bg-slate-800/50
+           rounded-lg text-xs font-medium transition-all duration-200
+           focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand-400 rounded;
+  }
+
+  /* Input/Upload zone refinements */
+  .drop-zone-active {
+    @apply bg-brand-950/30 border-brand-500 animate-pulse-subtle;
+  }
+
+  @keyframes pulse-subtle {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.7; }
+  }
+  .animate-pulse-subtle {
+    animation: pulse-subtle 2s ease-in-out infinite;
+  }
+
+  /* Subtle shimmer for cards */
+  .shimmer {
+    @apply relative overflow-hidden before:absolute before:inset-0 before:bg-gradient-to-r
+           before:from-transparent before:via-white/5 before:to-transparent
+           before:-translate-x-full before:animate-shimmer;
+  }
+  @keyframes shimmer {
+    0% { transform: translateX(-100%); }
+    100% { transform: translateX(100%); }
+  }
+
+  /* Reduced motion utilities */
+  @media (prefers-reduced-motion: reduce) {
+    .motion-safe\:hidden {
+      display: none;
+    }
+    .motion-reduce\:block {
+      display: block;
+    }
+  }
+
+  /* Canvas visualization container */
+  .viz-container {
+    @apply relative w-full h-full;
+  }
+  .viz-canvas {
+    @apply w-full h-full display-block;
+  }
+  .viz-fallback {
+    @apply absolute inset-0 flex items-center justify-center bg-slate-950;
   }
 }

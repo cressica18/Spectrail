@@ -69,7 +69,7 @@ export function LandingPage({ onJobCreated, onPrivacyPolicy }: Props) {
 
   // Load config for limits and exec mode banner
   useEffect(() => {
-    getConfig().then(setConfig).catch(() => { /* non-fatal */ })
+    getConfig().then(setConfig).catch(() => {})
   }, [])
 
   const maxZip = config?.limits.max_upload_size_bytes ?? DEFAULT_MAX_ZIP
@@ -129,14 +129,14 @@ export function LandingPage({ onJobCreated, onPrivacyPolicy }: Props) {
 
   const execMode = config?.exec_mode ?? 'disabled'
   const execModeColor =
-    execMode === 'docker' ? 'text-emerald-400 bg-emerald-900/30 border-emerald-800/50'
-    : execMode === 'trusted_only' ? 'text-amber-400 bg-amber-900/30 border-amber-800/50'
-    : 'text-slate-400 bg-slate-800/50 border-slate-700/50'
+    execMode === 'docker' ? 'text-emerald-400 bg-emerald-950 opacity-30 border-emerald-800 opacity-50'
+    : execMode === 'trusted_only' ? 'text-amber-400 bg-amber-950 opacity-30 border-amber-800 opacity-50'
+    : 'text-slate-400 bg-slate-950 opacity-50 border-slate-700 opacity-50'
 
   return (
     <main id="main-content" className="min-h-screen bg-slate-950 flex flex-col">
       {/* Header */}
-      <header className="border-b border-slate-800/60 bg-slate-950/80 backdrop-blur-sm sticky top-0 z-10">
+      <header className="border-b border-slate-800 opacity-60 bg-slate-950 opacity-80 backdrop-blur-sm sticky top-0 z-10">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <svg width="28" height="28" viewBox="0 0 32 32" fill="none" aria-hidden="true">
@@ -203,7 +203,7 @@ export function LandingPage({ onJobCreated, onPrivacyPolicy }: Props) {
             onClick={handleExample}
             disabled={exampleLoading || uploading}
             className="w-full flex items-center justify-center gap-3 px-6 py-4 rounded-xl
-              border-2 border-dashed border-slate-700 hover:border-brand-600 hover:bg-brand-950/20
+              border-2 border-dashed border-slate-700 hover:border-brand-600 hover:bg-brand-950 hover:opacity-20
               transition-colors text-slate-300 hover:text-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
             aria-busy={exampleLoading}
           >
@@ -267,7 +267,7 @@ export function LandingPage({ onJobCreated, onPrivacyPolicy }: Props) {
 
             {/* Submit error */}
             {errors.submit && (
-              <div role="alert" className="bg-red-900/30 border border-red-800/50 rounded-lg p-4 text-sm text-red-300">
+              <div role="alert" className="bg-red-900 opacity-30 border border-red-800 opacity-50 rounded-lg p-4 text-sm text-red-300">
                 {errors.submit}
               </div>
             )}

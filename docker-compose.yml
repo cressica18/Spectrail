@@ -35,7 +35,6 @@ services:
         reservations:
           cpus: '0.5'
           memory: 512M
-    pids_limit: 128
     env_file:
       - .env
     environment:
