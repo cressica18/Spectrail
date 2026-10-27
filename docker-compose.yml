@@ -46,7 +46,9 @@ services:
       - NEBIUS_EMBEDDING_MODEL_ID
       - PRICE_IN_PER_M
       - PRICE_OUT_PER_M
-      # Execution
+      # Execution — override SPECTRAIL_EXEC_MODE in docker-compose.prod.yml
+      # Use 'docker' when the runner image is available; 'trusted_only' for
+      # the bundled example only without Docker sandboxing.
       - SPECTRAIL_EXEC_MODE=trusted_only
       - SPECTRAIL_DATA_DIR=/app/data/jobs
       # Security
@@ -93,6 +95,11 @@ services:
     build:
       context: ./docker/runner
       dockerfile: Dockerfile
+      # ARM64 target for Oracle Cloud Always Free (Ampere A1) and Apple Silicon.
+      # On ARM VMs, build natively: docker compose --profile docker-execution build runner
+      # On amd64 cross-build: docker buildx build --platform linux/arm64 -t spectrail-runner:py312 ./docker/runner/
+      args:
+        BUILDPLATFORM: linux/arm64
     image: spectrail-runner:py312
     # No container_name, no restart - runner containers are ephemeral, created per-job
     # by the backend. This service only exists to build the image.

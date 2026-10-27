@@ -24,16 +24,24 @@ import textwrap
 
 # ---------------------------------------------------------------------------
 # Version constants — bump when the corresponding prompt changes
+#
+# LLM call sites in the pipeline (exactly two):
+#   Call #1 — backend/app/graph/nodes/extract.py:   extract_requirements()
+#              Uses V_EXTRACT.  Fires for custom spec uploads; SKIPPED for
+#              the bundled orders_api example (has_pre_extracted_requirements).
+#   Call #2 — backend/app/graph/nodes/investigate.py: investigate()
+#              Uses V_INVESTIGATE.  Fires only when conditions remain
+#              unresolved after the initial retrieval+linking pass.
+#
+# Evidence linking (link_evidence.py) uses deterministic BM25 — no LLM call.
 # ---------------------------------------------------------------------------
 
 V_EXTRACT = "extract-v1"
-V_LINK = "link-v1"
 V_INVESTIGATE = "investigate-v1"
 V_REPAIR = "repair-v1"
 
 PROMPT_VERSIONS: dict[str, str] = {
     "extract": V_EXTRACT,
-    "link": V_LINK,
     "investigate": V_INVESTIGATE,
     "repair": V_REPAIR,
 }

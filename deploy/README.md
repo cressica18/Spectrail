@@ -82,8 +82,17 @@ python3 -m venv .venv
 
 ### Step 5: Build Docker Runner Image
 ```bash
-sudo docker build -t spectrail-runner:py312 docker/runner/
-# Verify sandbox container runs with --network none against a real repo
+# Build natively on ARM64 (Oracle Cloud Ampere A1 / Apple Silicon):
+sudo docker build --platform linux/arm64 -t spectrail-runner:py312 docker/runner/
+
+# Or cross-build from amd64 host (requires docker buildx):
+# sudo docker buildx build --platform linux/arm64 -t spectrail-runner:py312 docker/runner/
+
+# Verify the image arch:
+sudo docker inspect spectrail-runner:py312 | grep Architecture
+# Expected output should include "arm64" on ARM VMs
+
+# Verify sandbox container runs with --network none:
 sudo docker run --rm --network none -v "$(pwd)/examples/orders_api:/src:ro" -v "$(pwd)/.docker_out:/out:rw" spectrail-runner:py312
 ```
 

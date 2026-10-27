@@ -8,6 +8,7 @@ from __future__ import annotations
 from contextlib import asynccontextmanager
 import logging
 import os
+from pathlib import Path
 import signal
 import sys
 
@@ -232,9 +233,11 @@ class SecurityHeadersMiddleware:
                     (b"referrer-policy", b"strict-origin-when-cross-origin"),
                     (b"permissions-policy", b"geolocation=(), microphone=(), camera=()"),
                 ])
-                # HSTS for HTTPS (only add if we detect HTTPS or behind proxy)
-                # In production behind a reverse proxy with HTTPS, this should be enabled
-                # headers.append((b"strict-transport-security", b"max-age=31536000; includeSubDomains"))
+                # HSTS — only add in production (behind HTTPS reverse proxy).
+                # Enabled automatically via SPECTRAIL_PRODUCTION=1; omitted in
+                # dev to avoid locking localhost over non-HTTPS.
+                if os.environ.get("SPECTRAIL_PRODUCTION", "").lower() in ("1", "true", "yes"):
+                    headers.append((b"strict-transport-security", b"max-age=31536000; includeSubDomains"))
                 message["headers"] = headers
             await send(message)
 
@@ -347,7 +350,6 @@ _REQUEST_TIMEOUT = float(os.environ.get("SPECTRAIL_REQUEST_TIMEOUT", "300"))
 app.add_middleware(RequestTimeoutMiddleware, timeout_seconds=_REQUEST_TIMEOUT)
 
 
-from pathlib import Path
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 

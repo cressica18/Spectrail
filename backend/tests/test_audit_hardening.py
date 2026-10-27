@@ -449,8 +449,18 @@ def test_concurrent_job_limit_enforced():
 # ---------------------------------------------------------------------------
 def test_body_size_limit_enforced():
     """Body size limit middleware returns 413 for oversized requests."""
-    # This is tested via integration with TestClient
-    pass
+    from backend.app.main import app
+    from fastapi.testclient import TestClient
+
+    client = TestClient(app)
+    # Test Content-Length exceeding _MAX_BODY_SIZE (10 MB)
+    response = client.post(
+        "/api/jobs/example",
+        headers={"content-length": str(15 * 1024 * 1024)},
+    )
+    assert response.status_code == 413
+    assert "exceeds maximum size" in response.json()["detail"].lower()
+
 
 
 # ---------------------------------------------------------------------------
@@ -469,6 +479,48 @@ def test_security_headers_present():
     assert response.headers.get("x-xss-protection") == "1; mode=block"
     assert response.headers.get("referrer-policy") == "strict-origin-when-cross-origin"
     assert response.headers.get("permissions-policy") == "geolocation=(), microphone=(), camera=()"
+    # In development, HSTS is omitted to avoid localhost HTTPS locking
+    assert "strict-transport-security" not in response.headers
+
+
+def test_security_headers_hsts_in_production(monkeypatch):
+    """In production mode, HSTS header is automatically added."""
+    monkeypatch.setenv("SPECTRAIL_PRODUCTION", "1")
+    from backend.app.main import app
+    from fastapi.testclient import TestClient
+
+    client = TestClient(app)
+    response = client.get("/api/health")
+    assert response.status_code == 200
+    assert response.headers.get("strict-transport-security") == "max-age=31536000; includeSubDomains"
+
+
+def test_read_secret_file_and_fallback(tmp_path, monkeypatch):
+    """Docker secret reading loads from secret dir or falls back to env variable."""
+    import backend.app.main as main_mod
+
+    # 1. When env var is set, it takes priority
+    monkeypatch.setenv("MY_TEST_KEY", "env_secret_val")
+    val = main_mod._get_env_or_secret("MY_TEST_KEY", "dummy_file")
+    assert val == "env_secret_val"
+
+    # 2. When env var is empty and Docker secret file exists
+    monkeypatch.delenv("MY_TEST_KEY", raising=False)
+    secret_dir = tmp_path / "secrets"
+    secret_dir.mkdir()
+    secret_file = secret_dir / "my_secret"
+    secret_file.write_text("file_secret_val\n", encoding="utf-8")
+
+    # Patch Path inside _read_secret_file to redirect /run/secrets
+    orig_path = Path
+    def mock_path(p):
+        if str(p) == "/run/secrets":
+            return secret_dir
+        return orig_path(p)
+
+    monkeypatch.setattr(main_mod, "Path", mock_path)
+    val = main_mod._get_env_or_secret("MY_TEST_KEY", "my_secret")
+    assert val == "file_secret_val"
 
 
 # ---------------------------------------------------------------------------

@@ -1,7 +1,7 @@
 # SpecTrail — Evidence-Seeking Requirements Verification Platform
 
-[![Python Tests](https://img.shields.io/badge/backend%20tests-206%20passed-emerald)](https://github.com/cressica18/Spectrail)
-[![Frontend Tests](https://img.shields.io/badge/frontend%20tests-31%20passed-blue)](https://github.com/cressica18/Spectrail)
+[![Python Tests](https://img.shields.io/badge/backend%20tests-252%20passed-brightgreen)](https://github.com/cressica18/Spectrail)
+[![Frontend Tests](https://img.shields.io/badge/frontend%20tests-59%20passed-blue)](https://github.com/cressica18/Spectrail)
 [![Benchmark Accuracy](https://img.shields.io/badge/benchmark%20accuracy-100%25-green)](https://github.com/cressica18/Spectrail)
 [![False Verified](https://img.shields.io/badge/false%20verified-0%20(0.00%25)-brightgreen)](https://github.com/cressica18/Spectrail)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
@@ -92,6 +92,8 @@ SpecTrail coordinates execution via a state-machine pipeline implemented in **La
                                                 └─────────────────────┘
 ```
 
+> **LLM call sites:** `extract_reqs (Nemotron)` fires for **custom spec uploads** only — the bundled `orders_api` example ships with pre-extracted requirements and skips this node. `investigate (LLM loop)` fires only when conditions remain unresolved after initial linking. Evidence linking is deterministic BM25. Final statuses are computed by a rule engine, **never** by the model.
+
 ---
 
 ## 3. Exact Use of Nebius Token Factory & NVIDIA Nemotron
@@ -99,10 +101,11 @@ SpecTrail coordinates execution via a state-machine pipeline implemented in **La
 SpecTrail integrates with Nebius Token Factory using standard OpenAI-compatible API endpoints:
 - **Base URL**: `https://api.tokenfactory.nebius.com/v1/`
 - **Model ID**: `nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B`
-- **Roles in SpecTrail**:
-  1. **Requirement Extraction (`extract_requirements`)**: Transforms natural language requirements into structured acceptance conditions (`Condition(id, description, source_phrase)`).
-  2. **Investigation Proposals (`investigate`)**: When conditions are unresolved, suggests focused search queries or symbol lookups from a strict allowlist.
-- **Fail-Safe Design**: If credentials are unset or the LLM call fails, the pipeline cleanly falls back to deterministic markdown requirement parsing and reports `UNV_PIPELINE_ERROR` without halting.
+- **Roles in SpecTrail** (exactly two LLM call sites):
+  1. **Requirement Extraction (`extract_requirements`)**: Transforms natural language requirements into structured acceptance conditions (`Condition(id, description, source_phrase)`). **Triggered for custom spec uploads only.** The bundled `orders_api` example ships with pre-extracted requirements and skips this call.
+  2. **Investigation Proposals (`investigate`)**: When conditions remain unresolved after initial BM25 retrieval, proposes focused search queries or symbol lookups from a strict allowlist of 4 backend-owned action types. Max 2 iterations, max 5 requests per iteration — enforced in backend code, not merely described in prompts.
+- **Fail-Safe Design**: If credentials are unset or the LLM call fails, the pipeline falls back to deterministic markdown requirement parsing and reports `UNV_PIPELINE_ERROR` without halting.
+- **Verified in Smoke Test**: `scripts/check_nebius.py` confirmed auth, model discovery (29 models), and a 50-token completion at 3.93s latency. See `docs/NEBIUS_NOTES.md`.
 
 ---
 
@@ -164,12 +167,13 @@ Open [http://localhost:5173](http://localhost:5173) in your browser.
 
 ## 6. Running Tests & Benchmarks
 
-### 1. Backend Pytest Suite (206 Tests)
+### 1. Backend Pytest Suite (252 Tests)
 ```bash
-.venv/bin/python -m pytest backend/ -q
+# Uses pytest.ini testpaths = backend/tests (avoids scanning job data/)
+.venv/bin/python -m pytest -q
 ```
 
-### 2. Frontend Vitest Suite (31 Tests across 7 Files)
+### 2. Frontend Vitest Suite (59 Tests across 9 Files)
 ```bash
 cd frontend
 npm run test
@@ -254,8 +258,8 @@ Spectrail/
 │   │   ├── main.py           # Application entrypoint (serves API + SPA)
 │   │   ├── pipeline.py       # Pipeline orchestration
 │   │   └── schemas.py        # Pydantic v2 schemas
-│   └── tests/                # 206 unit, integration, and security tests
-├── deploy/                   # Phase 11 production deployment files
+│   └── tests/                # 252 unit, integration, and security tests
+├── deploy/                   # Production deployment files
 │   ├── systemd/              # systemd service unit
 │   ├── Caddyfile             # Caddy reverse proxy with automatic HTTPS
 │   ├── env.production.example# Production environment template
@@ -264,16 +268,18 @@ Spectrail/
 │   └── runner/               # Isolated sandbox runner Dockerfile and plugin
 ├── docs/                     # Architecture, evaluation, and limitations
 │   ├── ARCHITECTURE.md       # System design and workflow diagrams
+│   ├── DEMO_SCRIPT.md        # 3-minute video demo script and walkthrough
 │   ├── EVALUATION.md         # Benchmark dataset, metrics, and results
 │   ├── LIMITATIONS.md        # Documented limitations and residual risks
-│   └── NEBIUS_NOTES.md       # Smoke test results and model compatibility
+│   ├── NEBIUS_NOTES.md       # Smoke test results and model compatibility
+│   └── SpecTrail_Implementation_Plan_v2.md  # Original engineering specification
 ├── eval/                     # Evaluation dataset and benchmarking harness
 │   ├── cases/                # G01–G08 golden cases
 │   ├── metrics.py            # Retrieval, linking, and status metric formulas
 │   └── run.py                # Command-line benchmark runner
 ├── examples/
 │   └── orders_api/           # Bundled FastAPI demonstration project
-├── frontend/                 # React + TypeScript + Tailwind CSS UI
+├── frontend/                 # React + TypeScript + Vite UI
 │   ├── src/
 │   │   ├── api/              # Typed API client
 │   │   ├── components/       # EvidenceDrawer, TraceViewer, UI components
@@ -283,7 +289,6 @@ Spectrail/
 │   └── package.json          # Frontend build and Vitest configuration
 ├── scripts/
 │   └── check_nebius.py       # Bounded Nebius Token Factory smoke test
-├── SpecTrail_Implementation_Plan_v2.md # Original engineering specification
 └── LICENSE                   # MIT License
 ```
 
@@ -295,12 +300,12 @@ This project was built for the **Nebius × NVIDIA Global AI Hackathon** and uses
 
 | Tool / Service | How SpecTrail Uses It | Status |
 |---|---|---|
-| **Nebius Token Factory** | OpenAI-compatible chat completions endpoint (`https://api.tokenfactory.nebius.com/v1/`) used for real LLM inference: requirement extraction (LLM call #1) and bounded investigation proposals (LLM call #3). Also queried via `GET /models` to confirm the model identifier. | Smoke-tested successfully (authentication, model discovery, 50-token completion). Live inference requires a configured `NEBIUS_API_KEY`; see `docs/NEBIUS_NOTES.md`. |
-| **NVIDIA Nemotron** | `nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B` — the configured `NEBIUS_MODEL_ID`. Proposes structured evidence requests and requirement conditions; never sets final verification statuses. | Model ID confirmed present in the Token Factory catalog. |
+| **Nebius Token Factory** | OpenAI-compatible chat completions endpoint (`https://api.tokenfactory.nebius.com/v1/`) used for real LLM inference: requirement extraction (LLM call #1) and bounded investigation proposals (LLM call #2). Also queried via `GET /models` to confirm the model identifier. The bundled example skips call #1 (pre-extracted requirements) but call #2 can still fire for unresolved conditions. | Smoke-tested successfully (auth, 29 models listed, 50-token completion at 3.93s). Live inference requires `NEBIUS_API_KEY`; see `docs/NEBIUS_NOTES.md`. |
+| **NVIDIA Nemotron** | `nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B` — the configured `NEBIUS_MODEL_ID`. Parses requirement conditions from natural language and proposes structured retrieval actions; never sets final verification statuses. | Model ID confirmed present in Token Factory catalog. |
 | **LangGraph** | Bounded agentic investigation loop (`retrieve → link → validate → assess sufficiency → investigate → repeat within limits → compute status → report`). Max 2 iterations, 5 requests per iteration, all backend-validated and deduplicated. | Implemented and unit-tested (`backend/tests/test_graph_p9.py`). |
 | **Docker** | Sandboxed pytest execution (`--network none`, `--read-only`, non-root user) for isolated test runs. | Available locally; `trusted_only` fallback when Docker is unavailable. |
 | **rank-bm25** | Lexical candidate retrieval over the AST index (tests and symbols), combined with structural test→symbol links. | Implemented and tested. |
-| **React + TypeScript + Vite + Tailwind** | Frontend dashboard, evidence drawer, trace viewer, and results page served by the FastAPI backend. | Implemented; build, lint, and 31 tests pass. |
+| **React + TypeScript + Vite** | Frontend dashboard, evidence drawer, trace viewer, and results page served by the FastAPI backend. | Implemented; build, lint, and 59 tests pass. |
 
 **Honest notes on model usage:**
 - The LLM never sets or overrides a verification status. Final `Verified` / `Failed` / `Unverified` statuses are computed by a deterministic Python status engine from validated AST assertion quotes and real test outcomes.

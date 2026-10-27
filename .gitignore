@@ -42,6 +42,7 @@ data/
 eval/results/*.tmp
 eval/results/*.json
 eval/results/*.md
+eval/results/scratch_run_*/
 
 # ──────────────────────────────────────────────
 # macOS / editor
