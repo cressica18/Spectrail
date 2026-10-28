@@ -1,12 +1,19 @@
-# SpecTrail Docker Compose - Production Override
+# SpecTrail Docker Compose - Self-Hosted VM / Option C Production Override
 # ──────────────────────────────────────────────────────────────────────────────
+# NOTE: THIS IS NOT FOR THE HOSTED DEMO.
+# The hosted public demo uses render.yaml with SPECTRAIL_EXEC_MODE=trusted_only
+# and SPECTRAIL_DEPLOYMENT_PROFILE=hosted_demo.
+#
+# This file is for a dedicated self-hosted Linux VM with a local Docker daemon
+# supporting Option C container-isolated test execution.
+#
 # Usage: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
 # ──────────────────────────────────────────────────────────────────────────────
 
 services:
   backend:
-    # Production: no source mounts, no reload
-    # All config via environment variables / secrets
+    # Dedicated VM production: no source mounts, no reload
+    # SPECTRAIL_EXEC_MODE=docker requires a local Docker daemon socket
     environment:
       - SPECTRAIL_PRODUCTION=1
       - SPECTRAIL_EXEC_MODE=docker

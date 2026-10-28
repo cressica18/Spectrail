@@ -2,8 +2,7 @@
 set -euo pipefail
 
 # Copy mounted read-only source repo into ephemeral working directory
-# Use rsync for better handling of edge cases
-rsync -a --ignore-missing-args /src/ /work/ || {
+cp -a /src/. /work/ || {
     echo "ERROR: Failed to copy source from /src to /work" >&2
     exit 1
 }
@@ -21,7 +20,7 @@ python -m pytest \
     --timeout=15 \
     -q \
     --tb=short \
-    --junitxml=/out/junitxml \
+    --junitxml=/out/junit.xml \
     .
 
 # Exit code from pytest is preserved

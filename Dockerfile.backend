@@ -2,38 +2,38 @@
 # Multi-stage build for minimal final image
 
 # ──────────────────────────────────────────────────────────────────────────────
-# Build stage: compile dependencies and frontend
+# Stage 1: Build frontend
 # ──────────────────────────────────────────────────────────────────────────────
-FROM python:3.12-slim AS builder
+FROM node:20-slim AS frontend-builder
 
-# Install system dependencies for building
+WORKDIR /app/frontend
+
+COPY frontend/package.json frontend/package-lock.json* ./
+RUN npm ci --prefer-offline
+
+COPY frontend/ ./
+RUN npm run build
+
+# ──────────────────────────────────────────────────────────────────────────────
+# Stage 2: Compile Python dependencies
+# ──────────────────────────────────────────────────────────────────────────────
+FROM python:3.12-slim AS python-builder
+
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
-    curl \
-    git \
     && rm -rf /var/lib/apt/lists/*
 
-# Set working directory
 WORKDIR /app
-
-# Install Python dependencies
 COPY backend/requirements.txt /app/backend/requirements.txt
 RUN pip install --no-cache-dir --prefix=/install \
     -r /app/backend/requirements.txt
 
-# Install frontend dependencies and build
-COPY frontend/package.json frontend/package-lock.json* /app/frontend/
-RUN cd /app/frontend && npm ci --prefer-offline
-
-COPY frontend /app/frontend
-RUN cd /app/frontend && npm run build
-
 # ──────────────────────────────────────────────────────────────────────────────
-# Runtime stage: minimal image with only runtime dependencies
+# Stage 3: Runtime image
 # ──────────────────────────────────────────────────────────────────────────────
 FROM python:3.12-slim AS runtime
 
-# Install runtime system dependencies
+# Install minimal runtime system dependencies
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
     curl \
@@ -42,35 +42,48 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Create non-root user
 RUN useradd -u 10001 -m -s /bin/bash spectrail
 
-# Copy Python dependencies from builder
-COPY --from=builder /install /usr/local
+# Copy Python dependencies from python-builder
+COPY --from=python-builder /install /usr/local
 
-# Copy application code
+# Set working directory
 WORKDIR /app
+
+# Copy application backend and built frontend bundle
 COPY --chown=spectrail:spectrail backend /app/backend
-COPY --from=builder --chown=spectrail:spectrail /app/frontend/dist /app/frontend/dist
+COPY --from=frontend-builder --chown=spectrail:spectrail /app/frontend/dist /app/frontend/dist
 
-# Create data directory
-RUN mkdir -p /app/data/jobs && chown -R spectrail:spectrail /app/data
+# Include bundled example fixture (required for /api/jobs/example)
+COPY --chown=spectrail:spectrail examples /app/examples
 
-# Create writable directories for tmpfs mounts
-RUN mkdir -p /app/tmp /app/cache && chown -R spectrail:spectrail /app/tmp /app/cache
+# Include trusted runner plugin at /opt/spectrail
+RUN mkdir -p /opt/spectrail && chown -R spectrail:spectrail /opt/spectrail
+COPY --chown=spectrail:spectrail docker/runner/spectrail_plugin.py /opt/spectrail/spectrail_plugin.py
+
+# Include eval benchmark results if present
+RUN mkdir -p /app/eval/results && chown -R spectrail:spectrail /app/eval
+COPY --chown=spectrail:spectrail eval/results/latest.json* /app/eval/results/
+
+# Create data and writable scratch directories
+RUN mkdir -p /app/data/jobs /app/tmp /app/cache && \
+    chown -R spectrail:spectrail /app/data /app/tmp /app/cache
 
 # Switch to non-root user
 USER spectrail
 
-# Environment variables (can be overridden at runtime)
+# Environment variables
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
+    PORT=8000 \
+    PYTHONPATH=/opt/spectrail:${PYTHONPATH} \
     SPECTRAIL_DATA_DIR=/app/data/jobs \
     SPECTRAIL_EXEC_MODE=trusted_only
 
-# Expose port
+# Expose port (metadata)
 EXPOSE 8000
 
-# Health check - use readiness endpoint for proper dependency checking
+# Health check dynamically bound to configured PORT
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-    CMD curl -f http://localhost:8000/api/ready || exit 1
+    CMD curl -f http://localhost:${PORT:-8000}/api/ready || exit 1
 
-# Run the application
-CMD ["python", "-m", "uvicorn", "backend.app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Run the application with dynamic PORT binding
+CMD ["sh", "-c", "exec python -m uvicorn backend.app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]

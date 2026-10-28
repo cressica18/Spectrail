@@ -25,6 +25,7 @@ from threading import Lock
 from typing import Any
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
+from fastapi.responses import JSONResponse
 
 from backend.app.limits import DEFAULT_LIMITS
 from backend.app.pipeline import (
@@ -36,10 +37,12 @@ from backend.app.pipeline import (
     _JOB_TTL_SECONDS,
     _load_job_ownership,
 )
-from backend.app.sandbox.modes import get_configured_exec_mode
+from backend.app.sandbox.modes import ExecutionMode, get_configured_exec_mode
+from backend.app.sandbox.policy import get_deployment_profile
 from backend.app.schemas import (
     ConfigResponse,
     CreateJobResponse,
+    JobSource,
     JobStage,
     JobStatusResponse,
     Report,
@@ -68,28 +71,39 @@ def _get_rate_limit_config() -> tuple[int, int]:
 
 def _check_upload_rate_limit(client_ip: str) -> None:
     """Check if client has exceeded upload rate limit.
-    
+
     Uses a sliding window algorithm. If limit exceeded, raises HTTPException.
+    Idle IP entries are evicted when their time window is fully expired to prevent
+    unbounded memory growth (important for long-running public demo instances).
     """
     rate_limit, rate_window = _get_rate_limit_config()
     if rate_limit <= 0:
         return  # Rate limiting disabled
-    
+
     now = time.time()
     cutoff = now - rate_window
-    
+
     with _upload_rate_lock:
-        # Clean old entries
+        # Evict IPs whose entire request list is outside the window (memory hygiene)
+        # We do this on each check so the dict doesn't grow unboundedly.
+        expired_ips = [
+            ip for ip, ts_list in _upload_request_times.items()
+            if ts_list and ts_list[-1] < cutoff
+        ]
+        for ip in expired_ips:
+            del _upload_request_times[ip]
+
+        # Trim current IP's stale entries
         times = _upload_request_times[client_ip]
         while times and times[0] < cutoff:
             times.pop(0)
-        
+
         if len(times) >= rate_limit:
             raise HTTPException(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
                 detail=f"Upload rate limit exceeded: max {rate_limit} requests per {rate_window}s",
             )
-        
+
         times.append(now)
 
 
@@ -151,16 +165,20 @@ _OWNERSHIP_HMAC_SECRET = _get_env_or_secret("SPECTRAIL_OWNERSHIP_HMAC_SECRET", "
 
 def _compute_ownership_hmac(upload_code: str, job_id: str) -> str:
     """
-    Compute HMAC for job ownership verification.
+    Compute HMAC (or salted hash) for job ownership verification.
     
-    Uses HMAC-SHA256 with the ownership secret. The job_id is included
-    to bind the token to a specific job, preventing token reuse across jobs.
+    Uses HMAC-SHA256 with the ownership secret if set, else salted SHA-256.
+    The job_id is included to bind the token to a specific job.
+    Raw upload codes are never stored in memory or on disk.
     """
-    if not _OWNERSHIP_HMAC_SECRET:
+    if not upload_code:
         return ""
     msg = f"{job_id}:{upload_code}".encode("utf-8")
-    key = _OWNERSHIP_HMAC_SECRET.encode("utf-8")
-    return hmac.new(key, msg, hashlib.sha256).hexdigest()
+    if _OWNERSHIP_HMAC_SECRET:
+        key = _OWNERSHIP_HMAC_SECRET.encode("utf-8")
+        return hmac.new(key, msg, hashlib.sha256).hexdigest()
+    # Salted hash fallback when secret unset (development)
+    return hashlib.sha256(b"spectrail-ownership:" + msg).hexdigest()
 
 
 def _verify_ownership_hmac(upload_code: str, job_id: str, expected_hmac: str) -> bool:
@@ -172,18 +190,22 @@ def _verify_ownership_hmac(upload_code: str, job_id: str, expected_hmac: str) ->
     if not expected_hmac:
         return False
     computed = _compute_ownership_hmac(upload_code, job_id)
-    return hmac.compare_digest(computed, expected_hmac)
+    return hmac.compare_digest(computed.encode("utf-8"), expected_hmac.encode("utf-8"))
 
 
 def _require_upload_code(request: Request) -> None:
-    """Enforce upload access code if configured. Applies to POST /jobs and /jobs/example.
-    
+    """Enforce upload access code if configured. Applies to POST /jobs and optionally /jobs/example.
+
     Only the X-Upload-Code header is accepted. Query parameters are not supported
     to prevent secrets from appearing in access logs.
+    Uses hmac.compare_digest for constant-time comparison.
     """
     if _UPLOAD_CODE:
-        provided = request.headers.get("X-Upload-Code")
-        if provided != _UPLOAD_CODE:
+        provided = request.headers.get("X-Upload-Code") or ""
+        if not hmac.compare_digest(
+            provided.encode("utf-8"),
+            _UPLOAD_CODE.encode("utf-8"),
+        ):
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Invalid or missing upload code",
@@ -194,23 +216,48 @@ def _require_upload_code(request: Request) -> None:
         logging.getLogger(__name__).debug("Upload code not configured - allowing open access")
 
 
+def _require_upload_code_for_example(request: Request) -> None:
+    """Enforce upload code for example jobs unless SPECTRAIL_EXAMPLE_PUBLIC=true."""
+    if os.environ.get("SPECTRAIL_EXAMPLE_PUBLIC", "").lower() in ("1", "true", "yes"):
+        return
+    _require_upload_code(request)
+
+
 def _require_admin_secret(request: Request) -> None:
     """Enforce admin secret if configured. Applies to admin endpoints.
-    
+
     Only the X-Admin-Secret header is accepted. Query parameters are not supported
     to prevent secrets from appearing in access logs.
+    Uses hmac.compare_digest for constant-time comparison.
+    In production (SPECTRAIL_PRODUCTION=1), missing admin secret is a hard error.
+    If SPECTRAIL_DISABLE_ADMIN=true, admin endpoints are disabled entirely.
     """
+    if os.environ.get("SPECTRAIL_DISABLE_ADMIN", "").lower() in ("1", "true", "yes"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin endpoints are disabled (SPECTRAIL_DISABLE_ADMIN is set)",
+        )
+    is_production = os.environ.get("SPECTRAIL_PRODUCTION", "").lower() in ("1", "true", "yes")
     if _ADMIN_SECRET:
-        provided = request.headers.get("X-Admin-Secret")
-        if provided != _ADMIN_SECRET:
+        provided = request.headers.get("X-Admin-Secret") or ""
+        if not hmac.compare_digest(
+            provided.encode("utf-8"),
+            _ADMIN_SECRET.encode("utf-8"),
+        ):
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Invalid or missing admin secret",
             )
+    elif is_production:
+        # Production mode with no admin secret — disable admin endpoints entirely
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin endpoints are disabled (SPECTRAIL_ADMIN_SECRET not configured in production)",
+        )
     else:
-        # No admin secret configured - open access (development only)
+        # Development only: admin secret not configured - open access
         import logging
-        logging.getLogger(__name__).debug("Admin secret not configured - allowing open access")
+        logging.getLogger(__name__).debug("Admin secret not configured - allowing open access (development)")
 
 
 def _validate_job_id(job_id: str) -> None:
@@ -229,52 +276,57 @@ def _validate_job_id(job_id: str) -> None:
         )
 
 
-def _verify_job_ownership(request: Request, job: dict[str, Any]) -> None:
+def _verify_job_ownership(request: Request, job: dict[str, Any], job_id: str = "") -> None:
     """
     Verify that the request has the correct upload code for this job.
     
     If the job was created with an upload code, the same code must be provided
-    to access the job. If no upload code was configured when the job was created,
-    access is denied (fail closed).
-    
-    Only the X-Upload-Code header is accepted. Query parameters are not supported
-    to prevent secrets from appearing in access logs.
+    to access the job.
+    Uses hmac.compare_digest for constant-time comparison.
+    Never stores or compares raw upload codes in memory.
     """
+    actual_job_id = job.get("job_id") or job_id
+
+    # Public example bypass: if SPECTRAIL_EXAMPLE_PUBLIC=true, bundled example jobs need no code
+    if os.environ.get("SPECTRAIL_EXAMPLE_PUBLIC", "").lower() in ("1", "true", "yes"):
+        job_source = job.get("job_source")
+        if (
+            job_source in (JobSource.BUNDLED_EXAMPLE, JobSource.BUNDLED_EXAMPLE.value, "bundled_example")
+            or job.get("is_example")
+        ):
+            return
+
     # If no global upload code is configured, allow open access (development mode)
     if not _UPLOAD_CODE:
         return
     
-    # For in-memory jobs, check the stored upload_code directly (backward compat)
-    job_upload_code = job.get("upload_code")
-    if job_upload_code:
-        provided = request.headers.get("X-Upload-Code")
-        if provided != job_upload_code:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Invalid upload code for this job",
-            )
-        return
+    # Retrieve stored ownership HMAC
+    stored_hmac = job.get("ownership_hmac")
     
-    # For disk-loaded jobs, verify using HMAC
-    ownership_hmac = job.get("ownership_hmac")
-    if ownership_hmac:
-        provided = request.headers.get("X-Upload-Code")
-        if not provided or not _verify_ownership_hmac(provided, job.get("job_id", ""), ownership_hmac):
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Invalid upload code for this job",
-            )
-        return
-    
-    # No ownership information available - fail closed
-    raise HTTPException(
-        status_code=status.HTTP_403_FORBIDDEN,
-        detail="Job ownership cannot be verified",
-    )
+    if not stored_hmac:
+        # Check disk-loaded meta
+        meta_hmac = job.get("meta", {}).get("ownership_hmac") if isinstance(job.get("meta"), dict) else None
+        if meta_hmac:
+            stored_hmac = meta_hmac
+
+    if not stored_hmac:
+        # No ownership information available - fail closed
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Job ownership cannot be verified",
+        )
+
+    provided = request.headers.get("X-Upload-Code") or ""
+    computed_hmac = _compute_ownership_hmac(provided, actual_job_id)
+    if not hmac.compare_digest(computed_hmac.encode("utf-8"), stored_hmac.encode("utf-8")):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Invalid upload code for this job",
+        )
 
 
 def _load_job_ownership_from_disk(job_dir: Path) -> str:
-    """Load ownership HMAC from disk using pipeline's loader."""
+    """Load ownership HMAC string from disk using pipeline's loader."""
     return _load_job_ownership(job_dir)
 
 
@@ -282,8 +334,9 @@ def _get_job_or_404(job_id: str, request: Request | None = None) -> dict[str, An
     """Retrieve job from store or disk, or raise 404."""
     job = JOBS_STORE.get(job_id)
     if job:
+        job["job_id"] = job_id
         if request is not None:
-            _verify_job_ownership(request, job)
+            _verify_job_ownership(request, job, job_id=job_id)
         return job
 
     # After a process restart, JOBS_STORE is empty but reports may persist on disk.
@@ -291,31 +344,25 @@ def _get_job_or_404(job_id: str, request: Request | None = None) -> dict[str, An
     data_dir = Path(os.environ.get("SPECTRAIL_DATA_DIR", "data/jobs"))
     report_path = data_dir / job_id / "report.json"
     if report_path.exists():
-        # If no global upload code is configured, allow open access (development mode)
-        if not _UPLOAD_CODE:
-            return {
-                "job_id": job_id,
-                "stage": JobStage.COMPLETED,
-                "progress": 1.0,
-                "error": None,
-                "report": None,  # Will be loaded from disk by the caller
-                "trace": [],
-                "ownership_hmac": "",
-            }
-        
-        # Load ownership HMAC from disk
         job_dir = data_dir / job_id
-        ownership_hmac = _load_job_ownership_from_disk(job_dir)
-        
-        if not ownership_hmac:
-            # Legacy job without ownership metadata - deny access
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Job ownership cannot be verified (legacy job)",
-            )
-        
-        # Build job dict and verify ownership if request provided
-        job = {
+        from backend.app.pipeline import _load_job_meta
+        meta = _load_job_meta(job_dir)
+        ownership_hmac = meta.get("ownership_hmac", "")
+        job_source = meta.get("job_source")
+
+        # If upload code is configured and this job has no ownership metadata,
+        # fail closed with legacy error unless it's a public example
+        if _UPLOAD_CODE and not ownership_hmac:
+            if not (
+                os.environ.get("SPECTRAIL_EXAMPLE_PUBLIC", "").lower() in ("1", "true", "yes")
+                and job_source in (JobSource.BUNDLED_EXAMPLE.value, "bundled_example")
+            ):
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Job ownership cannot be verified (legacy job)",
+                )
+
+        disk_job = {
             "job_id": job_id,
             "stage": JobStage.COMPLETED,
             "progress": 1.0,
@@ -323,14 +370,15 @@ def _get_job_or_404(job_id: str, request: Request | None = None) -> dict[str, An
             "report": None,  # Will be loaded from disk by the caller
             "trace": [],
             "ownership_hmac": ownership_hmac,
+            "job_source": job_source,
         }
         if request is not None:
-            _verify_job_ownership(request, job)
-        return job
+            _verify_job_ownership(request, disk_job, job_id=job_id)
+        return disk_job
 
     raise HTTPException(
         status_code=status.HTTP_404_NOT_FOUND,
-        detail=f"Job not found",  # Do not echo the job_id back (path injection risk)
+        detail="Job not found",
     )
 
 
@@ -386,17 +434,49 @@ def get_readiness() -> dict[str, Any]:
 
 @api_router.get("/config", response_model=ConfigResponse)
 def get_config() -> ConfigResponse:
-    """Return public configuration, active execution mode, limits, and version."""
+    """Return public configuration, active execution mode, limits, and version.
+
+    Never returns secrets or key-derived values. The upload_code_required boolean
+    tells the frontend whether to show an upload code input field.
+    """
     exec_mode = get_configured_exec_mode()
+    profile = get_deployment_profile()
     model_id = os.environ.get("NEBIUS_MODEL_ID", "nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B")
     base_url = os.environ.get("NEBIUS_BASE_URL", "https://api.tokenfactory.nebius.com/v1/")
+    llm_configured = bool(
+        os.environ.get("NEBIUS_API_KEY", "").strip() and os.environ.get("NEBIUS_MODEL_ID", "").strip()
+    )
+    analysis_only = (profile == "hosted_demo" or exec_mode == ExecutionMode.DISABLED)
+    example_executes_tests = (exec_mode != ExecutionMode.DISABLED)
+    # Tell the UI whether a code is required — but never return the code itself.
+    upload_code_required = bool(_UPLOAD_CODE)
+
     return ConfigResponse(
         exec_mode=exec_mode.value,
         limits=DEFAULT_LIMITS,
         model_id=model_id,
         base_url=base_url,
         version="0.2.0",
+        llm_configured=llm_configured,
+        analysis_only=analysis_only,
+        example_executes_tests=example_executes_tests,
+        deployment_profile=profile,
+        upload_code_required=upload_code_required,
     )
+
+
+def _cap_investigations(requested: int) -> int:
+    """Cap max_investigations against the server ceiling (SPECTRAIL_MAX_INVESTIGATIONS)."""
+    try:
+        ceiling = max(0, int(os.environ.get("SPECTRAIL_MAX_INVESTIGATIONS", "2")))
+    except ValueError:
+        ceiling = 2
+    try:
+        default_inv = max(0, int(os.environ.get("SPECTRAIL_DEFAULT_INVESTIGATIONS", "0")))
+    except ValueError:
+        default_inv = 0
+    val = requested if requested > 0 else default_inv
+    return min(val, ceiling)
 
 
 # ---------------------------------------------------------------------------
@@ -404,15 +484,20 @@ def get_config() -> ConfigResponse:
 # ---------------------------------------------------------------------------
 
 @api_router.post("/jobs/example", response_model=CreateJobResponse, status_code=status.HTTP_201_CREATED)
-def create_example_job(
+async def create_example_job(
     request: Request,
     max_investigations: int = 0,
-    _: None = Depends(_require_upload_code),
+    _: None = Depends(_require_upload_code_for_example),
 ) -> CreateJobResponse:
-    """Run verification on the bundled orders_api fixture without requiring an upload."""
+    """Run verification on the bundled orders_api fixture without requiring an upload.
+
+    Runs the synchronous pipeline in a thread-pool executor so the async event
+    loop (and /api/health) remains responsive during the job.
+    """
+    import asyncio
     # Rate limit per client IP
     _check_upload_rate_limit(_get_client_ip(request))
-    
+
     # Get the upload code used for this request (for job ownership)
     upload_code = request.headers.get("X-Upload-Code") or ""
     repo_root = Path(__file__).resolve().parents[3]
@@ -427,18 +512,23 @@ def create_example_job(
 
     requirements_text = req_file.read_text(encoding="utf-8")
     job_id = str(uuid.uuid4())
+    effective_max_investigations = _cap_investigations(max_investigations)
 
+    loop = asyncio.get_event_loop()
     try:
-        run_verification_pipeline(
-            requirements_text=requirements_text,
-            zip_bytes=None,
-            job_id=job_id,
-            repo_dir_override=fixture_dir,
-            max_investigations=max_investigations,
-            upload_code=upload_code,
+        await loop.run_in_executor(
+            None,
+            lambda: run_verification_pipeline(
+                requirements_text=requirements_text,
+                zip_bytes=None,
+                job_id=job_id,
+                repo_dir_override=fixture_dir,
+                max_investigations=effective_max_investigations,
+                upload_code=upload_code,
+                job_source=JobSource.BUNDLED_EXAMPLE,
+            ),
         )
     except RuntimeError as exc:
-        # Concurrency limit or other runtime error
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail=str(exc),
@@ -449,10 +539,18 @@ def create_example_job(
             detail="Failed to execute example verification pipeline",
         )
 
+    job = JOBS_STORE.get(job_id)
+    stage = job["stage"] if job else JobStage.COMPLETED
+    message = (
+        "Example orders_api verification completed successfully"
+        if stage == JobStage.COMPLETED
+        else f"Example verification finished with status: {stage.value}"
+    )
+
     return CreateJobResponse(
         job_id=job_id,
-        stage=JobStage.COMPLETED,
-        message="Example orders_api verification completed successfully",
+        stage=stage,
+        message=message,
     )
 
 
@@ -464,10 +562,15 @@ async def create_job(
     max_investigations: int = 0,
     _: None = Depends(_require_upload_code),
 ) -> CreateJobResponse:
-    """Submit a requirements file and project ZIP archive for verification."""
+    """Submit a requirements file and project ZIP archive for verification.
+
+    Reads uploads eagerly (async), then runs the synchronous pipeline in a
+    thread-pool executor so the event loop and /api/health stay responsive.
+    """
+    import asyncio
     # Rate limit per client IP
     _check_upload_rate_limit(_get_client_ip(request))
-    
+
     # Get the upload code used for this request (for job ownership)
     upload_code = request.headers.get("X-Upload-Code") or ""
 
@@ -510,14 +613,20 @@ async def create_job(
         )
 
     job_id = str(uuid.uuid4())
+    effective_max_investigations = _cap_investigations(max_investigations)
 
+    loop = asyncio.get_event_loop()
     try:
-        run_verification_pipeline(
-            requirements_text=req_text,
-            zip_bytes=zip_bytes,
-            job_id=job_id,
-            max_investigations=max_investigations,
-            upload_code=upload_code,
+        await loop.run_in_executor(
+            None,
+            lambda: run_verification_pipeline(
+                requirements_text=req_text,
+                zip_bytes=zip_bytes,
+                job_id=job_id,
+                max_investigations=effective_max_investigations,
+                upload_code=upload_code,
+                job_source=JobSource.USER_UPLOAD,
+            ),
         )
     except ValueError as exc:
         raise HTTPException(
@@ -525,7 +634,6 @@ async def create_job(
             detail=f"Invalid input: {exc}",
         )
     except RuntimeError as exc:
-        # Concurrency limit or other runtime error
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail=str(exc),

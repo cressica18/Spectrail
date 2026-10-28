@@ -1,182 +1,134 @@
-# SpecTrail — Production Deployment Guide (Phase 11)
+# SpecTrail — Deployment & Operations Guide
 
-This guide documents deploying SpecTrail on a single Linux virtual machine (Ubuntu 22.04 LTS / Debian 12) with Docker, systemd, and Caddy reverse proxy with automatic HTTPS.
-
----
-
-## 1. Architecture Overview
-
-```
-                      HTTPS (Port 443)
-Internet  ──────────────────────────────────────────►  Caddy Reverse Proxy
-                                                            │
-                                                            │ HTTP (127.0.0.1:8000)
-                                                            ▼
-                                                   FastAPI (Single Process)
-                                                  ┌────────────────────────┐
-                                                  │ - Serves /api routes   │
-                                                  │ - Serves frontend/dist │
-                                                  │ - LangGraph Pipeline   │
-                                                  └───────────┬────────────┘
-                                                              │
-                                            Docker API        │
-                                   ┌──────────────────────────┴───────────────┐
-                                   ▼                                          ▼
-                         Isolated Sandbox Runner                     Nebius Token Factory
-                       (docker/runner:spectrail-runner)                 (NVIDIA Nemotron)
-                       - Read-only root                              - Structured extraction
-                       - --network none                              - Investigation requests
-                       - --cap-drop ALL
-```
+This guide provides step-by-step instructions for deploying SpecTrail in production.
 
 ---
 
-## 2. Server Provisioning Checklist
+## 1. Cloud PaaS Deployment: Render (Recommended for Hackathon Demo)
 
-### Prerequisites
-- 1 Linux VM: 2 vCPU, 2–4 GB RAM, 20 GB disk.
-- Pinned OS: Ubuntu 22.04 LTS or Debian 12.
-- A public DNS record (A record) pointing to the VM IP (or Cloudflare Tunnel).
-- Inbound firewall: Ports 80 and 443 open. Port 22 for SSH.
+Render provides containerized web hosting with zero local infrastructure maintenance. SpecTrail includes a pre-configured `render.yaml` blueprint.
 
-### Step 1: Install System Packages & Docker
+### Provider Specifications & Cost Comparison (Verified Current)
+- **Render Free Tier ($0/month)**:
+  - 512 MB RAM, 0.1 vCPU.
+  - Spins down after 15 minutes of inactivity (~50s cold start on wake).
+  - 750 free instance hours per month.
+  - Ephemeral disk; no Docker daemon access.
+  - *Risk*: Hackathon judges may experience a cold-start delay on first visit.
+- **Render Starter Tier ($7/month on Hobby Workspace)**:
+  - 512 MB RAM, 0.5 vCPU.
+  - **Always-on** (zero cold starts, no idle spin-down).
+  - Fixed pricing with no accidental autoscaling surges.
+  - *Recommendation*: Highly recommended for the 3–5 day hackathon evaluation window.
+
+---
+
+### Step-by-Step Manual Deployment on Render
+
+#### Step 1: Connect Repository to Render
+1. Navigate to the [Render Dashboard](https://dashboard.render.com/).
+2. Click **New +** → **Blueprint**.
+3. Select and connect your repository: `https://github.com/cressica18/Spectrail`.
+4. Render will detect `render.yaml` and configure the `spectrail-demo` web service.
+   *(Alternatively, click **New +** → **Web Service**, select **Docker** runtime, and point to root Dockerfile).*
+
+#### Step 2: Set Environment Variables in Render Dashboard
+Under the service **Environment** tab, set the following required secrets (never commit these to Git):
+
+| Environment Variable | Recommended Value | Description |
+|---|---|---|
+| `SPECTRAIL_PRODUCTION` | `1` | Enforces production security, disabling dev shortcuts. |
+| `SPECTRAIL_DEPLOYMENT_PROFILE` | `hosted_demo` | Enforces analysis-only for user uploads. |
+| `SPECTRAIL_EXEC_MODE` | `trusted_only` | Restricts test execution strictly to bundled examples. |
+| `NEBIUS_API_KEY` | *(your secret key)* | Nebius Token Factory API key. |
+| `NEBIUS_MODEL_ID` | `nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B` | NVIDIA Nemotron model ID. |
+| `NEBIUS_BASE_URL` | `https://api.tokenfactory.nebius.com/v1/` | Base URL for Token Factory. |
+| `SPECTRAIL_EXAMPLE_PUBLIC` | `true` | Allows judges to run the bundled example without an access code. |
+| `SPECTRAIL_UPLOAD_CODE` | *(generate with `openssl rand -hex 16`)* | Access code required for custom repository uploads. |
+| `SPECTRAIL_ADMIN_SECRET` | *(generate with `openssl rand -hex 24`)* | Secret required for admin endpoints (`/api/admin/*`). |
+| `SPECTRAIL_HMAC_SECRET` | *(generate with `openssl rand -hex 32`)* | Key used for constant-time job ownership HMAC signatures. |
+| `SPECTRAIL_DAILY_TOKENS_CAP` | `500000` | Hard daily token spend ceiling (~$0.05–$0.10/day). |
+| `SPECTRAIL_MAX_CONCURRENT_JOBS` | `2` | Concurrency throttle sized for 0.5 vCPU / 512 MB. |
+| `SPECTRAIL_TRUSTED_PROXY_COUNT` | `1` | Correct IP extraction behind Render's reverse proxy. |
+| `SPECTRAIL_MAX_INVESTIGATIONS` | `2` | Bounded LangGraph agentic loop iterations. |
+| `SPECTRAIL_JOB_TTL_SECONDS` | `3600` | Cleans up job state after 1 hour. |
+| `SPECTRAIL_CLEANUP_INTERVAL_SECONDS` | `600` | Background cleanup sweep runs every 10 minutes. |
+
+#### Step 3: Trigger Build & Deployment
+1. Click **Apply** or **Manual Deploy** → **Deploy latest commit**.
+2. Monitor deployment logs in Render. The multi-stage `Dockerfile` will:
+   - Build frontend assets using Node 20 (`npm run build`).
+   - Install Python dependencies in a slim Debian container.
+   - Start Uvicorn bound to `$PORT`.
+3. Render automatically verifies `/api/health` before routing traffic.
+
+---
+
+## 2. Post-Deployment Verification Checklist
+
+Once deployed to `https://spectrail-demo.onrender.com` (or your custom domain), run these checks:
+
 ```bash
-sudo apt update && sudo apt install -y curl git ufw python3-venv python3-pip
+# 1. Health check (must return HTTP 200 {"status": "healthy"})
+curl -i https://spectrail-demo.onrender.com/api/health
 
-# Install Docker Engine
-curl -fsSL https://get.docker.com | sudo sh
-sudo systemctl enable --now docker
-```
+# 2. Config check (must return execution policy and features)
+curl -i https://spectrail-demo.onrender.com/api/config
+# Verify: "analysis_only": true, "example_executes_tests": true, "upload_code_required": true
 
-### Step 2: Install Caddy
-```bash
-sudo apt install -y debian-keyring debian-archive-keyring apt-transport-https
-curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | sudo gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
-curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' | sudo tee /etc/apt/sources.list.d/caddy-stable.list
-sudo apt update && sudo apt install -y caddy
-```
+# 3. Frontend static bundle delivery
+curl -i https://spectrail-demo.onrender.com/
+# Verify: HTTP 200 with <!doctype html>
 
-### Step 3: Create Dedicated Service User
-```bash
-sudo useradd -r -s /bin/false -d /opt/spectrail spectrail
-sudo usermod -aG docker spectrail
-```
+# 4. Trigger bundled orders_api example (public execution without code)
+curl -i -X POST https://spectrail-demo.onrender.com/api/jobs/example
+# Verify: HTTP 201 with job_id and stage: running
 
-### Step 4: Clone Repository & Setup Application
-```bash
-sudo mkdir -p /opt/spectrail /etc/spectrail /var/log/caddy
-sudo git clone https://github.com/cressica18/Spectrail.git /opt/spectrail
-cd /opt/spectrail
+# 5. Verify upload gating (must return 401 Unauthorized without X-Upload-Code)
+curl -i -X POST https://spectrail-demo.onrender.com/api/jobs \
+  -F "repo_zip=@empty.zip" \
+  -F "spec_file=@empty.md"
+# Verify: HTTP 401 Unauthorized
 
-# Build frontend production bundle
-cd /opt/spectrail/frontend
-npm ci
-npm run build
-cd /opt/spectrail
-
-# Python environment setup
-python3 -m venv .venv
-.venv/bin/pip install --upgrade pip
-.venv/bin/pip install -r backend/requirements.txt  # or installed dependencies
-```
-
-### Step 5: Build Docker Runner Image
-```bash
-# Build natively on ARM64 (Oracle Cloud Ampere A1 / Apple Silicon):
-sudo docker build --platform linux/arm64 -t spectrail-runner:py312 docker/runner/
-
-# Or cross-build from amd64 host (requires docker buildx):
-# sudo docker buildx build --platform linux/arm64 -t spectrail-runner:py312 docker/runner/
-
-# Verify the image arch:
-sudo docker inspect spectrail-runner:py312 | grep Architecture
-# Expected output should include "arm64" on ARM VMs
-
-# Verify sandbox container runs with --network none:
-sudo docker run --rm --network none -v "$(pwd)/examples/orders_api:/src:ro" -v "$(pwd)/.docker_out:/out:rw" spectrail-runner:py312
-```
-
-### Step 6: Configure Environment Secrets
-```bash
-sudo cp deploy/env.production.example /etc/spectrail/spectrail.env
-sudo chmod 600 /etc/spectrail/spectrail.env
-sudo chown spectrail:spectrail /etc/spectrail/spectrail.env
-
-# Edit with your real Nebius API key and configure security settings:
-# - NEBIUS_API_KEY (required)
-# - SPECTRAIL_UPLOAD_CODE (recommended for public demos)
-# - SPECTRAIL_ADMIN_SECRET (recommended for production)
-# - SPECTRAIL_DAILY_TOKENS_CAP (optional daily token budget)
-# - SPECTRAIL_MAX_CONCURRENT_JOBS (optional, default 10)
-# - SPECTRAIL_JOB_TTL_SECONDS (optional, default 86400)
-# - SPECTRAIL_CLEANUP_INTERVAL_SECONDS (optional, default 3600)
-sudo nano /etc/spectrail/spectrail.env
-```
-
-### Step 7: Configure Systemd Service
-```bash
-sudo cp deploy/systemd/spectrail.service /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now spectrail.service
-sudo systemctl status spectrail.service
-```
-
-### Step 8: Configure Caddy & Domain
-```bash
-sudo cp deploy/Caddyfile /etc/caddy/Caddyfile
-# Set domain environment variable or edit /etc/caddy/Caddyfile
-sudo systemctl reload caddy
+# 6. Verify admin endpoint gating (must return 403 Forbidden without X-Admin-Secret)
+curl -i https://spectrail-demo.onrender.com/api/admin/status
+# Verify: HTTP 403 Forbidden
 ```
 
 ---
 
-## 3. Post-Deployment Verification Checklist
+## 3. Self-Hosted Virtual Machine Deployment (Option C / Dedicated Server)
 
-Run these tests directly against the hosted production URL (`https://yourdomain.com`):
+For private enterprise deployments requiring isolated Docker container execution of untrusted user tests, deploy on a Linux VM (Ubuntu 22.04 LTS) using systemd and Caddy.
 
-1. **Liveness & Config Check**:
+### Architecture
+```
+Internet (HTTPS :443) ──► Caddy Reverse Proxy ──► FastAPI (127.0.0.1:8000)
+                                                       │
+                                      Docker Engine ───┴───► spectrail-runner (gVisor/runsc)
+```
+
+### Steps
+1. **Provision VM**: 2 vCPU, 4 GB RAM, Ubuntu 22.04 LTS. Open ports 80, 443, and 22.
+2. **Install Docker & Caddy**:
    ```bash
-   curl -i https://yourdomain.com/api/health
-   # Expected: HTTP 200 {"status": "healthy"}
-
-   curl -i https://yourdomain.com/api/config
-   # Expected: HTTP 200 with exec_mode, version, limits
+   curl -fsSL https://get.docker.com | sudo sh
+   sudo apt install -y caddy
    ```
-
-2. **Frontend Delivery**:
+3. **Build Sandbox Runner**:
    ```bash
-   curl -i https://yourdomain.com/
-   # Expected: HTTP 200 with <!doctype html> and title "SpecTrail — Requirements Verification"
+   cd /opt/spectrail
+   sudo docker build -t spectrail-runner:py312 docker/runner/
    ```
-
-3. **Bundled Example Run**:
+4. **Configure Systemd & Environment**:
    ```bash
-   curl -i -X POST https://yourdomain.com/api/jobs/example
-   # Expected: HTTP 201 with job_id and stage: completed
+   sudo cp deploy/env.production.example /etc/spectrail/spectrail.env
+   sudo cp deploy/systemd/spectrail.service /etc/systemd/system/
+   sudo systemctl daemon-reload && sudo systemctl enable --now spectrail
    ```
-
-4. **Security Bounds Verification**:
-    - Oversized payload (> 10MB) is rejected with `HTTP 413`.
-    - Path traversal ZIP is rejected with `HTTP 400 Bad Request`.
-    - Sandbox runner container executes with `--network none`, `--cap-drop ALL`, and `--read-only`.
-    - Admin endpoints require `X-Admin-Secret` header if `SPECTRAIL_ADMIN_SECRET` is configured.
-    - Upload endpoints require `X-Upload-Code` header if `SPECTRAIL_UPLOAD_CODE` is configured.
-    - Daily token budget enforced if `SPECTRAIL_DAILY_TOKENS_CAP` is set.
-    - Concurrent job limit enforced via `SPECTRAIL_MAX_CONCURRENT_JOBS`.
-    - Job TTL cleanup via `SPECTRAIL_JOB_TTL_SECONDS` and `SPECTRAIL_CLEANUP_INTERVAL_SECONDS`.
-
----
-
----
-
-## 4. Operational Invariants & Safeguards
-
-- **Key Hygiene**: `NEBIUS_API_KEY` exists exclusively in `/etc/spectrail/spectrail.env` (`chmod 600`). It is never logged, printed, returned in responses, or placed in git.
-- **Single Process**: FastAPI serves the built frontend (`dist/`) directly, eliminating CORS configuration and reducing resource consumption.
-- **Sandbox Fail-Closed**: If `SPECTRAIL_EXEC_MODE=docker` is set but Docker is unavailable (binary missing or daemon unreachable), tests are not executed. The API reports `exec_mode: "docker"` with a clear diagnostic, and test-dependent requirements are marked `Unverified` (`UNV_EXECUTION_UNAVAILABLE`). There is no silent fallback to host execution. Ensure Docker is installed and the `spectrail-runner:py312` image is built before deploying in Docker mode.
-- **Admin Access Control**: `/admin/status` and `/admin/cleanup` require `SPECTRAIL_ADMIN_SECRET` (via `X-Admin-Secret` header). Never reuse `SPECTRAIL_UPLOAD_CODE` for admin access.
-- **Upload Access Control**: `/api/jobs` and `/api/jobs/example` require `SPECTRAIL_UPLOAD_CODE` (via `X-Upload-Code` header) when configured.
-- **Daily Token Budget**: Global daily token cap (`SPECTRAIL_DAILY_TOKENS_CAP`) is enforced atomically across concurrent jobs via file locking. Persisted to disk to survive restarts.
-- **Concurrency Limit**: `SPECTRAIL_MAX_CONCURRENT_JOBS` enforced atomically with a lock; check-and-reserve is a single operation.
-- **Request Size Limit**: 10 MB enforced at both Caddy (10MB) and FastAPI middleware (handles chunked encoding).
-- **Job TTL Cleanup**: Expired job directories cleaned up by background thread (`SPECTRAIL_CLEANUP_INTERVAL_SECONDS`), never deletes active jobs, integrated with FastAPI lifespan.
+5. **Configure Caddy Reverse Proxy**:
+   ```bash
+   sudo cp deploy/Caddyfile /etc/caddy/Caddyfile
+   sudo systemctl reload caddy
+   ```
+6. Detailed Option C worker isolation architecture is documented in [docs/FUTURE_EXECUTION_ARCHITECTURE.md](../docs/FUTURE_EXECUTION_ARCHITECTURE.md).

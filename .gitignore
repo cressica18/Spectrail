@@ -38,11 +38,15 @@ frontend/.vite/
 # ──────────────────────────────────────────────
 # Data and job storage (runtime, never in Git)
 # ──────────────────────────────────────────────
-data/
-eval/results/*.tmp
-eval/results/*.json
-eval/results/*.md
-eval/results/scratch_run_*/
+/data/
+/backend/data/
+/eval/results/*.tmp
+/eval/results/*.json
+/eval/results/*.md
+/eval/results/scratch_run_*/
+!/eval/results/latest.json
+/.docker_out/
+frontend/tsconfig.tsbuildinfo
 
 # ──────────────────────────────────────────────
 # macOS / editor

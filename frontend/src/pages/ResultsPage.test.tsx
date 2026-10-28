@@ -156,14 +156,64 @@ describe('ResultsPage', () => {
     expect(screen.getByText('Checkout logic returns 400 instead of 200')).toBeInTheDocument()
   })
 
-  it('renders investigation loop details when present', async () => {
+  it('renders tests executed badge for executed test results', async () => {
     render(<ResultsPage jobId="job-98765432-1234" onReset={vi.fn()} />)
 
     await waitFor(() => {
-      expect(screen.getByText('Investigation loop')).toBeInTheDocument()
+      expect(screen.getByText('tests executed (bundled trusted example)')).toBeInTheDocument()
     })
+  })
 
-    expect(screen.getByText('Termination:')).toBeInTheDocument()
-    expect(screen.getByText('converged')).toBeInTheDocument()
+  it('renders analysis-only notice when uploaded code was not executed', async () => {
+    const analysisOnlyReport: Report = {
+      ...sampleReport,
+      test_results: {
+        ...sampleReport.test_results,
+        executed: false,
+      },
+      execution: {
+        mode: 'disabled',
+        source: 'user_upload',
+        uploaded_code_executed: false,
+        reason: 'Hosted demo analysis-only',
+      },
+    }
+    vi.spyOn(client, 'getJobReport').mockResolvedValue(analysisOnlyReport)
+
+    render(<ResultsPage jobId="job-98765432-1234" onReset={vi.fn()} />)
+
+    await waitFor(() => {
+      expect(screen.getByText('Analysis-only: uploaded code was not executed')).toBeInTheDocument()
+      expect(screen.getByText('Analysis-only Mode (Hosted Demo)')).toBeInTheDocument()
+    })
+  })
+
+  it('renders compact AI-usage telemetry strip when ai_usage is present', async () => {
+    const aiReport: Report = {
+      ...sampleReport,
+      ai_usage: {
+        llm_configured: true,
+        provider: 'Nebius Token Factory',
+        model_id: 'nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B',
+        live_calls: 2,
+        cache_hits: 1,
+        tokens_in: 3200,
+        tokens_out: 850,
+        extraction_source: 'llm_live',
+        fallback_used: false,
+        fallback_reasons: [],
+        investigation_enabled: true,
+        investigation_iterations: 1,
+      },
+    }
+    vi.spyOn(client, 'getJobReport').mockResolvedValue(aiReport)
+
+    render(<ResultsPage jobId="job-98765432-1234" onReset={vi.fn()} />)
+
+    await waitFor(() => {
+      expect(screen.getByText('nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B')).toBeInTheDocument()
+      expect(screen.getByText('Live Inference')).toBeInTheDocument()
+      expect(screen.getByText('AI Verified')).toBeInTheDocument()
+    })
   })
 })

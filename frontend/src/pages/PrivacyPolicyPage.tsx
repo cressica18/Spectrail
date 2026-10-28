@@ -85,12 +85,12 @@ export function PrivacyPolicyPage({ onClose }: { onClose: () => void }) {
               parsing.
             </li>
             <li>
-              <strong>Test execution (optional)</strong> — If <code>SPECTRAIL_EXEC_MODE=docker</code>
-              and the sandbox runner image is available, we run your test suite in an isolated
-              container (<code>--network none</code>, <code>--cap-drop ALL</code>, read-only root).
-              Results are captured as structured JSON. If Docker is unavailable or mode is
-              <code>trusted_only</code>, tests are not executed and dependent requirements are
-              marked <code>Unverified</code> with reason <code>UNV_EXECUTION_UNAVAILABLE</code>.
+              <strong>Test execution (conditional)</strong> — In this hosted demonstration, arbitrary
+              user-uploaded code and tests are <em>never executed</em>. Ingestion performs purely static
+              AST analysis and requirement linking. Only the bundled golden demonstration (orders_api)
+              executes its tests through an allowlisted, trusted path. In future Option C deployments
+              with dedicated worker isolation, tests run in a restricted container
+              (<code>--network none</code>, <code>--cap-drop ALL</code>, read-only root).
             </li>
             <li>
               <strong>Evidence linking</strong> — We use hybrid BM25 + structural retrieval to link
@@ -204,7 +204,8 @@ export function PrivacyPolicyPage({ onClose }: { onClose: () => void }) {
               HMAC-SHA256 tokens are stored on disk; raw codes are never persisted.
             </li>
             <li>
-              <strong>Sandbox isolation</strong> — Docker runner uses <code>--network none</code>,
+              <strong>Execution boundaries</strong> — Uploaded code is not executed in hosted mode.
+              Option C container runner infrastructure uses <code>--network none</code>,
               <code>--cap-drop ALL</code>, <code>--read-only</code> root filesystem.
             </li>
             <li>

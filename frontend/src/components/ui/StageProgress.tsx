@@ -16,13 +16,13 @@ const STAGES: JobStage[] = [
 ]
 
 const STAGE_DESCRIPTIONS: Record<JobStage, string> = {
-  uploaded: 'Repository archive mounted in isolated execution sandbox',
+  uploaded: 'Repository archive unpacked and validated against security limits',
   indexing: 'Extracting AST symbols, functions, classes, and test definitions',
-  running_tests: 'Executing test suite in network-isolated container (pytest)',
+  running_tests: 'Evaluating test suite (trusted example executes tests; uploads analysis-only)',
   linking_evidence: 'Tracing acceptance conditions to exact assertion statements',
   computing_status: 'Evaluating deterministic evidence rules and proof gates',
   completed: 'Verification complete — full evidence report generated',
-  failed: 'Pipeline halted due to execution error or sandbox exception',
+  failed: 'Pipeline halted due to error or limit exception',
 }
 
 interface Props {

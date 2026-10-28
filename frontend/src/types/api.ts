@@ -192,6 +192,30 @@ export interface Report {
   investigation_requests_accepted: number
   investigation_requests_duplicate: number
   investigation_requests_invalid: number
+  execution?: ExecutionSummary
+  ai_usage?: AIUsageSummary
+}
+
+export interface ExecutionSummary {
+  mode: string
+  source: string
+  uploaded_code_executed: boolean
+  reason: string | null
+}
+
+export interface AIUsageSummary {
+  llm_configured: boolean
+  provider: string
+  model_id: string | null
+  live_calls: number
+  cache_hits: number
+  tokens_in: number
+  tokens_out: number
+  extraction_source: 'llm_live' | 'llm_cache' | 'parser_fallback' | string
+  fallback_used: boolean
+  fallback_reasons: string[]
+  investigation_enabled: boolean
+  investigation_iterations: number
 }
 
 export interface JobStatusResponse {
@@ -238,6 +262,11 @@ export interface ConfigResponse {
   model_id: string | null
   base_url: string | null
   version: string
+  llm_configured: boolean
+  analysis_only: boolean
+  example_executes_tests: boolean
+  deployment_profile: string
+  upload_code_required: boolean  // True when server requires X-Upload-Code header
 }
 
 // ---------------------------------------------------------------------------

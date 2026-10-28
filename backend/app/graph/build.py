@@ -48,12 +48,22 @@ from backend.app.graph.nodes.investigate import node_investigate
 logger = logging.getLogger(__name__)
 
 
+import time
+
 def _route_on_failure(state: dict[str, Any]) -> str:
     """
-    Conditional edge: if a failed_stage is set, route to finalize_partial.
-    Otherwise proceed to the next node in the normal sequence.
+    Conditional edge: if a failed_stage is set or job deadline exceeded,
+    route to finalize_partial. Otherwise proceed to the next node.
     """
     if state.get("failed_stage"):
+        return "finalize_partial"
+    deadline = state.get("deadline")
+    if deadline and time.time() > deadline:
+        state["failed_stage"] = "timeout"
+        state["errors"] = (state.get("errors") or []) + [{
+            "stage": "pipeline",
+            "error": "Job deadline exceeded (max_job_duration_seconds)",
+        }]
         return "finalize_partial"
     return "continue"
 

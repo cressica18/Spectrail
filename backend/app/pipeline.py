@@ -46,7 +46,9 @@ from backend.app.limits import JobLimits, DEFAULT_LIMITS
 from backend.app.retrieval.linker import link_requirements_to_evidence, validate_proposed_claim
 from backend.app.retrieval.retriever import HybridRetriever
 from backend.app.sandbox.modes import ExecutionMode, get_configured_exec_mode
+from backend.app.sandbox.policy import resolve_execution
 from backend.app.schemas import (
+    JobSource,
     JobStage,
     Report,
     Requirement,
@@ -54,26 +56,27 @@ from backend.app.schemas import (
 from backend.app.trace.writer import TraceWriter
 
 
-def _persist_job_ownership(job_dir: Path, job_id: str, upload_code: str | None) -> None:
+def _persist_job_ownership(
+    job_dir: Path,
+    job_id: str,
+    upload_code: str | None,
+    job_source: JobSource | None = None,
+) -> None:
     """
-    Persist job ownership metadata to disk.
+    Persist job ownership metadata and job source to disk.
     
-    Writes a small JSON file containing the ownership HMAC.
+    Writes a small JSON file containing the ownership HMAC and source.
     This allows ownership verification after process restart.
+    Raw upload codes are never persisted.
     """
-    if not upload_code:
-        return
     try:
-        from backend.app.api.routes import _OWNERSHIP_HMAC_SECRET
-        if not _OWNERSHIP_HMAC_SECRET:
-            return
-        msg = f"{job_id}:{upload_code}".encode("utf-8")
-        key = _OWNERSHIP_HMAC_SECRET.encode("utf-8")
-        ownership_hmac = hmac.new(key, msg, hashlib.sha256).hexdigest()
+        from backend.app.api.routes import _compute_ownership_hmac
+        ownership_hmac = _compute_ownership_hmac(upload_code or "", job_id) if upload_code else ""
         
         meta = {
             "job_id": job_id,
             "ownership_hmac": ownership_hmac,
+            "job_source": job_source.value if hasattr(job_source, "value") else (job_source or None),
             "version": 1,
         }
         meta_path = job_dir / "job_meta.json"
@@ -99,14 +102,40 @@ def _load_job_ownership(job_dir: Path) -> str:
         return ""
 
 
+def _load_job_meta(job_dir: Path) -> dict[str, Any]:
+    """
+    Load job metadata dict from disk.
+    
+    Returns the metadata dict, or empty dict if not found/invalid.
+    """
+    try:
+        meta_path = job_dir / "job_meta.json"
+        if not meta_path.exists():
+            return {}
+        return json.loads(meta_path.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
 # In-memory registry for jobs and partial reports
 JOBS_STORE: dict[str, dict[str, Any]] = {}
 
 # Compiled graph singleton (built once per process)
 _GRAPH = None
 
-# Job TTL configuration (seconds) - default 24 hours
-_JOB_TTL_SECONDS = int(os.environ.get("SPECTRAIL_JOB_TTL_SECONDS", "86400"))
+
+def _get_default_job_ttl() -> int:
+    """Default TTL: 1 hour (3600s) for hosted_demo profile, 24 hours (86400s) for local/dev."""
+    profile = os.environ.get("SPECTRAIL_DEPLOYMENT_PROFILE", "").lower().strip()
+    if profile == "hosted_demo":
+        return 3600
+    return 86400
+
+
+# Job TTL configuration (seconds) - default 1 hour in hosted_demo, 24 hours otherwise
+_raw_ttl = os.environ.get("SPECTRAIL_JOB_TTL_SECONDS")
+_JOB_TTL_SECONDS = int(_raw_ttl) if _raw_ttl else _get_default_job_ttl()
+
 # Max concurrent jobs - default 10
 _MAX_CONCURRENT_JOBS = int(os.environ.get("SPECTRAIL_MAX_CONCURRENT_JOBS", "10"))
 # Cleanup interval (seconds) - default 1 hour
@@ -261,6 +290,28 @@ def get_active_job_count() -> int:
         return _active_job_count
 
 
+def _cleanup_repo_dir(job_dir: Path) -> None:
+    """Delete the extracted repo/ subdirectory after a USER_UPLOAD job completes.
+
+    Removes only the 'repo/' subdirectory inside job_dir, preserving
+    report.json, report.partial.json, trace.jsonl, and job_meta.json
+    so the report remains accessible until TTL expiry.
+
+    This is a best-effort operation; failures are logged but not raised.
+    """
+    repo_dir = job_dir / "repo"
+    if repo_dir.exists() and repo_dir.is_dir():
+        try:
+            shutil.rmtree(repo_dir)
+            logging.getLogger(__name__).info(
+                "Deleted uploaded repo dir: %s", repo_dir
+            )
+        except Exception as exc:
+            logging.getLogger(__name__).warning(
+                "Failed to delete repo dir %s: %s", repo_dir, exc
+            )
+
+
 def can_accept_new_job() -> tuple[bool, str | None]:
     """Check if a new job can be accepted based on concurrency limits."""
     with _concurrency_lock:
@@ -303,6 +354,7 @@ def run_verification_pipeline(
     requirements: list[Requirement] | None = None,
     max_investigations: int = 0,
     upload_code: str | None = None,
+    job_source: JobSource | None = None,
 ) -> Report:
     """
     Execute the end-to-end verification pipeline via LangGraph and return the Report.
@@ -310,6 +362,7 @@ def run_verification_pipeline(
     Backward-compatible with Phase 2–6 callers. All existing keyword arguments
     are preserved. New arguments:
         max_investigations: 0 = baseline (Phase 7), >0 = investigation loop (Phase 9).
+        job_source: JobSource.BUNDLED_EXAMPLE or JobSource.USER_UPLOAD.
 
     Args:
         requirements_text: Raw requirements document text.
@@ -323,6 +376,7 @@ def run_verification_pipeline(
         trusted_hashes: Allowed repo tree hashes for trusted_only mode.
         requirements: Pre-parsed requirements (skips parsing from text).
         max_investigations: 0 = baseline (no investigation loop).
+        job_source: Source of the verification job (server-determined).
 
     Returns:
         Report: Completed (or partial on error) verification report.
@@ -336,162 +390,179 @@ def run_verification_pipeline(
     if not _reserve_job_slot():
         raise RuntimeError(f"Maximum concurrent jobs ({_MAX_CONCURRENT_JOBS}) reached")
 
-    # Start background cleanup task on first job
-    _start_cleanup_task()
-
-    job_id = job_id or str(uuid.uuid4())
-    exec_mode = exec_mode or get_configured_exec_mode()
-    data_dir = data_dir or Path(os.environ.get("SPECTRAIL_DATA_DIR", "data/jobs"))
-    job_dir = (data_dir / job_id).resolve()
-    job_dir.mkdir(parents=True, exist_ok=True)
-
-    # Register job in memory store with initial state
-    job_start_time = time.time()
-    JOBS_STORE[job_id] = {
-        "stage": JobStage.INDEXING,
-        "progress": 0.05,
-        "error": None,
-        "report": None,
-        "trace": [],
-        "start_time": job_start_time,
-        "upload_code": upload_code,
-    }
-
-    trace_writer = TraceWriter(job_dir)
-    trace_writer.emit("job_start", stage="pipeline", job_id=job_id, exec_mode=exec_mode.value)
-
-    # If requirements provided pre-parsed, also need text for LLM extraction
-    if requirements is not None and requirements_text is None:
-        # Build synthetic text from requirements for extraction fallback
-        requirements_text = "\n\n".join(
-            f"## {r.title}\n{r.text}" for r in requirements
-        )
-
-    # Validate inputs before graph invocation
-    if repo_dir_override is None and not zip_bytes:
-        _release_job_slot()
-        raise ValueError("Either zip_bytes or repo_dir_override must be provided")
-    if requirements is None and (requirements_text is None or not requirements_text.strip()):
-        _release_job_slot()
-        raise ValueError("Either requirements or requirements_text must be provided")
-
-    # Parse requirements eagerly (ingest node will use these as fallback)
-    parsed_requirements = requirements
-    if parsed_requirements is None and requirements_text:
-        parsed_requirements = parse_requirements(requirements_text)
-
-    # Build initial state for the graph
-    initial_state: dict[str, Any] = {
-        "job_id": job_id,
-        "job_dir": job_dir,
-        "exec_mode": exec_mode,
-        "limits": limits,
-        "budget": make_budget_from_limits(limits),
-        "max_investigations": max_investigations,
-        "requirements_text": requirements_text or "",
-        "requirements": parsed_requirements or [],
-        "has_pre_extracted_requirements": requirements is not None,
-        "trusted_hashes": trusted_hashes,
-        "zip_bytes": zip_bytes,
-        "repo_dir": repo_dir_override,
-        "index": None,
-        "test_results": None,
-        "candidate_sets": {},
-        # Derived proposed claims (linker output). Re-derived from expanded
-        # candidates on every investigation iteration; starts empty so the
-        # deterministic linker runs on the first link_evidence pass.
-        "proposed_claims": None,
-        # Immutable injected pre-computed claims (adversarial evaluation /
-        # pre-computed). Preserved across investigation iterations and never
-        # wiped by the investigate node.
-        "injected_proposed_claims": proposed_claims,
-        "validated_links": [],
-        "rejected_claims": [],
-        "requirement_verifications": [],
-        "report": None,
-        "failed_stage": None,
-        "errors": [],
-        "trace_events": [],
-        "completed_stages": [],
-        # --- Investigation loop state (Phase 9) ---
-        "investigation_iteration": 0,
-        "investigation_termination_reason": None,
-        "seen_request_hashes": [],
-        "seen_evidence_ids": [],
-        "investigation_requests": [],
-        "investigation_fulfilled": [],
-    }
-
-    # --- Invoke the LangGraph pipeline ---
-    JOBS_STORE[job_id]["stage"] = JobStage.INDEXING
-    JOBS_STORE[job_id]["progress"] = 0.1
-
-    # Check for shutdown request before starting pipeline
-    if is_shutdown_requested():
-        _release_job_slot()
-        raise RuntimeError("Job cancelled: application shutdown requested")
-
     try:
-        graph = _get_graph()
-        final_state = graph.invoke(initial_state)
-    except Exception as exc:
-        # Graph-level crash (should not happen — nodes handle their own errors)
-        error_msg = f"Graph invocation error: {exc}"
-        JOBS_STORE[job_id]["stage"] = JobStage.FAILED
-        JOBS_STORE[job_id]["error"] = error_msg
-        trace_writer.emit("graph_error", stage="pipeline", error=error_msg)
-        _release_job_slot()
-        raise
+        # Start background cleanup task on first job
+        _start_cleanup_task()
 
-    # --- Extract and persist trace events ---
-    trace_events: list[dict] = final_state.get("trace_events") or []
-    for event in trace_events:
-        # Write each graph trace event to the trace.jsonl file
-        event_type = event.get("type", "event")
-        stage = event.get("stage", "")
-        extras = {k: v for k, v in event.items() if k not in ("type", "stage", "ts")}
-        try:
-            trace_writer.emit(event_type, stage=stage, **extras)
-        except Exception:
-            pass  # Trace writes are non-fatal
-
-    # --- Update JOBS_STORE with final state ---
-    report: Report | None = final_state.get("report")
-    failed_stage: str | None = final_state.get("failed_stage")
-    errors: list[dict] = final_state.get("errors") or []
-
-    # Update progress based on completed stages
-    completed = final_state.get("completed_stages") or []
-    _update_progress(job_id, completed, failed_stage)
-
-    if report is not None:
-        JOBS_STORE[job_id]["report"] = report
-        if failed_stage:
-            JOBS_STORE[job_id]["stage"] = JobStage.FAILED
-            JOBS_STORE[job_id]["error"] = f"Partial report — pipeline failed at '{failed_stage}'"
-        else:
-            JOBS_STORE[job_id]["stage"] = JobStage.COMPLETED
-            JOBS_STORE[job_id]["progress"] = 1.0
-
-        trace_writer.emit(
-            "job_end",
-            stage="pipeline",
-            outcome="partial" if failed_stage else "success",
-            failed_stage=failed_stage,
-            error_count=len(errors),
+        job_id = job_id or str(uuid.uuid4())
+        configured_mode = exec_mode or get_configured_exec_mode()
+        resolved_job_source = job_source or (JobSource.USER_UPLOAD if zip_bytes is not None else JobSource.BUNDLED_EXAMPLE)
+        effective_mode, _ = resolve_execution(
+            source=resolved_job_source,
+            configured_mode=configured_mode,
         )
-        # Persist ownership metadata for post-restart verification
-        _persist_job_ownership(job_dir, job_id, upload_code)
-        _release_job_slot()
-        return report
+        exec_mode = effective_mode
+        data_dir = data_dir or Path(os.environ.get("SPECTRAIL_DATA_DIR", "data/jobs"))
+        job_dir = (data_dir / job_id).resolve()
+        job_dir.mkdir(parents=True, exist_ok=True)
 
-    # Edge case: graph completed but no report (finalize_partial itself failed)
-    JOBS_STORE[job_id]["stage"] = JobStage.FAILED
-    JOBS_STORE[job_id]["error"] = "Pipeline produced no report (check trace for details)"
-    trace_writer.emit("job_end", stage="pipeline", outcome="no_report")
-    _persist_job_ownership(job_dir, job_id, upload_code)
-    _release_job_slot()
-    raise RuntimeError("Pipeline completed but produced no report — check trace")
+        # Register job in memory store with initial state
+        job_start_time = time.time()
+        job_deadline = job_start_time + limits.max_job_duration_seconds
+        from backend.app.api.routes import _compute_ownership_hmac
+        ownership_hmac = _compute_ownership_hmac(upload_code or "", job_id) if upload_code else ""
+        JOBS_STORE[job_id] = {
+            "job_id": job_id,
+            "stage": JobStage.INDEXING,
+            "progress": 0.05,
+            "error": None,
+            "report": None,
+            "trace": [],
+            "start_time": job_start_time,
+            "ownership_hmac": ownership_hmac,
+            "job_source": resolved_job_source,
+        }
+
+        trace_writer = TraceWriter(job_dir)
+        trace_writer.emit("job_start", stage="pipeline", job_id=job_id, exec_mode=exec_mode.value)
+
+        # If requirements provided pre-parsed, also need text for LLM extraction
+        if requirements is not None and requirements_text is None:
+            # Build synthetic text from requirements for extraction fallback
+            requirements_text = "\n\n".join(
+                f"## {r.title}\n{r.text}" for r in requirements
+            )
+
+        # Validate inputs before graph invocation
+        if repo_dir_override is None and not zip_bytes:
+            raise ValueError("Either zip_bytes or repo_dir_override must be provided")
+        if requirements is None and (requirements_text is None or not requirements_text.strip()):
+            raise ValueError("Either requirements or requirements_text must be provided")
+
+        # Parse requirements eagerly (ingest node will use these as fallback)
+        parsed_requirements = requirements
+        if parsed_requirements is None and requirements_text:
+            parsed_requirements = parse_requirements(requirements_text)
+
+        # Build initial state for the graph
+        initial_state: dict[str, Any] = {
+            "job_id": job_id,
+            "job_dir": job_dir,
+            "job_source": resolved_job_source,
+            "exec_mode": exec_mode,
+            "limits": limits,
+            "deadline": job_deadline,
+            "budget": make_budget_from_limits(limits),
+            "max_investigations": max_investigations,
+            "requirements_text": requirements_text or "",
+            "requirements": parsed_requirements or [],
+            "has_pre_extracted_requirements": requirements is not None,
+            "trusted_hashes": trusted_hashes,
+            "zip_bytes": zip_bytes,
+            "repo_dir": repo_dir_override,
+            "index": None,
+            "test_results": None,
+            "candidate_sets": {},
+            # Derived proposed claims (linker output). Re-derived from expanded
+            # candidates on every investigation iteration; starts empty so the
+            # deterministic linker runs on the first link_evidence pass.
+            "proposed_claims": None,
+            # Immutable injected pre-computed claims (adversarial evaluation /
+            # pre-computed). Preserved across investigation iterations and never
+            # wiped by the investigate node.
+            "injected_proposed_claims": proposed_claims,
+            "validated_links": [],
+            "rejected_claims": [],
+            "requirement_verifications": [],
+            "report": None,
+            "failed_stage": None,
+            "errors": [],
+            "trace_events": [],
+            "completed_stages": [],
+            # --- Investigation loop state (Phase 9) ---
+            "investigation_iteration": 0,
+            "investigation_termination_reason": None,
+            "seen_request_hashes": [],
+            "seen_evidence_ids": [],
+            "investigation_requests": [],
+            "investigation_fulfilled": [],
+        }
+
+        # --- Invoke the LangGraph pipeline ---
+        JOBS_STORE[job_id]["stage"] = JobStage.INDEXING
+        JOBS_STORE[job_id]["progress"] = 0.1
+
+        # Check for shutdown request before starting pipeline
+        if is_shutdown_requested():
+            raise RuntimeError("Job cancelled: application shutdown requested")
+
+        try:
+            graph = _get_graph()
+            final_state = graph.invoke(initial_state)
+        except Exception as exc:
+            # Graph-level crash (should not happen — nodes handle their own errors)
+            error_msg = f"Graph invocation error: {exc}"
+            JOBS_STORE[job_id]["stage"] = JobStage.FAILED
+            JOBS_STORE[job_id]["error"] = error_msg
+            trace_writer.emit("graph_error", stage="pipeline", error=error_msg)
+            raise
+
+        # --- Extract and persist trace events ---
+        trace_events: list[dict] = final_state.get("trace_events") or []
+        for event in trace_events:
+            # Write each graph trace event to the trace.jsonl file
+            event_type = event.get("type", "event")
+            stage = event.get("stage", "")
+            extras = {k: v for k, v in event.items() if k not in ("type", "stage", "ts")}
+            try:
+                trace_writer.emit(event_type, stage=stage, **extras)
+            except Exception:
+                pass  # Trace writes are non-fatal
+
+        # --- Update JOBS_STORE with final state ---
+        report: Report | None = final_state.get("report")
+        failed_stage: str | None = final_state.get("failed_stage")
+        errors: list[dict] = final_state.get("errors") or []
+
+        # Update progress based on completed stages
+        completed = final_state.get("completed_stages") or []
+        _update_progress(job_id, completed, failed_stage)
+
+        if report is not None:
+            JOBS_STORE[job_id]["report"] = report
+            if failed_stage:
+                JOBS_STORE[job_id]["stage"] = JobStage.FAILED
+                JOBS_STORE[job_id]["error"] = f"Partial report — pipeline failed at '{failed_stage}'"
+            else:
+                JOBS_STORE[job_id]["stage"] = JobStage.COMPLETED
+                JOBS_STORE[job_id]["progress"] = 1.0
+
+            trace_writer.emit(
+                "job_end",
+                stage="pipeline",
+                outcome="partial" if failed_stage else "success",
+                failed_stage=failed_stage,
+                error_count=len(errors),
+            )
+            # Persist ownership metadata for post-restart verification
+            _persist_job_ownership(job_dir, job_id, upload_code, resolved_job_source)
+            # Hygiene: delete extracted repo/ directory for USER_UPLOAD jobs
+            # once the pipeline is complete (report + trace are kept until TTL).
+            # BUNDLED_EXAMPLE jobs share a read-only fixture dir; never delete those.
+            if resolved_job_source == JobSource.USER_UPLOAD:
+                _cleanup_repo_dir(job_dir)
+            return report
+
+        # Edge case: graph completed but no report (finalize_partial itself failed)
+        JOBS_STORE[job_id]["stage"] = JobStage.FAILED
+        JOBS_STORE[job_id]["error"] = "Pipeline produced no report (check trace for details)"
+        trace_writer.emit("job_end", stage="pipeline", outcome="no_report")
+        _persist_job_ownership(job_dir, job_id, upload_code, resolved_job_source)
+        if resolved_job_source == JobSource.USER_UPLOAD:
+            _cleanup_repo_dir(job_dir)
+        raise RuntimeError("Pipeline completed but produced no report — check trace")
+    finally:
+        _release_job_slot()
 
 
 def _update_progress(job_id: str, completed_stages: list[str], failed_stage: str | None) -> None:

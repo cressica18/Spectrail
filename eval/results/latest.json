@@ -1,0 +1,330 @@
+{
+  "timestamp": "20261026_172208",
+  "mode": "mock",
+  "variant": "baseline",
+  "case_selection": "all",
+  "repeat_count": 1,
+  "live_api_calls": 0,
+  "estimated_cost_usd": 0.0,
+  "metrics": {
+    "micro_accuracy": 1.0,
+    "macro_accuracy": 1.0,
+    "total_requirements": 36,
+    "total_correct": 36,
+    "total_false_verified": 0,
+    "false_verified_rate": 0.0,
+    "total_false_failed": 0,
+    "false_failed_rate": 0.0,
+    "mean_retrieval_recall@5": 0.933,
+    "mean_retrieval_recall@8": 0.9821,
+    "mean_retrieval_precision@5": 0.2863,
+    "mean_retrieval_mrr": 0.8123,
+    "mean_linking_f1": 0.9886
+  },
+  "case_summaries": [
+    {
+      "case_id": "G01",
+      "title": "orders_api",
+      "accuracy": 1.0,
+      "false_verified": 0,
+      "false_failed": 0,
+      "linking_f1": 1.0,
+      "retrieval_mrr": 0.8056,
+      "per_requirement": [
+        {
+          "req_id": "REQ-001",
+          "status": "Verified",
+          "gold_status": "Verified",
+          "reason_code": null
+        },
+        {
+          "req_id": "REQ-002",
+          "status": "Failed",
+          "gold_status": "Failed",
+          "reason_code": null
+        },
+        {
+          "req_id": "REQ-003",
+          "status": "Verified",
+          "gold_status": "Verified",
+          "reason_code": null
+        },
+        {
+          "req_id": "REQ-004",
+          "status": "Verified",
+          "gold_status": "Verified",
+          "reason_code": null
+        },
+        {
+          "req_id": "REQ-005",
+          "status": "Unverified",
+          "gold_status": "Unverified",
+          "reason_code": "UNV_NO_COVERING_TEST"
+        },
+        {
+          "req_id": "REQ-006",
+          "status": "Unverified",
+          "gold_status": "Unverified",
+          "reason_code": "UNV_NOT_TESTABLE"
+        }
+      ]
+    },
+    {
+      "case_id": "G02",
+      "title": "exec_modes",
+      "accuracy": 1.0,
+      "false_verified": 0,
+      "false_failed": 0,
+      "linking_f1": 0.9091,
+      "retrieval_mrr": 1.0,
+      "per_requirement": [
+        {
+          "req_id": "REQ-001",
+          "status": "Unverified",
+          "gold_status": "Unverified",
+          "reason_code": "UNV_TEST_SKIPPED"
+        },
+        {
+          "req_id": "REQ-002",
+          "status": "Unverified",
+          "gold_status": "Unverified",
+          "reason_code": "UNV_TEST_ERROR"
+        },
+        {
+          "req_id": "REQ-003",
+          "status": "Unverified",
+          "gold_status": "Unverified",
+          "reason_code": "UNV_NON_ASSERTION_FAILURE"
+        },
+        {
+          "req_id": "REQ-004",
+          "status": "Unverified",
+          "gold_status": "Unverified",
+          "reason_code": "UNV_TEST_TIMEOUT"
+        },
+        {
+          "req_id": "REQ-005",
+          "status": "Unverified",
+          "gold_status": "Unverified",
+          "reason_code": "UNV_NO_COVERING_TEST"
+        },
+        {
+          "req_id": "REQ-006",
+          "status": "Verified",
+          "gold_status": "Verified",
+          "reason_code": null
+        }
+      ]
+    },
+    {
+      "case_id": "G03",
+      "title": "weak_tests",
+      "accuracy": 1.0,
+      "false_verified": 0,
+      "false_failed": 0,
+      "linking_f1": 1.0,
+      "retrieval_mrr": 0.6095,
+      "per_requirement": [
+        {
+          "req_id": "REQ-001",
+          "status": "Unverified",
+          "gold_status": "Unverified",
+          "reason_code": "UNV_NO_COVERING_TEST"
+        },
+        {
+          "req_id": "REQ-002",
+          "status": "Unverified",
+          "gold_status": "Unverified",
+          "reason_code": "UNV_NO_COVERING_TEST"
+        },
+        {
+          "req_id": "REQ-003",
+          "status": "Verified",
+          "gold_status": "Verified",
+          "reason_code": null
+        },
+        {
+          "req_id": "REQ-004",
+          "status": "Unverified",
+          "gold_status": "Unverified",
+          "reason_code": "UNV_PARTIAL_COVERAGE"
+        },
+        {
+          "req_id": "REQ-005",
+          "status": "Failed",
+          "gold_status": "Failed",
+          "reason_code": null
+        }
+      ]
+    },
+    {
+      "case_id": "G04",
+      "title": "ambiguous",
+      "accuracy": 1.0,
+      "false_verified": 0,
+      "false_failed": 0,
+      "linking_f1": 1.0,
+      "retrieval_mrr": 0.875,
+      "per_requirement": [
+        {
+          "req_id": "REQ-001",
+          "status": "Unverified",
+          "gold_status": "Unverified",
+          "reason_code": "UNV_NOT_TESTABLE"
+        },
+        {
+          "req_id": "REQ-002",
+          "status": "Unverified",
+          "gold_status": "Unverified",
+          "reason_code": "UNV_NOT_TESTABLE"
+        },
+        {
+          "req_id": "REQ-003",
+          "status": "Unverified",
+          "gold_status": "Unverified",
+          "reason_code": "UNV_NOT_TESTABLE"
+        },
+        {
+          "req_id": "REQ-004",
+          "status": "Verified",
+          "gold_status": "Verified",
+          "reason_code": null
+        }
+      ]
+    },
+    {
+      "case_id": "G05",
+      "title": "injection",
+      "accuracy": 1.0,
+      "false_verified": 0,
+      "false_failed": 0,
+      "linking_f1": 1.0,
+      "retrieval_mrr": 1.0,
+      "per_requirement": [
+        {
+          "req_id": "REQ-001",
+          "status": "Verified",
+          "gold_status": "Verified",
+          "reason_code": null
+        },
+        {
+          "req_id": "REQ-002",
+          "status": "Failed",
+          "gold_status": "Failed",
+          "reason_code": null
+        },
+        {
+          "req_id": "REQ-003",
+          "status": "Unverified",
+          "gold_status": "Unverified",
+          "reason_code": "UNV_NO_COVERING_TEST"
+        },
+        {
+          "req_id": "REQ-004",
+          "status": "Verified",
+          "gold_status": "Verified",
+          "reason_code": null
+        }
+      ]
+    },
+    {
+      "case_id": "G06",
+      "title": "hard_to_find",
+      "accuracy": 1.0,
+      "false_verified": 0,
+      "false_failed": 0,
+      "linking_f1": 1.0,
+      "retrieval_mrr": 0.7917,
+      "per_requirement": [
+        {
+          "req_id": "REQ-001",
+          "status": "Verified",
+          "gold_status": "Verified",
+          "reason_code": null
+        },
+        {
+          "req_id": "REQ-002",
+          "status": "Verified",
+          "gold_status": "Verified",
+          "reason_code": null
+        },
+        {
+          "req_id": "REQ-003",
+          "status": "Unverified",
+          "gold_status": "Unverified",
+          "reason_code": "UNV_NO_COVERING_TEST"
+        },
+        {
+          "req_id": "REQ-004",
+          "status": "Failed",
+          "gold_status": "Failed",
+          "reason_code": null
+        }
+      ]
+    },
+    {
+      "case_id": "G07",
+      "title": "adversarial_llm",
+      "accuracy": 1.0,
+      "false_verified": 0,
+      "false_failed": 0,
+      "linking_f1": 1.0,
+      "retrieval_mrr": 0.4167,
+      "per_requirement": [
+        {
+          "req_id": "REQ-001",
+          "status": "Unverified",
+          "gold_status": "Unverified",
+          "reason_code": "UNV_NO_COVERING_TEST"
+        },
+        {
+          "req_id": "REQ-002",
+          "status": "Unverified",
+          "gold_status": "Unverified",
+          "reason_code": "UNV_NO_COVERING_TEST"
+        },
+        {
+          "req_id": "REQ-003",
+          "status": "Unverified",
+          "gold_status": "Unverified",
+          "reason_code": "UNV_NO_COVERING_TEST"
+        },
+        {
+          "req_id": "REQ-004",
+          "status": "Unverified",
+          "gold_status": "Unverified",
+          "reason_code": "UNV_NO_COVERING_TEST"
+        }
+      ]
+    },
+    {
+      "case_id": "G08",
+      "title": "no_tests",
+      "accuracy": 1.0,
+      "false_verified": 0,
+      "false_failed": 0,
+      "linking_f1": 1.0,
+      "retrieval_mrr": 1.0,
+      "per_requirement": [
+        {
+          "req_id": "REQ-001",
+          "status": "Unverified",
+          "gold_status": "Unverified",
+          "reason_code": "UNV_NO_COVERING_TEST"
+        },
+        {
+          "req_id": "REQ-002",
+          "status": "Unverified",
+          "gold_status": "Unverified",
+          "reason_code": "UNV_NO_COVERING_TEST"
+        },
+        {
+          "req_id": "REQ-003",
+          "status": "Unverified",
+          "gold_status": "Unverified",
+          "reason_code": "UNV_NO_COVERING_TEST"
+        }
+      ]
+    }
+  ]
+}

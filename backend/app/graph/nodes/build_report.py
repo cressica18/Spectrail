@@ -17,10 +17,14 @@ from __future__ import annotations
 import datetime
 import json
 import logging
+import os
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional
 
 from backend.app.schemas import (
+    AIUsageSummary,
+    ExecutionSummary,
+    JobSource,
     Report,
     ReportSummary,
     RequirementStatus,
@@ -31,6 +35,88 @@ from backend.app.schemas import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+def build_ai_usage_summary(
+    state: dict[str, Any],
+    budget: Optional[Any],
+    trace_events: list[dict],
+) -> AIUsageSummary:
+    """Extract truthful AI usage metrics from budget and trace events."""
+    llm_configured = bool(
+        os.environ.get("NEBIUS_API_KEY", "").strip() and os.environ.get("NEBIUS_MODEL_ID", "").strip()
+    )
+    model_id = os.environ.get("NEBIUS_MODEL_ID", "nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B")
+
+    live_calls = budget.calls if budget else 0
+    cache_hits = budget.cache_hits if budget else 0
+    tokens_in = budget.tokens_in if budget else 0
+    tokens_out = budget.tokens_out if budget else 0
+
+    # Fallback to scanning trace_events if budget was absent
+    if not budget:
+        for ev in trace_events:
+            if ev.get("type") == "llm_call":
+                if ev.get("cache_hit"):
+                    cache_hits += 1
+                else:
+                    live_calls += 1
+                    tokens_in += ev.get("tokens_in", 0)
+                    tokens_out += ev.get("tokens_out", 0)
+
+    # Determine extraction source and fallbacks
+    extraction_source = "parser_fallback"
+    fallback_used = False
+    fallback_reasons: list[str] = []
+
+    has_pre_extracted = bool(state.get("has_pre_extracted_requirements"))
+    extract_events = [e for e in trace_events if e.get("stage") == "extract_requirements"]
+
+    for e in extract_events:
+        if e.get("type") == "stage_error" or e.get("outcome") in ("fallback", "skipped_pre_extracted", "failure"):
+            fallback_used = True
+            err = e.get("error") or e.get("stage_error")
+            if err and str(err) not in fallback_reasons:
+                api_key = os.environ.get("NEBIUS_API_KEY", "")
+                sanitized = str(err)
+                if api_key and len(api_key) > 5:
+                    sanitized = sanitized.replace(api_key, "[REDACTED]")
+                fallback_reasons.append(sanitized)
+
+    extract_llm_calls = [e for e in extract_events if e.get("type") == "llm_call"]
+    if extract_llm_calls and not fallback_used:
+        if all(c.get("cache_hit") for c in extract_llm_calls):
+            extraction_source = "llm_cache"
+        else:
+            extraction_source = "llm_live"
+    else:
+        fallback_used = True
+        extraction_source = "parser_fallback"
+        if not fallback_reasons:
+            if has_pre_extracted:
+                fallback_reasons.append("Pre-extracted requirements used (bundled example or caller-supplied)")
+            elif not llm_configured:
+                fallback_reasons.append("NEBIUS_API_KEY or NEBIUS_MODEL_ID not configured")
+            else:
+                fallback_reasons.append("LLM extraction was not invoked or did not produce results")
+
+    max_inv = state.get("max_investigations", 0)
+    inv_iter = state.get("investigation_iteration", 0)
+
+    return AIUsageSummary(
+        llm_configured=llm_configured,
+        provider="Nebius Token Factory",
+        model_id=model_id,
+        live_calls=live_calls,
+        cache_hits=cache_hits,
+        tokens_in=tokens_in,
+        tokens_out=tokens_out,
+        extraction_source=extraction_source,
+        fallback_used=fallback_used,
+        fallback_reasons=fallback_reasons,
+        investigation_enabled=bool(max_inv > 0),
+        investigation_iterations=inv_iter,
+    )
 
 
 def node_build_report(state: dict[str, Any]) -> dict[str, Any]:
@@ -56,6 +142,8 @@ def node_build_report(state: dict[str, Any]) -> dict[str, Any]:
         job_dir: Path = state["job_dir"]
         exec_mode = state.get("exec_mode")
         exec_mode_str = exec_mode.value if exec_mode else "disabled"
+        job_source = state.get("job_source", JobSource.BUNDLED_EXAMPLE)
+        job_source_str = job_source.value if hasattr(job_source, "value") else str(job_source)
 
         requirement_verifications: list[RequirementVerification] = state.get("requirement_verifications") or []
         test_results: TestResults = state.get("test_results") or TestResults()
@@ -100,13 +188,47 @@ def node_build_report(state: dict[str, Any]) -> dict[str, Any]:
         # Gather evidence items from index
         evidence_items = list(index.items.values()) if index else []
 
-        # Build limitations list
-        limitations = [
-            "Verification statuses reflect static AST analysis and sandboxed test execution.",
+        # Build execution summary
+        uploaded_code_executed = bool(test_results.executed and job_source == JobSource.USER_UPLOAD)
+        execution_summary = ExecutionSummary(
+            mode=test_results.exec_mode or exec_mode_str,
+            source=job_source_str,
+            uploaded_code_executed=uploaded_code_executed,
+            reason=test_results.raw_error if not test_results.executed else None,
+        )
+
+        # Build AI usage summary
+        ai_usage = build_ai_usage_summary(state, state.get("budget"), trace_events_all)
+
+        # Build limitations list truthfully
+        limitations = []
+        if test_results.executed:
+            limitations.append("Verification statuses reflect static AST analysis and sandboxed test execution.")
+        else:
+            limitations.append(
+                "Uploaded code and tests were not executed in this hosted demo; verdicts requiring runtime evidence are Unverified."
+            )
+            limitations.append("Verification statuses reflect static AST analysis only.")
+
+        if ai_usage.fallback_used:
+            reasons_str = f" ({'; '.join(ai_usage.fallback_reasons)})" if ai_usage.fallback_reasons else ""
+            limitations.append(
+                f"AI extraction fell back to regex/heuristic parser{reasons_str}; Nebius LLM extraction was not completed."
+            )
+        elif ai_usage.extraction_source == "llm_live":
+            limitations.append(
+                f"Requirements extracted via NVIDIA Nemotron ({ai_usage.model_id or 'default'}) on Nebius Token Factory ({ai_usage.live_calls} live API call(s))."
+            )
+        elif ai_usage.extraction_source == "llm_cache":
+            limitations.append(
+                f"Requirements extracted via cache for NVIDIA Nemotron ({ai_usage.model_id or 'default'}) on Nebius Token Factory."
+            )
+
+        limitations.extend([
             "Helper-function assertions outside test functions are not extracted.",
             "Untested quality/performance statements remain Unverified.",
-            f"Execution mode: {exec_mode_str}.",
-        ]
+            f"Execution mode: {test_results.exec_mode or exec_mode_str}.",
+        ])
         if errors_so_far:
             limitations.append(
                 f"Pipeline encountered {len(errors_so_far)} error(s) — see trace for details."
@@ -129,6 +251,8 @@ def node_build_report(state: dict[str, Any]) -> dict[str, Any]:
             investigation_requests_accepted=investigation_requests_accepted,
             investigation_requests_duplicate=investigation_requests_duplicate,
             investigation_requests_invalid=investigation_requests_invalid,
+            execution=execution_summary,
+            ai_usage=ai_usage,
         )
 
         # Persist to disk

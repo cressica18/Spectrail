@@ -10,6 +10,7 @@ Asserts:
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -44,11 +45,15 @@ def test_orders_api_pytest_outcomes() -> None:
         sys.executable,
         "-m",
         "pytest",
+        "-p",
+        "no:cacheprovider",
         "-q",
         "--tb=short",
         str(ORDERS_API_DIR / "tests"),
     ]
-    proc = subprocess.run(cmd, cwd=str(ORDERS_API_DIR), capture_output=True, text=True)
+    env = dict(os.environ)
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    proc = subprocess.run(cmd, cwd=str(ORDERS_API_DIR), env=env, capture_output=True, text=True)
 
     # Pytest returns 1 when tests fail
     assert proc.returncode == 1

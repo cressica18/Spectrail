@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 from pathlib import Path
@@ -18,11 +19,27 @@ from typing import Any
 from backend.app.ingest.extractor import canonical_tree_hash
 from backend.app.limits import JobLimits, DEFAULT_LIMITS
 from backend.app.sandbox.modes import ExecutionMode
+from backend.app.sandbox.policy import resolve_execution
 from backend.app.schemas import (
+    JobSource,
     TestOutcome,
     TestResultItem,
     TestResults,
 )
+
+
+def get_plugin_dir() -> Path | None:
+    """Locate the directory containing spectrail_plugin.py."""
+    env_dir = os.environ.get("SPECTRAIL_PLUGIN_DIR")
+    if env_dir and Path(env_dir).is_dir() and (Path(env_dir) / "spectrail_plugin.py").exists():
+        return Path(env_dir)
+    opt_dir = Path("/opt/spectrail")
+    if (opt_dir / "spectrail_plugin.py").exists():
+        return opt_dir
+    repo_dir = Path(__file__).resolve().parents[3] / "docker" / "runner"
+    if (repo_dir / "spectrail_plugin.py").exists():
+        return repo_dir
+    return None
 
 
 def parse_results_json(raw_data: dict[str, Any], exec_mode: str) -> TestResults:
@@ -68,12 +85,28 @@ def run_tests(
     mode: ExecutionMode,
     trusted_hashes: set[str] | None = None,
     limits: JobLimits = DEFAULT_LIMITS,
+    job_source: JobSource | str = JobSource.BUNDLED_EXAMPLE,
+    profile: str | None = None,
 ) -> TestResults:
     """Run pytest suite under the specified execution mode and return structured results."""
     repo_dir = repo_dir.resolve()
     out_dir = out_dir.resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
     results_file = out_dir / "results.json"
+
+    # ── Policy Enforcement (Defense in Depth) ─────────────────────────────────
+    effective_mode, refusal_reason = resolve_execution(
+        source=job_source,
+        configured_mode=mode,
+        profile=profile,
+    )
+    if effective_mode == ExecutionMode.DISABLED:
+        return TestResults(
+            executed=False,
+            exec_mode="disabled",
+            raw_error=refusal_reason or "Execution is disabled by security policy",
+        )
+    mode = effective_mode
 
     # ── Disabled Mode ────────────────────────────────────────────────────────
     if mode == ExecutionMode.DISABLED:
@@ -110,13 +143,20 @@ def run_tests(
                 ),
             )
 
+        # Locate spectrail_plugin.py directory (Fix F4)
+        plugin_dir = get_plugin_dir()
+
         # Execute on host in an isolated environment without host secrets
         clean_env = {
             "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
             "SPECTRAIL_RESULTS_PATH": str(results_file),
-            # Do NOT include PYTHONPATH with project directories - only the plugin is needed
-            # The plugin is installed in the runner image / via pip in trusted mode
+            "PYTHONDONTWRITEBYTECODE": "1",
         }
+        if plugin_dir:
+            clean_env["PYTHONPATH"] = str(plugin_dir)
+
+        # Assert no host secrets reach child environment
+        assert not any(k.startswith("NEBIUS_") for k in clean_env), "Secrets leaked to runner environment!"
 
         # Fixed pytest command
         cmd = [
@@ -133,22 +173,34 @@ def run_tests(
             str(repo_dir),
         ]
 
+        popen_kwargs: dict[str, Any] = {
+            "cwd": str(repo_dir),
+            "env": clean_env,
+            "stdout": subprocess.PIPE,
+            "stderr": subprocess.PIPE,
+        }
+        if hasattr(os, "setsid"):
+            popen_kwargs["start_new_session"] = True
+
         try:
-            subprocess.run(
-                cmd,
-                cwd=str(repo_dir),
-                env=clean_env,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                timeout=limits.test_timeout_seconds,
-            )
-        except subprocess.TimeoutExpired:
-            return TestResults(
-                executed=True,
-                exec_mode="trusted_only",
-                errors=1,
-                raw_error=f"Test suite timed out after {limits.test_timeout_seconds} seconds",
-            )
+            proc = subprocess.Popen(cmd, **popen_kwargs)
+            try:
+                proc.communicate(timeout=limits.test_timeout_seconds)
+            except subprocess.TimeoutExpired:
+                if hasattr(os, "killpg"):
+                    try:
+                        os.killpg(proc.pid, signal.SIGKILL)
+                    except OSError:
+                        pass
+                else:
+                    proc.kill()
+                proc.communicate()
+                return TestResults(
+                    executed=True,
+                    exec_mode="trusted_only",
+                    errors=1,
+                    raw_error=f"Test suite timed out after {limits.test_timeout_seconds} seconds",
+                )
         except Exception as exc:
             return TestResults(
                 executed=False,
@@ -212,8 +264,12 @@ def run_tests(
                 raw_error="Docker daemon did not respond in time",
             )
 
-        # Fixed container command with strict confinement
-        # Note: The runner image has a 15s pytest timeout; we add a small buffer
+        # Fixed container command with strict confinement.
+        # Note on Docker-outside-of-Docker / sibling containers:
+        # In containerized deployments (Option C), mounting host paths requires
+        # volume mounts referencing the Docker host's path space, or using an isolated
+        # execution worker service (see docs/FUTURE_EXECUTION_ARCHITECTURE.md).
+        # We bind mount out_dir at /out:rw so results.json persists to the host.
         container_timeout = int(limits.test_timeout_seconds) + 10
         docker_cmd = [
             docker_bin,
@@ -229,7 +285,7 @@ def run_tests(
             "--user", "10001",
             "--tmpfs", "/work:rw,size=64m,uid=10001,gid=10001",
             "--tmpfs", "/tmp:rw,size=16m,uid=10001,gid=10001",
-            "--tmpfs", "/out:rw,size=16m,uid=10001,gid=10001",
+            "-v", f"{out_dir}:/out:rw",
             "-v", f"{repo_dir}:/src:ro",
             "spectrail-runner:py312",
         ]

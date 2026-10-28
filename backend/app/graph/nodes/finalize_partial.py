@@ -21,10 +21,14 @@ import logging
 from pathlib import Path
 from typing import Any
 
+from backend.app.graph.nodes.build_report import build_ai_usage_summary
 from backend.app.schemas import (
+    AIUsageSummary,
     Condition,
     ConditionStatus,
     ConditionVerification,
+    ExecutionSummary,
+    JobSource,
     Requirement,
     ReasonCode,
     Report,
@@ -158,11 +162,28 @@ def node_finalize_partial(state: dict[str, Any]) -> dict[str, Any]:
             cid: cs.all_candidate_ids for cid, cs in candidate_sets.items()
         }
 
+        job_source = state.get("job_source", JobSource.BUNDLED_EXAMPLE)
+        job_source_str = job_source.value if hasattr(job_source, "value") else str(job_source)
+        uploaded_code_executed = bool(test_results.executed and job_source == JobSource.USER_UPLOAD)
+        execution_summary = ExecutionSummary(
+            mode=test_results.exec_mode or exec_mode_str,
+            source=job_source_str,
+            uploaded_code_executed=uploaded_code_executed,
+            reason=test_results.raw_error if not test_results.executed else None,
+        )
+
+        ai_usage = build_ai_usage_summary(state, state.get("budget"), trace_events)
+
         limitations = [
             f"PARTIAL REPORT: Pipeline error occurred in stage '{failed_stage}'.",
             "Results reflect only evidence collected before the failure.",
-            f"Execution mode: {exec_mode_str}.",
+            f"Execution mode: {test_results.exec_mode or exec_mode_str}.",
         ]
+        if not test_results.executed:
+            limitations.append("Uploaded code and tests were not executed.")
+        if ai_usage.fallback_used:
+            reasons_str = f" ({'; '.join(ai_usage.fallback_reasons)})" if ai_usage.fallback_reasons else ""
+            limitations.append(f"AI extraction fell back to parser{reasons_str}.")
         for err in errors_so_far[:3]:
             limitations.append(f"Error: {err.get('error', 'unknown')[:120]}")
 
@@ -178,6 +199,8 @@ def node_finalize_partial(state: dict[str, Any]) -> dict[str, Any]:
             validated_links=validated_links,
             rejected_claims=rejected_claims,
             limitations=limitations,
+            execution=execution_summary,
+            ai_usage=ai_usage,
         )
 
         # Persist partial report

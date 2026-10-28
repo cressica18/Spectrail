@@ -19,6 +19,33 @@ from backend.app.limits import JobLimits, DEFAULT_LIMITS
 # Enums
 # ---------------------------------------------------------------------------
 
+class JobSource(str, Enum):
+    BUNDLED_EXAMPLE = "bundled_example"
+    USER_UPLOAD = "user_upload"
+
+
+class ExecutionSummary(BaseModel):
+    mode: str = "trusted_only"
+    source: str = "bundled_example"
+    uploaded_code_executed: bool = False
+    reason: str | None = None
+
+
+class AIUsageSummary(BaseModel):
+    llm_configured: bool = False
+    provider: str = "Nebius Token Factory"
+    model_id: str | None = None
+    live_calls: int = 0
+    cache_hits: int = 0
+    tokens_in: int = 0
+    tokens_out: int = 0
+    extraction_source: str = "parser_fallback"  # "llm_live" | "llm_cache" | "parser_fallback"
+    fallback_used: bool = False
+    fallback_reasons: list[str] = Field(default_factory=list)
+    investigation_enabled: bool = False
+    investigation_iterations: int = 0
+
+
 class EvidenceKind(str, Enum):
     SYMBOL = "symbol"
     TEST = "test"
@@ -235,6 +262,8 @@ class Report(BaseModel):
     investigation_requests_accepted: int = Field(default=0, description="Investigation requests accepted and fulfilled")
     investigation_requests_duplicate: int = Field(default=0, description="Investigation requests rejected as duplicates")
     investigation_requests_invalid: int = Field(default=0, description="Investigation requests rejected as invalid")
+    execution: ExecutionSummary = Field(default_factory=ExecutionSummary, description="Execution policy and runtime execution metadata")
+    ai_usage: AIUsageSummary = Field(default_factory=AIUsageSummary, description="Honest AI usage and token metrics")
 
 
 class JobStatusResponse(BaseModel):
@@ -257,3 +286,8 @@ class ConfigResponse(BaseModel):
     model_id: str | None = None
     base_url: str | None = None
     version: str = "0.2.0"
+    llm_configured: bool = False
+    analysis_only: bool = False
+    example_executes_tests: bool = True
+    deployment_profile: str = "development"
+    upload_code_required: bool = False  # True when SPECTRAIL_UPLOAD_CODE is configured

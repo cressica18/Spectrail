@@ -34,6 +34,11 @@ describe('LandingPage', () => {
       model_id: 'test-model',
       base_url: 'https://api.tokenfactory.nebius.com/v1/',
       version: '0.2.0',
+      llm_configured: false,
+      analysis_only: false,
+      example_executes_tests: true,
+      deployment_profile: 'development',
+      upload_code_required: false,
     })
   })
 

@@ -372,10 +372,68 @@ export function ResultsPage({ jobId, onReset }: Props) {
             <span>·</span>
             <span>Created: {formatDate(report.created_at)}</span>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="tag-mono">Sandbox: {report.exec_mode}</span>
+          <div className="flex items-center gap-2 flex-wrap">
+            {(!report.test_results?.executed || report.execution?.uploaded_code_executed === false) ? (
+              <span className="tag-mono border-amber-500/40 text-amber-400 bg-amber-950/20">
+                Analysis-only: uploaded code was not executed
+              </span>
+            ) : (
+              <span className="tag-mono border-emerald-500/40 text-emerald-400 bg-emerald-950/20">
+                tests executed (bundled trusted example)
+              </span>
+            )}
+            <span className="tag-mono">Mode: {report.exec_mode}</span>
           </div>
         </div>
+
+        {/* Analysis-only notice callout for uploads without execution */}
+        {(!report.test_results?.executed || report.execution?.uploaded_code_executed === false) && (
+          <div className="bg-amber-950/15 border border-amber-500/30 rounded-lg p-3.5 flex items-start gap-3 text-xs font-mono text-amber-300">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" className="flex-shrink-0 text-amber-400 mt-0.5" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="1.5" />
+              <path d="M12 8v4m0 4h.01" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            </svg>
+            <div>
+              <p className="font-semibold text-amber-200">Analysis-only Mode (Hosted Demo)</p>
+              <p className="text-amber-300/90 mt-0.5 leading-relaxed">
+                Uploaded code and tests were not executed in this hosted demo. Requirements that require runtime test verification remain Unverified.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* Compact AI-Usage Telemetry Strip */}
+        {report.ai_usage && (
+          <div className="bg-surface-panel border border-line rounded-lg p-3 flex items-center justify-between flex-wrap gap-3 text-xs font-mono">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-text-muted">Model:</span>
+              <span className="text-accent font-semibold">{report.ai_usage.model_id ?? 'NVIDIA Nemotron'}</span>
+              <span className="text-text-muted">via Nebius</span>
+              <span className="text-line-bright">|</span>
+              <span className="text-text-muted">Extraction:</span>
+              <span className={report.ai_usage.fallback_used ? 'text-amber-400 font-semibold' : 'text-emerald-400 font-semibold'}>
+                {report.ai_usage.extraction_source === 'llm_live'
+                  ? 'Live Inference'
+                  : report.ai_usage.extraction_source === 'llm_cache'
+                  ? 'Cached Inference'
+                  : 'Parser Fallback'}
+              </span>
+            </div>
+            <div className="flex items-center gap-3 flex-wrap text-[11px]">
+              <span>Live Calls: <strong className="text-text">{report.ai_usage.live_calls}</strong></span>
+              <span>Cache Hits: <strong className="text-text">{report.ai_usage.cache_hits}</strong></span>
+              <span>Tokens In: <strong className="text-text">{report.ai_usage.tokens_in.toLocaleString()}</strong></span>
+              <span>Tokens Out: <strong className="text-text">{report.ai_usage.tokens_out.toLocaleString()}</strong></span>
+              <span className={`px-2 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider ${
+                report.ai_usage.fallback_used
+                  ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+                  : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+              }`}>
+                {report.ai_usage.fallback_used ? 'Fallback Used' : 'AI Verified'}
+              </span>
+            </div>
+          </div>
+        )}
 
         {/* 1. Overall Outcome Banner (Forensic Summary Hero) */}
         <div

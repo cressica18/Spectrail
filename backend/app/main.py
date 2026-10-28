@@ -67,17 +67,12 @@ def _validate_startup_config() -> None:
     errors: list[str] = []
     warnings: list[str] = []
 
-    # Detect production mode: any of these indicate production intent
+    # Explicit production mode (fixes F9: setting SPECTRAIL_UPLOAD_CODE no longer silently enables strict production exit)
     # Check both env vars and Docker secrets
     upload_code = _get_env_or_secret("SPECTRAIL_UPLOAD_CODE", "upload_code")
     admin_secret = _get_env_or_secret("SPECTRAIL_ADMIN_SECRET", "admin_secret")
     cors_origins = _get_env_or_secret("SPECTRAIL_CORS_ORIGINS", "")
-    is_production = (
-        os.environ.get("SPECTRAIL_PRODUCTION", "").lower() in ("1", "true", "yes")
-        or upload_code != ""
-        or admin_secret != ""
-        or cors_origins not in ("", "*")
-    )
+    is_production = os.environ.get("SPECTRAIL_PRODUCTION", "").lower() in ("1", "true", "yes")
 
     # Check critical secrets
     nebius_key = _get_env_or_secret("NEBIUS_API_KEY", "nebius_api_key")

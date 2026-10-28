@@ -1,0 +1,28 @@
+# Secrets - never include in images
+.env*
+!.env.example
+
+# Version control & virtual environments
+.git
+.venv
+venv/
+env/
+
+# Node dependencies & local frontend build
+node_modules
+frontend/dist
+dist/
+build/
+
+# Job data & runtime caches
+data/
+backend/data/
+eval/results/
+!eval/results/latest.json
+.pytest_cache
+__pycache__
+*.egg-info
+.docker_out
+*.pyc
+*.pyo
+.DS_Store

@@ -25,7 +25,7 @@ from typing import Any
 
 from backend.app.sandbox.runner import run_tests
 from backend.app.sandbox.modes import ExecutionMode, get_configured_exec_mode
-from backend.app.schemas import TestResults
+from backend.app.schemas import JobSource, TestResults
 
 logger = logging.getLogger(__name__)
 
@@ -34,7 +34,7 @@ def node_run_tests(state: dict[str, Any]) -> dict[str, Any]:
     """
     Node 3b: Run test suite in sandbox (parallel with extract_requirements).
 
-    Reads:  repo_dir, job_dir, exec_mode, limits
+    Reads:  repo_dir, job_dir, exec_mode, limits, job_source
     Writes: test_results, trace_events (appended), errors (on failure)
     """
     stage = "run_tests"
@@ -52,6 +52,7 @@ def node_run_tests(state: dict[str, Any]) -> dict[str, Any]:
         out_dir = job_dir / "out"
         exec_mode: ExecutionMode = state.get("exec_mode") or get_configured_exec_mode()
         limits = state.get("limits")
+        job_source: JobSource = state.get("job_source", JobSource.BUNDLED_EXAMPLE)
 
         if not repo_dir:
             raise ValueError("repo_dir is not set — ingest must complete first")
@@ -62,6 +63,7 @@ def node_run_tests(state: dict[str, Any]) -> dict[str, Any]:
             mode=exec_mode,
             trusted_hashes=state.get("trusted_hashes"),
             limits=limits,
+            job_source=job_source,
         )
 
         logger.info(

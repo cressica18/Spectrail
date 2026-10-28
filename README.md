@@ -1,13 +1,15 @@
 # SpecTrail — Evidence-Seeking Requirements Verification Platform
 
-[![Python Tests](https://img.shields.io/badge/backend%20tests-252%20passed-brightgreen)](https://github.com/cressica18/Spectrail)
-[![Frontend Tests](https://img.shields.io/badge/frontend%20tests-59%20passed-blue)](https://github.com/cressica18/Spectrail)
+[![Python Tests](https://img.shields.io/badge/backend%20tests-285%20passed-brightgreen)](https://github.com/cressica18/Spectrail)
+[![Frontend Tests](https://img.shields.io/badge/frontend%20tests-61%20passed-blue)](https://github.com/cressica18/Spectrail)
 [![Benchmark Accuracy](https://img.shields.io/badge/benchmark%20accuracy-100%25-green)](https://github.com/cressica18/Spectrail)
 [![False Verified](https://img.shields.io/badge/false%20verified-0%20(0.00%25)-brightgreen)](https://github.com/cressica18/Spectrail)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
 > **Nebius × NVIDIA Global AI Hackathon Entry**  
 > SpecTrail deterministically verifies written software requirements against source code and test executions. It reports **Verified**, **Failed**, or **Unverified** based on verified AST assertions and test runner proof — never on model claims or hallucinations.
+>
+> **Execution Security Model**: In the public hosted demo (`SPECTRAIL_DEPLOYMENT_PROFILE=hosted_demo`), **uploaded code is analyzed statically only and never executed** (`analysis_only: true`). Sandboxed test execution is strictly restricted to the pre-bundled, trusted `orders_api` demonstration repository. Self-hosted single-tenant environments can enable Option C isolated container runners.
 
 ---
 
@@ -101,10 +103,14 @@ SpecTrail coordinates execution via a state-machine pipeline implemented in **La
 SpecTrail integrates with Nebius Token Factory using standard OpenAI-compatible API endpoints:
 - **Base URL**: `https://api.tokenfactory.nebius.com/v1/`
 - **Model ID**: `nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B`
-- **Roles in SpecTrail** (exactly two LLM call sites):
+- **License**: Released under the [NVIDIA Open Model License Agreement](https://developer.download.nvidia.com/licenses/nvidia-open-model-license-agreement-june-2024.pdf).
+- **Nebius Token Factory Pricing**: $0.06 per 1M input tokens, $0.24 per 1M output tokens. A typical verification run consumes ~3,000–5,000 input tokens and ~1,000 output tokens ($0.0004–$0.0006 per run).
+- **Roles in SpecTrail** (exactly two bounded LLM call sites):
   1. **Requirement Extraction (`extract_requirements`)**: Transforms natural language requirements into structured acceptance conditions (`Condition(id, description, source_phrase)`). **Triggered for custom spec uploads only.** The bundled `orders_api` example ships with pre-extracted requirements and skips this call.
   2. **Investigation Proposals (`investigate`)**: When conditions remain unresolved after initial BM25 retrieval, proposes focused search queries or symbol lookups from a strict allowlist of 4 backend-owned action types. Max 2 iterations, max 5 requests per iteration — enforced in backend code, not merely described in prompts.
 - **Fail-Safe Design**: If credentials are unset or the LLM call fails, the pipeline falls back to deterministic markdown requirement parsing and reports `UNV_PIPELINE_ERROR` without halting.
+- **Deterministic Semantics**: The model never decides or influences verification statuses (`Verified`, `Failed`, `Unverified`). Final statuses are computed strictly by deterministic Python AST assertion matching and test runner outcomes.
+- **Intentional Defect in Bundled Example (`orders_api`)**: In `examples/orders_api/app.py`, the order shipment route intentionally omits the payment verification check, allowing unpaid orders to ship. The covering test `test_ship_unpaid_order_fails` asserts `response.status_code == 400`, but gets `200`. SpecTrail correctly and deterministically marks **REQ-002 as `Failed`** with verifiable AST assertion proof, demonstrating that SpecTrail reliably catches real implementation defects.
 - **Verified in Smoke Test**: `scripts/check_nebius.py` confirmed auth, model discovery (29 models), and a 50-token completion at 3.93s latency. See `docs/NEBIUS_NOTES.md`.
 
 ---
@@ -167,13 +173,13 @@ Open [http://localhost:5173](http://localhost:5173) in your browser.
 
 ## 6. Running Tests & Benchmarks
 
-### 1. Backend Pytest Suite (252 Tests)
+### 1. Backend Pytest Suite (285 Tests)
 ```bash
 # Uses pytest.ini testpaths = backend/tests (avoids scanning job data/)
 .venv/bin/python -m pytest -q
 ```
 
-### 2. Frontend Vitest Suite (59 Tests across 9 Files)
+### 2. Frontend Vitest Suite (61 Tests across 9 Files)
 ```bash
 cd frontend
 npm run test
@@ -188,11 +194,12 @@ Runs the complete 8-case golden evaluation dataset without incurring live API to
 .venv/bin/python -m eval.run --mode mock --case all
 ```
 
-### 4. Bounded Nebius API Smoke Test
-Runs a safe, 2-request bounded test verifying authentication, model discovery, and 50-token response:
+### 4. Bounded Nebius API Smoke Test (Owner Only)
+A bounded, 2-request test verifying authentication, model discovery, and 50-token response against live Nebius Token Factory:
 ```bash
 .venv/bin/python scripts/check_nebius.py
 ```
+*Note: To run the end-to-end live smoke test verifying live AI usage telemetry, execute `python scripts/smoke_live.py --confirm-live` (requires `NEBIUS_API_KEY`).*
 
 ---
 
@@ -211,6 +218,8 @@ Measured against the 8 golden benchmark cases (G01–G08, 36 requirements, 45 ac
 | **Retrieval Recall@8** | **0.9821** | High recall |
 | **Evidence Linking F1** | **0.9886** | High precision |
 
+> **Evaluation Honesty Note**: The 100% accuracy score reflects evaluation against the deterministic test fixture harness in mock mode, validating the pipeline's AST matching, quote verification, and status engine logic. It does **not** represent live model inference accuracy in open-domain requirements extraction. Live model runs are subject to LLM variance, guarded by SpecTrail's deterministic quote verification filters.
+
 For full mathematical definitions and case breakdown, see [docs/EVALUATION.md](docs/EVALUATION.md).
 
 ---
@@ -218,24 +227,36 @@ For full mathematical definitions and case breakdown, see [docs/EVALUATION.md](d
 ## 8. Sandbox & Security Design
 
 SpecTrail enforces strict multi-layered security controls:
-1. **Archive Ingestion Bounds**: Max 5 MB compressed, max 15 MB uncompressed, max 300 files, max 256 KB per file, max 10 directory levels. Rejects symlinks and path traversal attempts (`..`).
-2. **Sandbox Isolation**:
-   - `docker` mode: Runs tests with `--network none`, `--read-only`, `--cap-drop ALL`, `--security-opt no-new-privileges`, `--memory 512m`, `--cpus 1`, `--user 10001`.
-   - `trusted_only` mode: Safely isolates process execution for verified repositories when Docker is unavailable.
-3. **Trace & Error Sanitization**: File paths outside repository root, raw exception tracebacks, and API keys are redacted before surfacing to the frontend.
+1. **Archive Ingestion Bounds**: Max 5 MB compressed, max 15 MB uncompressed, max 300 files, max 256 KB per file, max 10 directory levels. Rejects symlinks, absolute paths, case collisions, and path traversal attempts (`..`).
+2. **Execution Security Boundary**:
+   - **Public Hosted Demo (`hosted_demo`)**: Analysis-only for uploaded repositories. User-submitted code and tests are strictly parsed for AST structure and never executed. Sandboxed test execution is permitted only on the bundled, trusted `orders_api` repository.
+   - **Self-Hosted Docker Mode (`docker`)**: Runs tests with `--network none`, `--read-only`, `--cap-drop ALL`, `--security-opt no-new-privileges`, `--memory 512m`, `--cpus 1`, `--user 10001`.
+   - **`trusted_only` Mode**: Isolates process execution for verified repositories when Docker is unavailable.
+3. **Trace & Error Sanitization**: File paths outside repository root, raw exception tracebacks, API keys, and sensitive authorization tokens are redacted before surfacing to the frontend or writing to disk.
 4. **Secret Hygiene**: `.env` is ignored by Git. Pre-commit secret scanning checks prevent credential leakage.
 
 For detailed limitations and security boundaries, see [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
 
 ---
 
-## 9. Production Deployment
+## 9. Deployment Options
 
-SpecTrail is ready for single-VM production deployment behind Caddy with automatic HTTPS and systemd process management:
+SpecTrail supports two deployment architectures:
+
+### Option 1: Render Cloud Deployment (Recommended for Hackathon Demo)
+Configured via `render.yaml` for containerized PaaS deployment:
+- **Service Type**: Web Service (Docker runtime)
+- **Recommended Plan**: Starter ($7/month, 512 MB RAM, 0.5 CPU, always-on, zero cold starts) or Free ($0/month, spins down after 15 min idle)
+- **Health Check**: `/api/health`
+- **Configuration**: Set `SPECTRAIL_DEPLOYMENT_PROFILE=hosted_demo`, `SPECTRAIL_EXEC_MODE=trusted_only`, and upload/admin secrets in Render Dashboard.
+- **Guide**: See [deploy/README.md](deploy/README.md) for step-by-step instructions.
+
+### Option 2: Self-Hosted Linux Virtual Machine (Option C / VPS)
+For single-VM deployment behind Caddy with automatic HTTPS and systemd process management:
 - Systemd service unit: [deploy/systemd/spectrail.service](deploy/systemd/spectrail.service)
 - Caddy reverse-proxy: [deploy/Caddyfile](deploy/Caddyfile)
 - Production environment template: [deploy/env.production.example](deploy/env.production.example)
-- Step-by-step deployment guide: [deploy/README.md](deploy/README.md)
+- Architecture roadmap: [docs/FUTURE_EXECUTION_ARCHITECTURE.md](docs/FUTURE_EXECUTION_ARCHITECTURE.md)
 
 ---
 
@@ -305,7 +326,7 @@ This project was built for the **Nebius × NVIDIA Global AI Hackathon** and uses
 | **LangGraph** | Bounded agentic investigation loop (`retrieve → link → validate → assess sufficiency → investigate → repeat within limits → compute status → report`). Max 2 iterations, 5 requests per iteration, all backend-validated and deduplicated. | Implemented and unit-tested (`backend/tests/test_graph_p9.py`). |
 | **Docker** | Sandboxed pytest execution (`--network none`, `--read-only`, non-root user) for isolated test runs. | Available locally; `trusted_only` fallback when Docker is unavailable. |
 | **rank-bm25** | Lexical candidate retrieval over the AST index (tests and symbols), combined with structural test→symbol links. | Implemented and tested. |
-| **React + TypeScript + Vite** | Frontend dashboard, evidence drawer, trace viewer, and results page served by the FastAPI backend. | Implemented; build, lint, and 59 tests pass. |
+| **React + TypeScript + Vite** | Frontend dashboard, evidence drawer, trace viewer, and results page served by the FastAPI backend. | Implemented; build, lint, and 61 tests pass. |
 
 **Honest notes on model usage:**
 - The LLM never sets or overrides a verification status. Final `Verified` / `Failed` / `Unverified` statuses are computed by a deterministic Python status engine from validated AST assertion quotes and real test outcomes.

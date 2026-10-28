@@ -28,6 +28,7 @@ from backend.app.limits import JobLimits, DEFAULT_LIMITS
 from backend.app.sandbox.modes import ExecutionMode
 from backend.app.schemas import (
     CandidateSet,
+    JobSource,
     RejectedClaim,
     Report,
     Requirement,
@@ -66,6 +67,7 @@ class GraphState(TypedDict, total=False):
     # --- Job identity and configuration ---
     job_id: str
     job_dir: Path                       # Base directory for all on-disk job artefacts
+    job_source: JobSource               # Server-determined source (bundled example vs upload)
     exec_mode: ExecutionMode
     limits: JobLimits
     max_investigations: int             # 0 = baseline (no investigation loop)

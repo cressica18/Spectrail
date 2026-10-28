@@ -20,6 +20,7 @@ from __future__ import annotations
 import datetime
 import logging
 from pathlib import Path
+import shutil
 from typing import Any
 
 from backend.app.ingest.extractor import safe_extract_zip
@@ -64,7 +65,15 @@ def node_ingest(state: dict[str, Any]) -> dict[str, Any]:
                 "repo_dir": str(repo_dir),
             })
         else:
-            logger.info("Using pre-existing repo_dir: %s", repo_dir)
+            pristine_dir = job_dir / "repo"
+            if not pristine_dir.exists():
+                shutil.copytree(
+                    repo_dir,
+                    pristine_dir,
+                    ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".pytest_cache", ".DS_Store"),
+                )
+            repo_dir = pristine_dir
+            logger.info("Using pristine copy of repo_dir at: %s", repo_dir)
             trace_events.append({
                 "ts": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="milliseconds"),
                 "type": "repo_dir_override",

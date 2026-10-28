@@ -1,4 +1,6 @@
 # Caddyfile — Production reverse proxy for SpecTrail with automatic HTTPS
+# NOTE: For self-hosted VPS / dedicated VM deployments only.
+# Not needed on PaaS platforms like Render which terminate TLS and proxy traffic automatically.
 # Replace example.com with your domain or dynamic DNS name.
 
 {$SPECTRAIL_DOMAIN:localhost} {

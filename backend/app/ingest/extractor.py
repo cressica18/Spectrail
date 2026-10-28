@@ -27,18 +27,14 @@ def canonical_tree_hash(root_dir: Path) -> str:
     """Compute a deterministic, canonical SHA-256 tree hash of a directory.
 
     Files are sorted lexicographically by relative POSIX path.
-    Ignored patterns: __pycache__, .pytest_cache, .git, .DS_Store, *.pyc.
+    All regular files (including hidden, cache, and metadata files) are hashed
+    so any file addition or modification alters the hash.
     """
     hasher = hashlib.sha256()
-    ignored_parts = {"__pycache__", ".pytest_cache", ".git", ".DS_Store", ".venv"}
 
     all_files: list[tuple[str, Path]] = []
-    for dirpath, dirnames, filenames in os.walk(root_dir):
-        # Exclude ignored directories in-place
-        dirnames[:] = [d for d in dirnames if d not in ignored_parts and not d.endswith(".egg-info")]
+    for dirpath, _, filenames in os.walk(root_dir):
         for fn in filenames:
-            if fn in ignored_parts or fn.endswith(".pyc"):
-                continue
             full_path = Path(dirpath) / fn
             if full_path.is_file():
                 rel_path = full_path.relative_to(root_dir).as_posix()
@@ -103,6 +99,7 @@ def safe_extract_zip(
     total_uncompressed = 0
     extracted_rel_paths: list[str] = []
     seen_paths: set[str] = set()
+    seen_paths_lower: set[str] = set()  # For case-collision detection
 
     for info in infolist:
         orig_name = info.filename
@@ -117,6 +114,14 @@ def safe_extract_zip(
 
         # Normalize relative path
         norm_path = Path(orig_name.replace("\\", "/"))
+
+        # Reject cache, metadata, and compiled bytecode entries
+        for part in norm_path.parts:
+            if part in {"__pycache__", ".pytest_cache", ".git", ".venv"} or part.endswith(".egg-info"):
+                raise ExtractionError(f"Prohibited cache or metadata entry in archive: {orig_name}")
+        if norm_path.suffix.lower() in {".pyc", ".pyo", ".pyd"}:
+            raise ExtractionError(f"Prohibited compiled bytecode file in archive: {orig_name}")
+
         depth = len(norm_path.parts)
         if depth > limits.max_nesting_depth:
             raise ExtractionError(
@@ -138,6 +143,16 @@ def safe_extract_zip(
         if posix_rel in seen_paths:
             raise ExtractionError(f"Duplicate file entry in archive: {orig_name}")
         seen_paths.add(posix_rel)
+
+        # Case-collision detection: two entries that differ only in case are
+        # indistinguishable on case-insensitive filesystems (macOS HFS+, Windows NTFS).
+        posix_rel_lower = posix_rel.lower()
+        if posix_rel_lower in seen_paths_lower:
+            raise ExtractionError(
+                f"Case-collision file entry in archive: '{orig_name}' collides with an existing entry on case-insensitive filesystems"
+            )
+        seen_paths_lower.add(posix_rel_lower)
+
 
         # Single file size check from header as preliminary filter
         if info.file_size > limits.max_file_size_bytes:

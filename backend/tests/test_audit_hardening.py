@@ -590,8 +590,8 @@ def test_production_mode_fails_on_missing_secrets(monkeypatch):
     """Production mode exits on missing critical secrets."""
     from backend.app.main import _validate_startup_config
 
-    # Simulate production by setting upload code
-    monkeypatch.setenv("SPECTRAIL_UPLOAD_CODE", "test-code")
+    # Explicit production mode
+    monkeypatch.setenv("SPECTRAIL_PRODUCTION", "1")
     monkeypatch.delenv("NEBIUS_API_KEY", raising=False)
     monkeypatch.delenv("NEBIUS_MODEL_ID", raising=False)
     monkeypatch.delenv("SPECTRAIL_ADMIN_SECRET", raising=False)
@@ -601,6 +601,22 @@ def test_production_mode_fails_on_missing_secrets(monkeypatch):
     with pytest.raises(SystemExit) as exc_info:
         _validate_startup_config()
     assert exc_info.value.code == 1
+
+
+def test_upload_code_without_production_does_not_exit(monkeypatch, caplog):
+    """Setting SPECTRAIL_UPLOAD_CODE alone does not trigger production exit (F9)."""
+    import logging
+    from backend.app.main import _validate_startup_config
+
+    monkeypatch.setenv("SPECTRAIL_UPLOAD_CODE", "test-code")
+    monkeypatch.delenv("SPECTRAIL_PRODUCTION", raising=False)
+    monkeypatch.delenv("NEBIUS_API_KEY", raising=False)
+    monkeypatch.delenv("NEBIUS_MODEL_ID", raising=False)
+    monkeypatch.delenv("SPECTRAIL_ADMIN_SECRET", raising=False)
+
+    # Should not raise SystemExit
+    with caplog.at_level(logging.WARNING):
+        _validate_startup_config()
 
 
 def test_development_mode_allows_missing_secrets(monkeypatch, caplog):

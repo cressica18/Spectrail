@@ -10,7 +10,7 @@
  */
 
 import { useCallback, useEffect, useState } from 'react'
-import { createExampleJob, createJob, getConfig } from '../api/client'
+import { createExampleJob, createJob, getConfig, setUploadCode, getUploadCode } from '../api/client'
 import { FileUploadZone } from '../components/ui/FileUploadZone'
 import { EvidenceFlowVisualization } from '../components/EvidenceFlowVisualization'
 import type { ApiError, ConfigResponse } from '../types/api'
@@ -68,10 +68,18 @@ export function LandingPage({ onJobCreated, onPrivacyPolicy, initialError }: Pro
   const [uploadPct, setUploadPct] = useState(0)
   const [exampleLoading, setExampleLoading] = useState(false)
   const [config, setConfig] = useState<ConfigResponse | null>(null)
+  // Upload code: shown only when server requires it (upload_code_required: true)
+  const [uploadCode, setUploadCodeState] = useState<string>(() => getUploadCode())
 
   useEffect(() => {
     getConfig().then(setConfig).catch(() => {})
   }, [])
+
+  // Sync upload code to sessionStorage whenever it changes
+  const handleUploadCodeChange = (code: string) => {
+    setUploadCodeState(code)
+    setUploadCode(code)
+  }
 
   const maxZip = config?.limits.max_upload_size_bytes ?? DEFAULT_MAX_ZIP
   const maxReq = config?.limits.max_requirements_size_bytes ?? DEFAULT_MAX_REQ
@@ -157,7 +165,7 @@ export function LandingPage({ onJobCreated, onPrivacyPolicy, initialError }: Pro
           <div className="flex items-center gap-4 text-xs font-mono">
             <span className="hidden md:flex items-center gap-1.5 text-text-muted">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-              <span>Sandbox Ready</span>
+              <span>Analysis Ready</span>
             </span>
             <button
               onClick={onPrivacyPolicy}
@@ -341,6 +349,30 @@ export function LandingPage({ onJobCreated, onPrivacyPolicy, initialError }: Pro
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-6" noValidate aria-label="Submit project for verification">
+            {/* Upload code input — only shown when server requires it */}
+            {config?.upload_code_required && (
+              <div className="bg-surface-panel border border-amber-500/30 rounded-lg p-4 space-y-2">
+                <label
+                  htmlFor="upload-code-input"
+                  className="block text-xs font-mono font-semibold text-amber-400 uppercase tracking-wide"
+                >
+                  Access Code Required
+                </label>
+                <p className="text-xs text-text-muted">
+                  This demo requires an access code to submit jobs. Enter the code you received.
+                </p>
+                <input
+                  id="upload-code-input"
+                  type="password"
+                  autoComplete="off"
+                  placeholder="Enter access code…"
+                  value={uploadCode}
+                  onChange={(e) => handleUploadCodeChange(e.target.value)}
+                  className="w-full bg-surface border border-line rounded px-3 py-2 text-sm font-mono text-text placeholder-text-muted focus:outline-none focus:border-amber-400 transition-colors"
+                />
+              </div>
+            )}
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               <FileUploadZone
                 id="requirements-upload"
@@ -371,7 +403,7 @@ export function LandingPage({ onJobCreated, onPrivacyPolicy, initialError }: Pro
             {uploading && (
               <div className="bg-surface-panel border border-line rounded-lg p-4 space-y-2" aria-live="polite" aria-label={`Uploading: ${uploadPct}%`}>
                 <div className="flex justify-between text-xs font-mono">
-                  <span className="text-text font-medium">Streaming payload to sandbox…</span>
+                  <span className="text-text font-medium">Streaming payload for verification…</span>
                   <span className="text-accent">{uploadPct}%</span>
                 </div>
                 <div className="progress-track h-2">
@@ -391,8 +423,8 @@ export function LandingPage({ onJobCreated, onPrivacyPolicy, initialError }: Pro
             {/* Action Bar */}
             <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-2">
               <div className="text-[11px] font-mono text-text-muted leading-relaxed">
-                <span>Sandbox constraints: </span>
-                <span className="text-text-dim">5 MB archive · 300 files · 10 depth levels · read-only root</span>
+                <span>Ingestion limits: </span>
+                <span className="text-text-dim">5 MB archive · 300 files · 10 depth levels · analysis-only</span>
               </div>
 
               <button
@@ -421,7 +453,7 @@ export function LandingPage({ onJobCreated, onPrivacyPolicy, initialError }: Pro
               Privacy Policy
             </button>
             <span>·</span>
-            <span>Local & Sandbox Isolation</span>
+            <span>Deterministic Analysis</span>
           </div>
         </footer>
       </div>

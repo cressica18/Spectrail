@@ -55,7 +55,6 @@ def get_configured_exec_mode() -> ExecutionMode:
     elif raw == "disabled":
         return ExecutionMode.DISABLED
 
-    # Default auto-selection
-    if is_docker_available():
-        return ExecutionMode.DOCKER
+    # Default: fail closed to trusted_only (never auto-upgrade to docker)
     return ExecutionMode.TRUSTED_ONLY
+

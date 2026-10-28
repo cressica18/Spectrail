@@ -1,0 +1,61 @@
+# SpecTrail Render Infrastructure-as-Code Configuration
+# =======================================================
+# Single-container web service hosting pre-built React frontend and FastAPI backend.
+# Reference: https://render.com/docs/blueprint-spec
+
+services:
+  - type: web
+    name: spectrail
+    runtime: docker
+    dockerfilePath: ./Dockerfile.backend
+    # Plan choices:
+    # - "free": $0/mo, 512MB RAM, 0.1 CPU, spins down after 15 min idle (50s cold start).
+    # - "starter": $7/mo, 512MB RAM, 0.5 CPU, always-on (RECOMMENDED for hackathon judging).
+    plan: starter
+    region: oregon
+    healthCheckPath: /api/health
+    autoDeploy: false
+
+    envVars:
+      - key: PORT
+        value: "8000"
+      - key: SPECTRAIL_PRODUCTION
+        value: "1"
+      - key: SPECTRAIL_DEPLOYMENT_PROFILE
+        value: hosted_demo
+      - key: SPECTRAIL_EXEC_MODE
+        value: trusted_only
+      - key: SPECTRAIL_EXAMPLE_PUBLIC
+        value: "true"
+      - key: SPECTRAIL_MAX_CONCURRENT_JOBS
+        value: "2"
+      - key: SPECTRAIL_TRUSTED_PROXY_COUNT
+        value: "1"
+      - key: SPECTRAIL_MAX_INVESTIGATIONS
+        value: "2"
+      - key: SPECTRAIL_DEFAULT_INVESTIGATIONS
+        value: "1"
+      - key: SPECTRAIL_JOB_TTL_SECONDS
+        value: "3600"
+      - key: SPECTRAIL_UPLOAD_RATE_LIMIT
+        value: "10"
+      - key: SPECTRAIL_UPLOAD_RATE_WINDOW
+        value: "60"
+      - key: SPECTRAIL_DAILY_TOKENS_CAP
+        value: "500000"
+      - key: NEBIUS_BASE_URL
+        value: https://api.tokenfactory.nebius.com/v1/
+      - key: NEBIUS_MODEL_ID
+        value: nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B
+
+      # Sensitive secrets — set manually in Render Dashboard (sync: false)
+      - key: NEBIUS_API_KEY
+        sync: false
+      - key: SPECTRAIL_CORS_ORIGINS
+        sync: false
+      - key: SPECTRAIL_UPLOAD_CODE
+        sync: false
+      - key: SPECTRAIL_ADMIN_SECRET
+        sync: false
+      - key: SPECTRAIL_OWNERSHIP_HMAC_SECRET
+        sync: false
