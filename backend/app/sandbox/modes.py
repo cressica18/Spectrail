@@ -25,19 +25,9 @@ class ExecutionMode(str, Enum):
 
 def is_docker_available() -> bool:
     """Check if the docker binary exists and the daemon is reachable."""
-    docker_bin = shutil.which("docker")
-    if not docker_bin:
-        return False
-    try:
-        proc = subprocess.run(
-            [docker_bin, "info"],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            timeout=3.0,
-        )
-        return proc.returncode == 0
-    except (subprocess.SubprocessError, OSError):
-        return False
+    from backend.app.sandbox.runner import check_docker_availability
+    available, _, _ = check_docker_availability()
+    return available
 
 
 def get_configured_exec_mode() -> ExecutionMode:

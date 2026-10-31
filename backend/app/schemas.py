@@ -208,6 +208,11 @@ class TestResults(BaseModel):
     items: list[TestResultItem] = Field(default_factory=list)
     collection_errors: list[str] = Field(default_factory=list)
     raw_error: str | None = None
+    exit_code: int | None = Field(default=None, description="Exit code from test process or container")
+    stdout: str | None = Field(default=None, description="Captured stdout from test runner")
+    stderr: str | None = Field(default=None, description="Captured stderr from test runner")
+    duration: float | None = Field(default=None, description="Execution duration in seconds")
+    error_code: str | None = Field(default=None, description="Structured error category if execution failed")
 
 
 # ---------------------------------------------------------------------------
