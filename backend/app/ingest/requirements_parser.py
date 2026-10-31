@@ -7,7 +7,9 @@ Extracts structured requirements and acceptance conditions from markdown/text.
 
 from __future__ import annotations
 
+import io
 import re
+from typing import Union
 from backend.app.limits import DEFAULT_LIMITS
 from backend.app.schemas import Requirement, Condition
 
@@ -27,25 +29,89 @@ AMBIGUOUS_PATTERNS = [
 ]
 
 
+def extract_text_from_pdf(
+    pdf_bytes: bytes,
+    max_size_bytes: int = DEFAULT_LIMITS.max_requirements_size_bytes,
+) -> str:
+    """Extract plain text from PDF document bytes.
+
+    Safely decodes pages, preserves section structure, and enforces size limits.
+    """
+    if len(pdf_bytes) > max_size_bytes:
+        raise RequirementsParseError(
+            f"PDF requirements document exceeds maximum size: {len(pdf_bytes)} > {max_size_bytes} bytes"
+        )
+    if not pdf_bytes.startswith(b"%PDF"):
+        raise RequirementsParseError("File does not have valid PDF magic header")
+
+    try:
+        from pypdf import PdfReader
+        from pypdf.errors import PyPdfError
+    except ImportError:
+        raise RequirementsParseError("pypdf is required for PDF requirements ingestion")
+
+    try:
+        reader = PdfReader(io.BytesIO(pdf_bytes))
+        if reader.is_encrypted:
+            try:
+                reader.decrypt("")
+            except Exception:
+                raise RequirementsParseError("Encrypted or password-protected PDF cannot be parsed")
+
+        pages_text: list[str] = []
+        for page in reader.pages:
+            text = page.extract_text()
+            if text and text.strip():
+                pages_text.append(text.strip())
+
+        full_text = "\n\n".join(pages_text).strip()
+        if not full_text:
+            raise RequirementsParseError(
+                "PDF contains no extractable text. Scanned or image-only PDFs require text or OCR."
+            )
+        return full_text
+    except RequirementsParseError:
+        raise
+    except PyPdfError as exc:
+        raise RequirementsParseError(f"Malformed or corrupt PDF document: {exc}")
+    except Exception as exc:
+        raise RequirementsParseError(f"Failed to read PDF document: {exc}")
+
+
 def parse_requirements(
-    text: str,
+    text_or_bytes: Union[str, bytes],
     max_size_bytes: int = DEFAULT_LIMITS.max_requirements_size_bytes,
 ) -> list[Requirement]:
-    """Parse requirements document into structured Requirement and Condition models.
+    """Parse requirements document (text, markdown, or PDF) into structured models.
 
     Supports Markdown headers (## REQ-001: Title) as well as enumerated sections.
     Generates deterministic IDs: REQ-001, REQ-002; conditions REQ-001.C1, REQ-001.C2.
     """
-    if len(text.encode("utf-8")) > max_size_bytes:
-        raise RequirementsParseError(
-            f"Requirements document exceeds maximum size: {len(text.encode('utf-8'))} > {max_size_bytes} bytes"
-        )
+    if isinstance(text_or_bytes, bytes):
+        if text_or_bytes.startswith(b"%PDF"):
+            text = extract_text_from_pdf(text_or_bytes, max_size_bytes=max_size_bytes)
+        else:
+            if len(text_or_bytes) > max_size_bytes:
+                raise RequirementsParseError(
+                    f"Requirements document exceeds maximum size: {len(text_or_bytes)} > {max_size_bytes} bytes"
+                )
+            try:
+                text = text_or_bytes.decode("utf-8")
+            except UnicodeDecodeError:
+                raise RequirementsParseError("Requirements file must be valid UTF-8 text or PDF document")
+    else:
+        text = text_or_bytes
+        if len(text.encode("utf-8")) > max_size_bytes:
+            raise RequirementsParseError(
+                f"Requirements document exceeds maximum size: {len(text.encode('utf-8'))} > {max_size_bytes} bytes"
+            )
 
     cleaned = text.strip()
     if not cleaned:
         raise RequirementsParseError("Requirements file is empty")
 
     lines = cleaned.splitlines()
+
 
     # Pattern for requirement headers, e.g.:
     # ## REQ-001: Title

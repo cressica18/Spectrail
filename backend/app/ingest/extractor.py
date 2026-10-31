@@ -115,10 +115,14 @@ def safe_extract_zip(
         # Normalize relative path
         norm_path = Path(orig_name.replace("\\", "/"))
 
-        # Reject cache, metadata, and compiled bytecode entries
+        # Reject cache, metadata, compiled bytecode, and sensitive system files
+        banned_sensitive_names = {".env", ".bashrc", ".bash_profile", ".profile", ".zshrc", ".ssh", ".aws", ".gitconfig", ".netrc"}
         for part in norm_path.parts:
-            if part in {"__pycache__", ".pytest_cache", ".git", ".venv"} or part.endswith(".egg-info"):
+            part_lower = part.lower()
+            if part_lower in {"__pycache__", ".pytest_cache", ".git", ".venv"} or part_lower.endswith(".egg-info"):
                 raise ExtractionError(f"Prohibited cache or metadata entry in archive: {orig_name}")
+            if part_lower in banned_sensitive_names:
+                raise ExtractionError(f"Prohibited sensitive configuration entry in archive: {orig_name}")
         if norm_path.suffix.lower() in {".pyc", ".pyo", ".pyd"}:
             raise ExtractionError(f"Prohibited compiled bytecode file in archive: {orig_name}")
 
@@ -135,9 +139,18 @@ def safe_extract_zip(
         if stat.S_ISFIFO(mode) or stat.S_ISCHR(mode) or stat.S_ISBLK(mode):
             raise ExtractionError(f"Special files are prohibited in archives: {orig_name}")
 
+        # Zip bomb defense: guard against extreme compression ratios on non-trivial files
+        if info.compress_size > 0 and info.file_size > 10240:
+            compression_ratio = info.file_size / info.compress_size
+            if compression_ratio > 100:
+                raise ExtractionError(
+                    f"Suspicious compression ratio ({compression_ratio:.1f}x) in '{orig_name}' (potential decompression bomb)"
+                )
+
         # Skip directories themselves
         if info.is_dir() or orig_name.endswith("/"):
             continue
+
 
         posix_rel = norm_path.as_posix()
         if posix_rel in seen_paths:
@@ -201,7 +214,13 @@ def safe_extract_zip(
                     )
                 dst.write(chunk)
 
+        try:
+            os.chmod(dest_path, 0o644)
+        except OSError:
+            pass
+
         extracted_rel_paths.append(posix_rel)
+
 
     if not extracted_rel_paths:
         raise ExtractionError("Archive contains no valid files")

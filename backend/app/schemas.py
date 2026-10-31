@@ -146,6 +146,9 @@ class EvidenceItem(BaseModel):
     string_literals: list[str] = Field(default_factory=list)
     http_endpoints: list[str] = Field(default_factory=list)
     http_status_codes: list[int] = Field(default_factory=list)
+    imports: list[str] = Field(default_factory=list, description="Imported modules and symbol names in file/scope")
+    routes: list[dict[str, Any]] = Field(default_factory=list, description="Structured HTTP routes discovered via framework decorators")
+
 
 
 # ---------------------------------------------------------------------------

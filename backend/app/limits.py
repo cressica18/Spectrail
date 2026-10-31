@@ -18,9 +18,10 @@ class JobLimits(BaseModel):
     max_file_size_bytes: int = Field(default=256 * 1024, description="Max 256 KB per individual file")
     max_nesting_depth: int = Field(default=10, description="Max 10 directory levels")
     allowed_extensions: set[str] = Field(
-        default_factory=lambda: {".py", ".md", ".txt", ".toml", ".cfg", ".ini", ".json"},
+        default_factory=lambda: {".py", ".md", ".txt", ".toml", ".cfg", ".ini", ".json", ".yaml", ".yml"},
         description="Allowed file extensions in uploaded archives",
     )
+
     max_requirements_size_bytes: int = Field(default=1024 * 1024, description="Max 1 MB requirements file")
 
     # Retrieval caps & limits

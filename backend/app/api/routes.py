@@ -590,20 +590,37 @@ async def create_job(
             detail=f"Archive file exceeds size limit of {DEFAULT_LIMITS.max_upload_size_bytes} bytes",
         )
 
-    # Validate requirements encoding
-    try:
-        req_text = req_bytes.decode("utf-8")
-    except UnicodeDecodeError:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Requirements file must be valid UTF-8 text",
-        )
+    # Validate requirements content and extract text (UTF-8 markdown/text or PDF)
+    filename = (requirements.filename or "").lower()
+    if req_bytes.startswith(b"%PDF") or filename.endswith(".pdf"):
+        from backend.app.ingest.requirements_parser import extract_text_from_pdf, RequirementsParseError
+        try:
+            req_text = extract_text_from_pdf(req_bytes, max_size_bytes=DEFAULT_LIMITS.max_requirements_size_bytes)
+        except RequirementsParseError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=str(exc),
+            )
+        except Exception as exc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Failed to extract text from PDF document: {exc}",
+            )
+    else:
+        try:
+            req_text = req_bytes.decode("utf-8")
+        except UnicodeDecodeError:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Requirements file must be valid UTF-8 text or PDF document",
+            )
 
     if not req_text.strip():
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Requirements file is empty",
         )
+
 
     # Validate ZIP magic bytes (PK header)
     if len(zip_bytes) < 4 or zip_bytes[:2] != b"PK":

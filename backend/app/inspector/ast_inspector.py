@@ -42,6 +42,59 @@ class CodeVisitor(ast.NodeVisitor):
         self.is_test_file = is_test_file
         self.scope: list[str] = []
         self.items: list[EvidenceItem] = []
+        self.module_imports: list[str] = []
+
+    def visit_Import(self, node: ast.Import) -> None:
+        for alias in node.names:
+            self.module_imports.append(alias.name)
+            if alias.asname:
+                self.module_imports.append(alias.asname)
+        self.generic_visit(node)
+
+    def visit_ImportFrom(self, node: ast.ImportFrom) -> None:
+        mod = node.module or ""
+        for alias in node.names:
+            self.module_imports.append(alias.name)
+            if mod:
+                self.module_imports.append(f"{mod}.{alias.name}")
+            if alias.asname:
+                self.module_imports.append(alias.asname)
+        self.generic_visit(node)
+
+    def _extract_routes(self, decorator_list: list[ast.expr]) -> tuple[list[dict[str, Any]], list[str]]:
+        routes: list[dict[str, Any]] = []
+        endpoints: list[str] = []
+        http_methods = {"GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS"}
+
+        for d in decorator_list:
+            if isinstance(d, ast.Call):
+                func = d.func
+                method_name = ""
+                if isinstance(func, ast.Attribute):
+                    attr_upper = func.attr.upper()
+                    if attr_upper in http_methods:
+                        method_name = attr_upper
+                    elif func.attr.lower() in ("route", "api_route"):
+                        for kw in d.keywords:
+                            if kw.arg == "methods" and isinstance(kw.value, (ast.List, ast.Tuple, ast.Set)):
+                                for elt in kw.value.elts:
+                                    if isinstance(elt, ast.Constant) and isinstance(elt.value, str):
+                                        method_name = elt.value.upper()
+                                        break
+                if method_name:
+                    route_path = None
+                    if d.args and isinstance(d.args[0], ast.Constant) and isinstance(d.args[0].value, str):
+                        route_path = d.args[0].value
+                    else:
+                        for kw in d.keywords:
+                            if kw.arg in ("path", "rule", "url") and isinstance(kw.value, ast.Constant) and isinstance(kw.value.value, str):
+                                route_path = kw.value.value
+                                break
+                    if route_path:
+                        routes.append({"method": method_name, "path": route_path})
+                        endpoints.append(route_path)
+
+        return routes, endpoints
 
     def _get_snippet(self, start_line: int, end_line: int, max_lines: int) -> str:
         # lines are 1-based
@@ -59,6 +112,7 @@ class CodeVisitor(ast.NodeVisitor):
             except Exception:
                 pass
         return decs
+
 
     def _extract_literals_and_calls(self, node: ast.AST) -> tuple[list[str], list[str], list[str], list[int]]:
         called_names: list[str] = []
@@ -156,6 +210,8 @@ class CodeVisitor(ast.NodeVisitor):
         content = self._get_snippet(start_line, end_line, max_lines=40)
         decorators = self._extract_decorators(node.decorator_list)
         called, strings, endpoints, statuses = self._extract_literals_and_calls(node)
+        routes, route_endpoints = self._extract_routes(node.decorator_list)
+        all_endpoints = sorted(set(endpoints + route_endpoints))
 
         self.items.append(
             EvidenceItem(
@@ -170,8 +226,10 @@ class CodeVisitor(ast.NodeVisitor):
                 decorators=decorators,
                 called_names=called,
                 string_literals=strings,
-                http_endpoints=endpoints,
+                http_endpoints=all_endpoints,
                 http_status_codes=statuses,
+                imports=list(sorted(set(self.module_imports))),
+                routes=routes,
             )
         )
 
@@ -202,6 +260,8 @@ class CodeVisitor(ast.NodeVisitor):
         content = self._get_snippet(start_line, end_line, max_lines=max_lines)
         decorators = self._extract_decorators(node.decorator_list)
         called, strings, endpoints, statuses = self._extract_literals_and_calls(node)
+        routes, route_endpoints = self._extract_routes(node.decorator_list)
+        all_endpoints = sorted(set(endpoints + route_endpoints))
         assertions = self._extract_assertions(node) if is_test_func else []
 
         self.items.append(
@@ -218,10 +278,13 @@ class CodeVisitor(ast.NodeVisitor):
                 decorators=decorators,
                 called_names=called,
                 string_literals=strings,
-                http_endpoints=endpoints,
+                http_endpoints=all_endpoints,
                 http_status_codes=statuses,
+                imports=list(sorted(set(self.module_imports))),
+                routes=routes,
             )
         )
+
 
         self.scope.append(node.name)
         self.generic_visit(node)
@@ -342,6 +405,16 @@ def inspect_repository(repo_dir: Path) -> RepositoryIndex:
                 s_id = symbol_map[called]
                 t_links.append(s_id)
                 index.symbol_to_test_links.setdefault(s_id, []).append(t.id)
+
+        # Also link by imported symbols referenced in test content
+        for imp in t.imports:
+            short_name = imp.split(".")[-1]
+            if short_name in symbol_map and symbol_map[short_name] not in t_links:
+                if short_name in t.called_names or short_name in t.content:
+                    s_id = symbol_map[short_name]
+                    t_links.append(s_id)
+                    index.symbol_to_test_links.setdefault(s_id, []).append(t.id)
+
 
         # Also link by common endpoints (normalizing path parameters like {id} and numeric segments like /9999)
         def _norm(endpoint: str) -> str:
