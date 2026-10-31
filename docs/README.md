@@ -1,12 +1,12 @@
-# SpecTrail Documentation
+# docs/
 
-This directory contains architecture, evaluation, limitations, and integration notes.
+Reference documentation for the SpecTrail project.
 
-| File | Status | Description |
-|---|---|---|
-| File | Status | Description |
-|---|---|---|
-| `ARCHITECTURE.md` | **Active** | System architecture, component diagram, data flow |
-| `EVALUATION.md` | **Active** | Evaluation strategy, golden dataset, metrics |
-| `LIMITATIONS.md` | **Active** | Documented limitations and residual risks |
-| `NEBIUS_NOTES.md` | **Active** | Nebius API smoke-test results |
+| Document | Description |
+|---|---|
+| [ARCHITECTURE.md](ARCHITECTURE.md) | System design, LangGraph state machine, and component overview |
+| [EVALUATION.md](EVALUATION.md) | Benchmark harness, golden dataset (G01–G08), and metric definitions |
+| [LIMITATIONS.md](LIMITATIONS.md) | Known limitations, edge cases, and security boundaries |
+| [LLM_NOTES.md](LLM_NOTES.md) | LLM API configuration, cost model, and smoke test guide |
+| [FUTURE_EXECUTION_ARCHITECTURE.md](FUTURE_EXECUTION_ARCHITECTURE.md) | Option C multi-tenant microVM worker specification (roadmap) |
+| [DEMO_WALKTHROUGH.md](DEMO_WALKTHROUGH.md) | Step-by-step walkthrough for running and demonstrating SpecTrail |

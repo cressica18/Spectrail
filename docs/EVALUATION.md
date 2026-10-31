@@ -101,7 +101,7 @@ Measured using `python -m eval.run --mode mock --case all`:
 
 ## 5. Baseline vs. Agentic Comparison
 
-Per `SpecTrail_Implementation_Plan_v2.md`:
+System specification:
 - **Baseline Variant:** Single-pass retrieval and verification (`max_investigations=0`).
 - **Agentic Variant:** Multi-turn LangGraph investigation loop with iterative evidence queries (bounded: max 2 iterations, max 5 requests per iteration; all requests backend-validated and deduplicated).
 

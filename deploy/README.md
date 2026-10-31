@@ -4,7 +4,7 @@ This guide provides step-by-step instructions for deploying SpecTrail in product
 
 ---
 
-## 1. Cloud PaaS Deployment: Render (Recommended for Hackathon Demo)
+## 1. Cloud PaaS Deployment: Render
 
 Render provides containerized web hosting with zero local infrastructure maintenance. SpecTrail includes a pre-configured `render.yaml` blueprint.
 
@@ -14,12 +14,12 @@ Render provides containerized web hosting with zero local infrastructure mainten
   - Spins down after 15 minutes of inactivity (~50s cold start on wake).
   - 750 free instance hours per month.
   - Ephemeral disk; no Docker daemon access.
-  - *Risk*: Hackathon judges may experience a cold-start delay on first visit.
+  - *Note*: Users may experience a cold-start delay on first visit after idle spin-down.
 - **Render Starter Tier ($7/month on Hobby Workspace)**:
   - 512 MB RAM, 0.5 vCPU.
   - **Always-on** (zero cold starts, no idle spin-down).
   - Fixed pricing with no accidental autoscaling surges.
-  - *Recommendation*: Highly recommended for the 3–5 day hackathon evaluation window.
+  - *Recommendation*: Recommended for production or demo deployments where responsiveness matters.
 
 ---
 
@@ -43,7 +43,7 @@ Under the service **Environment** tab, set the following required secrets (never
 | `NEBIUS_API_KEY` | *(your secret key)* | Nebius Token Factory API key. |
 | `NEBIUS_MODEL_ID` | `nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B` | NVIDIA Nemotron model ID. |
 | `NEBIUS_BASE_URL` | `https://api.tokenfactory.nebius.com/v1/` | Base URL for Token Factory. |
-| `SPECTRAIL_EXAMPLE_PUBLIC` | `true` | Allows judges to run the bundled example without an access code. |
+| `SPECTRAIL_EXAMPLE_PUBLIC` | `true` | Allows users to run the bundled example without an access code. |
 | `SPECTRAIL_UPLOAD_CODE` | *(generate with `openssl rand -hex 16`)* | Access code required for custom repository uploads. |
 | `SPECTRAIL_ADMIN_SECRET` | *(generate with `openssl rand -hex 24`)* | Secret required for admin endpoints (`/api/admin/*`). |
 | `SPECTRAIL_HMAC_SECRET` | *(generate with `openssl rand -hex 32`)* | Key used for constant-time job ownership HMAC signatures. |

@@ -25,6 +25,10 @@ import uuid
 from pathlib import Path
 from typing import Any
 
+repo_root = Path(__file__).resolve().parents[1]
+if str(repo_root) not in sys.path:
+    sys.path.insert(0, str(repo_root))
+
 from eval.metrics import evaluate_all_cases, evaluate_case, evaluate_case_retrieval
 from backend.app.sandbox.modes import ExecutionMode
 
@@ -200,6 +204,7 @@ def run_evaluation(
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="SpecTrail Evaluation Harness CLI")
     parser.add_argument("--mode", choices=["mock", "live"], default="mock", help="Evaluation execution mode")
+    parser.add_argument("--mock", action="store_true", help="Run benchmark in mock mode (default)")
     parser.add_argument("--variant", choices=["baseline", "agentic"], default="baseline", help="Pipeline variant")
     parser.add_argument("--case", default="all", help="Golden case name (e.g. G01) or 'all'")
     parser.add_argument("--output-dir", default=None, help="Directory to save eval results")

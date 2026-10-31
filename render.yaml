@@ -10,7 +10,7 @@ services:
     dockerfilePath: ./Dockerfile.backend
     # Plan choices:
     # - "free": $0/mo, 512MB RAM, 0.1 CPU, spins down after 15 min idle (50s cold start).
-    # - "starter": $7/mo, 512MB RAM, 0.5 CPU, always-on (RECOMMENDED for hackathon judging).
+    # - "starter": $7/mo, 512MB RAM, 0.5 CPU, always-on (recommended for always-on demo).
     plan: starter
     region: oregon
     healthCheckPath: /api/health
