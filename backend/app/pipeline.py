@@ -397,11 +397,7 @@ def run_verification_pipeline(
         job_id = job_id or str(uuid.uuid4())
         configured_mode = exec_mode or get_configured_exec_mode()
         resolved_job_source = job_source or (JobSource.USER_UPLOAD if zip_bytes is not None else JobSource.BUNDLED_EXAMPLE)
-        effective_mode, _ = resolve_execution(
-            source=resolved_job_source,
-            configured_mode=configured_mode,
-        )
-        exec_mode = effective_mode
+        exec_mode = configured_mode
         data_dir = data_dir or Path(os.environ.get("SPECTRAIL_DATA_DIR", "data/jobs"))
         job_dir = (data_dir / job_id).resolve()
         job_dir.mkdir(parents=True, exist_ok=True)

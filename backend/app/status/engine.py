@@ -107,7 +107,12 @@ def compute_condition_status(
         ev_key = link.evidence_id.removeprefix("T:")
         r = result_map.get(ev_key)
         if not r:
-            short_name = ev_key.split("::")[-1]
+            # Handle qualname format difference (Class.method vs Class::method)
+            parts = ev_key.split("::", 1)
+            if len(parts) == 2:
+                r = result_map.get(f"{parts[0]}::{parts[1].replace('.', '::')}")
+        if not r:
+            short_name = ev_key.split("::")[-1].split(".")[-1]
             r = func_name_map.get(short_name)
 
         if not r:

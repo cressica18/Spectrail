@@ -172,7 +172,7 @@ class CodeVisitor(ast.NodeVisitor):
                         quote=normalize_quote(source_code),
                     )
                 )
-            # pytest.raises(...) context block
+            # pytest.raises(...) or self.assertRaises(...) context block
             elif isinstance(child, ast.With):
                 for item in child.items:
                     expr_str = ""
@@ -180,7 +180,7 @@ class CodeVisitor(ast.NodeVisitor):
                         expr_str = ast.unparse(item.context_expr)
                     except Exception:
                         pass
-                    if "pytest.raises" in expr_str:
+                    if "pytest.raises" in expr_str or "assertRaises" in expr_str:
                         start = getattr(child, "lineno", 1)
                         end = getattr(child, "end_lineno", start)
                         raw_lines = self.lines[start - 1 : end]
@@ -193,6 +193,28 @@ class CodeVisitor(ast.NodeVisitor):
                                 quote=normalize_quote(source_code),
                             )
                         )
+            # Unittest assertion method calls (self.assertEqual, self.assertTrue, etc.)
+            elif isinstance(child, ast.Call):
+                func_name = ""
+                if isinstance(child.func, ast.Attribute):
+                    func_name = child.func.attr
+                elif isinstance(child.func, ast.Name):
+                    func_name = child.func.id
+                if func_name.startswith("assert") and func_name not in (
+                    "assert_called", "assert_called_once", "assert_called_with", "assert_any_call"
+                ):
+                    start = getattr(child, "lineno", 1)
+                    end = getattr(child, "end_lineno", start)
+                    raw_lines = self.lines[start - 1 : end]
+                    source_code = "\n".join(raw_lines).strip()
+                    assertions.append(
+                        AssertionStatement(
+                            line=start,
+                            end_line=end,
+                            source=source_code,
+                            quote=normalize_quote(source_code),
+                        )
+                    )
         assertions.sort(key=lambda a: a.line)
         return assertions
 
@@ -298,6 +320,7 @@ class RepositoryIndex:
         self.items: dict[str, EvidenceItem] = {}
         self.test_to_symbol_links: dict[str, list[str]] = {}
         self.symbol_to_test_links: dict[str, list[str]] = {}
+        self.manifests: list[str] = []
         self.warnings: list[InspectionWarning] = []
 
     def add_item(self, item: EvidenceItem) -> None:
@@ -311,6 +334,9 @@ class RepositoryIndex:
 
     def get_docs(self) -> list[EvidenceItem]:
         return [it for it in self.items.values() if it.kind == EvidenceKind.DOC]
+
+    def get_manifests(self) -> list[str]:
+        return self.manifests
 
 
 def inspect_repository(repo_dir: Path) -> RepositoryIndex:
@@ -335,6 +361,11 @@ def inspect_repository(repo_dir: Path) -> RepositoryIndex:
                     content=f"File: {rel_path}",
                 )
             )
+
+            # Record dependency and configuration manifests
+            if fn.lower() in {"requirements.txt", "pyproject.toml", "setup.py", "setup.cfg", "pipfile"}:
+                index.manifests.append(rel_path)
+
 
             # Python files
             if fn.endswith(".py"):

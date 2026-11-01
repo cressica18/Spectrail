@@ -8,15 +8,20 @@ cp -a /src/. /work/ || {
 }
 cd /work
 
-# Execute fixed pytest command using the trusted in-image plugin
-export PYTHONPATH="/opt/spectrail:${PYTHONPATH:-.}"
+# Common Python project layouts: add /work and /work/src (if present) to PYTHONPATH
+if [ -d "/work/src" ]; then
+    export PYTHONPATH="/opt/spectrail:/work:/work/src:${PYTHONPATH:-}"
+else
+    export PYTHONPATH="/opt/spectrail:/work:${PYTHONPATH:-}"
+fi
 export SPECTRAIL_RESULTS_PATH="/out/results.json"
 
 # Run pytest - let failures propagate (no || true)
-# The backend handles timeout and interprets results
+# Use --continue-on-collection-errors so one broken test module doesn't abort the entire suite
 python -m pytest \
     -p spectrail_plugin \
     -p no:cacheprovider \
+    --continue-on-collection-errors \
     --timeout=15 \
     -q \
     --tb=short \
@@ -25,3 +30,4 @@ python -m pytest \
 
 # Exit code from pytest is preserved
 exit $?
+

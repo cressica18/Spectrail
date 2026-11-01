@@ -226,3 +226,28 @@ def safe_extract_zip(
         raise ExtractionError("Archive contains no valid files")
 
     return extracted_rel_paths
+
+
+def detect_repository_root(target_dir: Path) -> Path:
+    """Detect the effective repository root inside an extracted directory.
+
+    If the archive unpacked into a single top-level directory (e.g. GitHub archive
+    'repo-main/' or a zipped project folder) containing project contents, returns
+    that subdirectory as the true repository root.
+    Otherwise returns target_dir unchanged.
+    """
+    target_dir = target_dir.resolve()
+    if not target_dir.is_dir():
+        return target_dir
+
+    ignored = {"__MACOSX", ".DS_Store", "Thumbs.db"}
+    entries = [p for p in target_dir.iterdir() if p.name not in ignored]
+
+    # If there is exactly one subdirectory and no files at this level
+    if len(entries) == 1 and entries[0].is_dir():
+        sub_entries = [p for p in entries[0].iterdir() if p.name not in ignored]
+        if sub_entries:
+            return entries[0]
+
+    return target_dir
+

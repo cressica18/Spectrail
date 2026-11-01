@@ -204,10 +204,23 @@ def node_build_report(state: dict[str, Any]) -> dict[str, Any]:
         limitations = []
         if test_results.executed:
             limitations.append("Verification statuses reflect static AST analysis and sandboxed test execution.")
+            if test_results.collection_errors:
+                limitations.append(
+                    f"Test runner encountered {len(test_results.collection_errors)} collection error(s) (e.g. missing dependencies: {'; '.join(test_results.collection_errors[:2])})."
+                )
         else:
-            limitations.append(
-                "Uploaded code and tests were not executed in this hosted demo; verdicts requiring runtime evidence are Unverified."
-            )
+            if test_results.raw_error:
+                limitations.append(
+                    f"Test execution unavailable: {test_results.raw_error}. Verdicts requiring runtime evidence are Unverified."
+                )
+            elif os.environ.get("SPECTRAIL_DEPLOYMENT_PROFILE", "").lower() == "hosted_demo":
+                limitations.append(
+                    "Uploaded code and tests were not executed in this hosted demo; verdicts requiring runtime evidence are Unverified."
+                )
+            else:
+                limitations.append(
+                    "Uploaded code and tests were not executed; verdicts requiring runtime evidence are Unverified."
+                )
             limitations.append("Verification statuses reflect static AST analysis only.")
 
         if ai_usage.fallback_used:

@@ -23,7 +23,7 @@ from pathlib import Path
 import shutil
 from typing import Any
 
-from backend.app.ingest.extractor import safe_extract_zip
+from backend.app.ingest.extractor import detect_repository_root, safe_extract_zip
 from backend.app.ingest.requirements_parser import parse_requirements
 
 logger = logging.getLogger(__name__)
@@ -55,13 +55,15 @@ def node_ingest(state: dict[str, Any]) -> dict[str, Any]:
         if repo_dir is None:
             if not zip_bytes:
                 raise ValueError("Either zip_bytes or repo_dir must be provided in state")
-            repo_dir = job_dir / "repo"
-            safe_extract_zip(zip_bytes, repo_dir, limits=limits)
-            logger.info("Extracted repo ZIP to %s", repo_dir)
+            extract_target = job_dir / "repo"
+            safe_extract_zip(zip_bytes, extract_target, limits=limits)
+            repo_dir = detect_repository_root(extract_target)
+            logger.info("Extracted repo ZIP to %s (resolved root: %s)", extract_target, repo_dir)
             trace_events.append({
                 "ts": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="milliseconds"),
                 "type": "zip_extracted",
                 "stage": stage,
+                "extract_target": str(extract_target),
                 "repo_dir": str(repo_dir),
             })
         else:
@@ -72,7 +74,7 @@ def node_ingest(state: dict[str, Any]) -> dict[str, Any]:
                     pristine_dir,
                     ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".pytest_cache", ".DS_Store"),
                 )
-            repo_dir = pristine_dir
+            repo_dir = detect_repository_root(pristine_dir)
             logger.info("Using pristine copy of repo_dir at: %s", repo_dir)
             trace_events.append({
                 "ts": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="milliseconds"),

@@ -379,7 +379,9 @@ export function ResultsPage({ jobId, onReset }: Props) {
               </span>
             ) : (
               <span className="tag-mono border-emerald-500/40 text-emerald-400 bg-emerald-950/20">
-                tests executed (bundled trusted example)
+                {report.execution?.uploaded_code_executed
+                  ? 'tests executed (isolated Docker sandbox)'
+                  : 'tests executed (bundled trusted example)'}
               </span>
             )}
             <span className="tag-mono">Mode: {report.exec_mode}</span>
@@ -396,7 +398,8 @@ export function ResultsPage({ jobId, onReset }: Props) {
             <div>
               <p className="font-semibold text-amber-200">Analysis-only Mode (Hosted Demo)</p>
               <p className="text-amber-300/90 mt-0.5 leading-relaxed">
-                Uploaded code and tests were not executed in this hosted demo. Requirements that require runtime test verification remain Unverified.
+                {report.execution?.reason ||
+                  'Uploaded code and tests were not executed in this hosted demo. Requirements that require runtime test verification remain Unverified.'}
               </p>
             </div>
           </div>
