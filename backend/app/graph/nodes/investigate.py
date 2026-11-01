@@ -66,6 +66,7 @@ MAX_REQUESTS_PER_ITERATION = 5
 MAX_SEARCH_RESULTS = 5
 MAX_EXPAND_LINES = 40
 MAX_TOTAL_NEW_CONTEXT_CHARS = 16_000
+MAX_READ_FILE_LINES = 80
 
 
 class InvestigationRequestType(str, Enum):
@@ -73,6 +74,7 @@ class InvestigationRequestType(str, Enum):
     EXPAND = "expand"
     TESTS_REFERENCING = "tests_referencing"
     LIST_FILE = "list_file"
+    READ_FILE = "read_file"
 
 
 class InvestigationRequestArgs(BaseModel):
@@ -158,7 +160,8 @@ Propose up to {max_requests} evidence requests. Each request must use the nested
     {{"type": "search", "args": {{"query": "discount test", "kind": "test"}}}},
     {{"type": "expand", "args": {{"evidence_id": "T:tests/test_x.py::test_bar"}}}},
     {{"type": "tests_referencing", "args": {{"symbol_id": "S:app.py::bar"}}}},
-    {{"type": "list_file", "args": {{"file_id": "F:app.py"}}}}
+    {{"type": "list_file", "args": {{"file_id": "F:app.py"}}}},
+    {{"type": "read_file", "args": {{"file_id": "F:app.py"}}}}
   ]
 }}
 
@@ -169,7 +172,10 @@ Propose up to {max_requests} evidence requests. Each request must use the nested
 3. "tests_referencing":  args.symbol_id = a symbol ID
    Find tests whose AST references the given symbol name.
 4. "list_file":  args.file_id = a file ID (F:path)
-   List symbols and tests defined in that file.
+    List symbols and tests defined in that file.
+5. "read_file":  args.file_id = a file ID (F:path)
+    Return the exact bounded source content of that file with line numbers,
+    read from the actual uploaded repository. Bounded to 80 lines.
 
 Rules:
 - Every request must wrap its fields inside an "args" object; top-level fields such as "query" or "symbol_id" directly under the request are rejected.
@@ -343,6 +349,30 @@ def _validate_investigation_request(
                 detail=f"File ID '{fid}' does not exist in repository index.",
             )
 
+    elif req.type == InvestigationRequestType.READ_FILE:
+        fid = req.args.file_id
+        if not fid:
+            return FulfilledRequest(
+                request=req,
+                accepted=False,
+                reason_code="MISSING_FILE_ID",
+                detail="read_file request requires a file_id.",
+            )
+        if not fid.startswith("F:"):
+            return FulfilledRequest(
+                request=req,
+                accepted=False,
+                reason_code="INVALID_FILE_ID",
+                detail=f"file_id '{fid}' is not a valid file evidence ID (must start with 'F:').",
+            )
+        if fid not in index.items:
+            return FulfilledRequest(
+                request=req,
+                accepted=False,
+                reason_code="UNKNOWN_ID",
+                detail=f"File ID '{fid}' does not exist in repository index.",
+            )
+
     return FulfilledRequest(request=req, accepted=True)
 
 
@@ -494,6 +524,81 @@ def _fulfil_list_file(
     )
 
 
+def _fulfil_read_file(
+    req: InvestigationRequest,
+    index: RepositoryIndex,
+    repo_dir: Optional[Path],
+    seen_evidence_ids: set[str],
+) -> FulfilledRequest:
+    """Fulfil a read_file request: return exact bounded source content with line numbers.
+
+    Reads the actual file from the uploaded repository on disk (never simulated).
+    Path is validated against the index (F:<rel_path>) to prevent traversal.
+    """
+    fid = req.args.file_id
+    item = index.items.get(fid)
+    if not item:
+        return FulfilledRequest(
+            request=req,
+            accepted=False,
+            reason_code="UNKNOWN_ID",
+            detail=f"File ID '{fid}' not found in repository index.",
+        )
+
+    if repo_dir is None:
+        return FulfilledRequest(
+            request=req,
+            accepted=False,
+            reason_code="REPO_DIR_UNAVAILABLE",
+            detail="Repository directory is not available for file content retrieval.",
+        )
+
+    rel_path = item.path
+    # Defensive: ensure the resolved path stays inside the repo directory.
+    target = (repo_dir / rel_path).resolve()
+    try:
+        target.relative_to(repo_dir.resolve())
+    except ValueError:
+        return FulfilledRequest(
+            request=req,
+            accepted=False,
+            reason_code="PATH_TRAVERSAL",
+            detail=f"File path '{rel_path}' escapes the repository directory.",
+        )
+
+    if not target.is_file():
+        return FulfilledRequest(
+            request=req,
+            accepted=False,
+            reason_code="FILE_NOT_FOUND",
+            detail=f"File '{rel_path}' does not exist on disk.",
+        )
+
+    try:
+        lines = target.read_text(encoding="utf-8", errors="replace").splitlines()
+    except Exception as exc:  # noqa: BLE001
+        return FulfilledRequest(
+            request=req,
+            accepted=False,
+            reason_code="READ_FAILED",
+            detail=f"Could not read file '{rel_path}': {str(exc)[:120]}",
+        )
+
+    bounded = lines[:MAX_READ_FILE_LINES]
+    numbered = "\n".join(f"{i + 1:4d}\t{line}" for i, line in enumerate(bounded))
+    truncated = len(lines) > MAX_READ_FILE_LINES
+    detail = numbered
+    if truncated:
+        detail += f"\n… [{len(lines) - MAX_READ_FILE_LINES} more lines truncated]"
+
+    return FulfilledRequest(
+        request=req,
+        accepted=True,
+        new_evidence_ids=[fid],
+        detail=detail,
+    )
+
+
 # ---------------------------------------------------------------------------
 # Main investigation node
 # ---------------------------------------------------------------------------
@@ -527,6 +632,7 @@ def node_investigate(state: dict[str, Any]) -> dict[str, Any]:
         budget: Optional[Budget] = state.get("budget")
         max_investigations: int = state.get("max_investigations", 0)
         iteration: int = state.get("investigation_iteration", 0)
+        repo_dir: Optional[Path] = state.get("repo_dir")
         seen_request_hashes: set[str] = set(state.get("seen_request_hashes") or [])
         seen_evidence_ids: set[str] = set(state.get("seen_evidence_ids") or [])
 
@@ -563,7 +669,7 @@ def node_investigate(state: dict[str, Any]) -> dict[str, Any]:
                 "investigation_iteration": iteration,
                 "trace_events": trace_events,
                 "completed_stages": state.get("completed_stages", []) + [stage],
-                "errors": [],
+                "errors": state.get("errors", []),
             }
 
         # Termination: iteration cap
@@ -582,7 +688,7 @@ def node_investigate(state: dict[str, Any]) -> dict[str, Any]:
                 "investigation_iteration": iteration,
                 "trace_events": trace_events,
                 "completed_stages": state.get("completed_stages", []) + [stage],
-                "errors": [],
+                "errors": state.get("errors", []),
             }
 
         # Build prompt and call LLM
@@ -631,7 +737,7 @@ def node_investigate(state: dict[str, Any]) -> dict[str, Any]:
                 "investigation_iteration": iteration,
                 "trace_events": trace_events,
                 "completed_stages": state.get("completed_stages", []) + [stage],
-                "errors": [],
+                "errors": state.get("errors", []),
             }
         except LLMError as exc:
             trace_events.append({
@@ -646,7 +752,7 @@ def node_investigate(state: dict[str, Any]) -> dict[str, Any]:
                 "investigation_iteration": iteration,
                 "trace_events": trace_events,
                 "completed_stages": state.get("completed_stages", []) + [stage],
-                "errors": [],
+                "errors": state.get("errors", []),
             }
 
         # Parse investigation requests
@@ -730,6 +836,11 @@ def node_investigate(state: dict[str, Any]) -> dict[str, Any]:
             elif req.type == InvestigationRequestType.LIST_FILE:
                 result = _fulfil_list_file(
                     req=req, index=index, seen_evidence_ids=seen_evidence_ids
+                )
+            elif req.type == InvestigationRequestType.READ_FILE:
+                result = _fulfil_read_file(
+                    req=req, index=index, repo_dir=repo_dir,
+                    seen_evidence_ids=seen_evidence_ids,
                 )
             else:
                 result = FulfilledRequest(
@@ -863,7 +974,7 @@ def node_investigate(state: dict[str, Any]) -> dict[str, Any]:
             "seen_evidence_ids": sorted(seen_evidence_ids),
             "trace_events": trace_events,
             "completed_stages": state.get("completed_stages", []) + [stage],
-            "errors": [],
+            "errors": state.get("errors", []),
         }
 
     except Exception as exc:

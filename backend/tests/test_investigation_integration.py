@@ -29,11 +29,14 @@ Invariants asserted:
 
 from __future__ import annotations
 
+import io
 import json
+import zipfile
 from pathlib import Path
 from unittest.mock import MagicMock, patch, call as mock_call
 
 import pytest
+from fastapi.testclient import TestClient
 
 from backend.app.graph.nodes.investigate import (
     InvestigationRequest,
@@ -54,6 +57,8 @@ from backend.app.limits import JobLimits
 from backend.app.pipeline import run_verification_pipeline
 from backend.app.retrieval.retriever import HybridRetriever
 from backend.app.sandbox.modes import ExecutionMode
+from backend.app.main import app
+from backend.app.llm.prompts import V_EXTRACT, V_INVESTIGATE
 from backend.app.schemas import (
     CandidateSet,
     Condition,
@@ -876,19 +881,23 @@ class TestFullPipelineInvestigation:
 
         req_text = (ORDERS_API_DIR / "requirements.md").read_text(encoding="utf-8")
 
+        # REQ-005 (shipping audit logging) has NO covering test in orders_api
+        # (the nearby shipping test asserts HTTP 200, not audit logging), so the
+        # baseline linker leaves it unresolved and the investigation loop must run.
         extraction_response = {
             "requirements": [
                 {
-                    "id": "REQ-001",
-                    "title": "Order Creation",
-                    "text": "POST /orders must create an order.",
+                    "id": "REQ-005",
+                    "title": "Shipping Audit Logging",
+                    "text": "When an order is shipped, an audit log record must be stored with event order_shipped and the associated order_id.",
                     "ambiguity_blocked": False,
                     "ambiguity_note": None,
                     "conditions": [
                         {
-                            "id": "REQ-001.C1",
-                            "description": "POST /orders creates an order and returns HTTP 201",
-                            "source_phrase": "POST /orders",
+                            "id": "REQ-005.C1",
+                            "description": "When an order is shipped, an audit log record must be stored with event order_shipped and order_id",
+                            # Verbatim substring of the requirements document.
+                            "source_phrase": "audit log record must be stored",
                             "non_verifiable": False,
                             "ambiguity_note": None,
                         }
@@ -908,7 +917,7 @@ class TestFullPipelineInvestigation:
                 if call_count[0] == 1:
                     return {
                         "requests": [
-                            {"type": "search", "args": {"query": "order create 201 post", "kind": "test"}},
+                            {"type": "search", "args": {"query": "order audit log shipped", "kind": "test"}},
                         ]
                     }
                 return {"requests": []}
@@ -927,10 +936,14 @@ class TestFullPipelineInvestigation:
             )
 
         assert report.summary.total_requirements == 1
-        # investigation was enabled
+        # The single condition has no covering test -> investigation must run
         assert report.investigation_termination_reason is not None
-        # At least one iteration ran
+        # At least one iteration ran and invoked real tools
         assert report.investigation_iterations >= 1
+        assert report.investigation_requests_accepted >= 1
+        # Deterministic verdict: no covering test -> Unverified (never Verified)
+        req_map = {r.req_id: r for r in report.requirements}
+        assert req_map["REQ-001"].status == RequirementStatus.UNVERIFIED
 
     def test_investigation_report_fields_populated(self, tmp_path):
         """After investigation, report fields (iterations, accepted, duplicate, invalid) are accurate."""
@@ -1044,3 +1057,182 @@ class TestSecurityInvariants:
         # May or may not be accepted depending on token count, but must not execute shell
         # Key invariant: no subprocess.run, os.system, etc. are called during validation
         assert result.reason_code != "SHELL_EXECUTION"  # This code must never appear
+
+
+# ────────────────────────────────────────────────────────────────────────────
+# 10. End-to-end HTTP upload investigation (custom repo via POST /api/jobs)
+# ────────────────────────────────────────────────────────────────────────────
+
+class TestEndToEndHttpUploadInvestigation:
+    """Genuine end-to-end investigation through the real HTTP upload endpoint.
+
+    Submits a custom repository ZIP through POST /api/jobs, runs the real
+    LangGraph pipeline with real AST indexing/BM25/linking, mocks only the LLM
+    (no live Nebius calls), and verifies:
+    - Investigation runs automatically (bounded default) when evidence is insufficient.
+    - Real investigation tools (search / read_file) retrieve actual repository evidence.
+    - Evidence integrity: fabricated file IDs rejected, real IDs accepted.
+    - Deterministic verdict authority: LLM cannot override verdicts.
+    """
+
+    def _build_custom_repo_zip(self) -> bytes:
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            zf.writestr(
+                "app.py",
+                (
+                    "def create_order(payload):\n"
+                    '    """Create a new order and return created status."""\n'
+                    "    return {\"id\": 1, \"status\": \"created\"}\n"
+                    "\n"
+                    "def ship_order(order_id):\n"
+                    '    """Ship an order and return shipped status."""\n'
+                    "    return {\"order_id\": order_id, \"status\": \"shipped\"}\n"
+                ),
+            )
+            zf.writestr(
+                "tests/test_app.py",
+                (
+                    "from app import create_order, ship_order\n"
+                    "\n"
+                    "def test_create_order_returns_created():\n"
+                    "    result = create_order({\"item\": \"x\"})\n"
+                    "    assert result[\"status\"] == \"created\"\n"
+                    "\n"
+                    "def test_ship_order_returns_shipped():\n"
+                    "    result = ship_order(1)\n"
+                    "    assert result[\"status\"] == \"shipped\"\n"
+                ),
+            )
+        return buf.getvalue()
+
+    def test_investigation_runs_via_http_upload_with_real_tools(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        monkeypatch.setenv("SPECTRAIL_EXEC_MODE", "trusted_only")
+        monkeypatch.setenv("SPECTRAIL_DATA_DIR", str(tmp_path / "e2e_jobs"))
+        monkeypatch.delenv("SPECTRAIL_UPLOAD_CODE", raising=False)
+        monkeypatch.delenv("SPECTRAIL_PRODUCTION", raising=False)
+        monkeypatch.setenv("SPECTRAIL_DEPLOYMENT_PROFILE", "development")
+
+        req_text = (
+            "# Orders Specification\n\n"
+            "## REQ-001: Order Creation\n"
+            "Creating an order returns status created.\n\n"
+            "## REQ-002: Shipping Audit\n"
+            "Shipping an order records an audit log entry.\n"
+        )
+
+        extraction_response = {
+            "requirements": [
+                {
+                    "id": "REQ-001",
+                    "title": "Order Creation",
+                    "text": "Creating an order returns status created.",
+                    "ambiguity_blocked": False,
+                    "ambiguity_note": None,
+                    "conditions": [
+                        {
+                            "id": "REQ-001.C1",
+                            "description": "Creating an order returns status created.",
+                            "source_phrase": "Creating an order returns status created.",
+                            "non_verifiable": False,
+                            "ambiguity_note": None,
+                        }
+                    ],
+                },
+                {
+                    "id": "REQ-002",
+                    "title": "Shipping Audit",
+                    "text": "Shipping an order records an audit log entry.",
+                    "ambiguity_blocked": False,
+                    "ambiguity_note": None,
+                    "conditions": [
+                        {
+                            "id": "REQ-002.C1",
+                            "description": "Shipping an order records an audit log entry.",
+                            "source_phrase": "Shipping an order records an audit log entry.",
+                            "non_verifiable": False,
+                            "ambiguity_note": None,
+                        }
+                    ],
+                },
+            ]
+        }
+
+        zip_bytes = self._build_custom_repo_zip()
+        inv_calls = [0]
+
+        def mock_complete_json(system, user, prompt_version, **kwargs):
+            if prompt_version == V_EXTRACT:
+                return extraction_response
+            if prompt_version == V_INVESTIGATE:
+                inv_calls[0] += 1
+                if inv_calls[0] == 1:
+                    # Real search + a read_file on a REAL file + a read_file on a
+                    # FABRICATED file id (must be rejected by validation).
+                    return {
+                        "requests": [
+                            {"type": "search", "args": {"query": "order audit ship", "kind": "test"}},
+                            {"type": "read_file", "args": {"file_id": "F:app.py"}},
+                            {"type": "read_file", "args": {"file_id": "F:nonexistent.py"}},
+                        ]
+                    }
+                return {"requests": []}
+            return {}
+
+        client = TestClient(app)
+        files = {
+            "requirements": ("requirements.md", io.BytesIO(req_text.encode("utf-8")), "text/markdown"),
+            "repo_zip": ("orders_repo.zip", io.BytesIO(zip_bytes), "application/zip"),
+        }
+
+        with patch("backend.app.graph.nodes.extract.complete_json", side_effect=mock_complete_json), \
+             patch("backend.app.graph.nodes.investigate.complete_json", side_effect=mock_complete_json):
+            upload_resp = client.post("/api/jobs", files=files)
+
+        assert upload_resp.status_code == 201, f"Upload failed: {upload_resp.text}"
+        job_id = upload_resp.json()["job_id"]
+
+        report_resp = client.get(f"/api/jobs/{job_id}/report")
+        assert report_resp.status_code == 200
+        report = report_resp.json()
+
+        # Investigation ran automatically (bounded default) because REQ-002.C1
+        # has no covering test.
+        assert report["investigation_iterations"] >= 1
+        assert report["investigation_termination_reason"] is not None
+        assert report["investigation_requests_accepted"] >= 1
+
+        # Trace must contain real investigation tool calls and a rejection.
+        trace_resp = client.get(f"/api/jobs/{job_id}/trace")
+        assert trace_resp.status_code == 200
+        events = trace_resp.json()["events"]
+        fulfilled = [e for e in events if e.get("type") == "request_fulfilled"]
+        rejected = [e for e in events if e.get("type") == "request_rejected"]
+        assert len(fulfilled) >= 1, "No investigation request was fulfilled by a real tool"
+        unknown = [
+            e for e in rejected
+            if e.get("reason_code") == "UNKNOWN_ID"
+        ]
+        assert len(unknown) >= 1, "Fabricated file id was not rejected with UNKNOWN_ID"
+
+        # Evidence integrity: every newly-accepted evidence id is real index data.
+        evidence_ids = {ei["id"] for ei in report.get("evidence_items", [])}
+        accepted_ids = set()
+        for e in fulfilled:
+            for eid in e.get("new_evidence_ids", []):
+                if eid:
+                    accepted_ids.add(eid)
+        for eid in accepted_ids:
+            assert eid in evidence_ids, f"Accepted evidence id {eid} is not in repository index"
+
+        # Deterministic verdict authority: tests are not executed in trusted_only
+        # mode, so no requirement can be Verified; the LLM investigation cannot
+        # override this. Both requirements are correctly Unverified.
+        req_map = {r["req_id"]: r for r in report["requirements"]}
+        assert len(req_map) == 2
+        for req in report["requirements"]:
+            assert req["status"] == "Unverified", (
+                f"{req['req_id']} unexpectedly {req['status']} (LLM must not override verdicts)"
+            )

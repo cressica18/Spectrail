@@ -14,6 +14,8 @@ const SAFE_KEYS = new Set([
   'evidence_id', 'reason', 'iteration', 'status', 'count',
   'accepted', 'duplicate', 'invalid', 'termination_reason',
   'candidates', 'retrieved', 'duration_ms', 'node', 'error_type',
+  'request_type', 'reason_code', 'new_evidence_ids', 'outcome',
+  'unresolved_count', 'requests_made', 'requests_accepted',
 ])
 
 /** Redact any key not in the safe list to avoid leaking server internals */

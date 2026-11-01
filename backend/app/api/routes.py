@@ -466,16 +466,28 @@ def get_config() -> ConfigResponse:
 
 
 def _cap_investigations(requested: int) -> int:
-    """Cap max_investigations against the server ceiling (SPECTRAIL_MAX_INVESTIGATIONS)."""
+    """Cap max_investigations against the server ceiling (SPECTRAIL_MAX_INVESTIGATIONS).
+
+    - A positive request is honoured (capped at the ceiling).
+    - ``0`` / not provided means "use the server bounded default"
+      (``SPECTRAIL_DEFAULT_INVESTIGATIONS``, capped at the ceiling) so that
+      investigation runs automatically on upload jobs when evidence is insufficient.
+    - An explicitly negative value is invalid and resolves to baseline (0).
+    """
     try:
         ceiling = max(0, int(os.environ.get("SPECTRAIL_MAX_INVESTIGATIONS", "2")))
     except ValueError:
         ceiling = 2
     try:
-        default_inv = max(0, int(os.environ.get("SPECTRAIL_DEFAULT_INVESTIGATIONS", "0")))
+        default_inv = max(0, int(os.environ.get("SPECTRAIL_DEFAULT_INVESTIGATIONS", "2")))
     except ValueError:
-        default_inv = 0
-    val = requested if requested > 0 else default_inv
+        default_inv = 2
+    if requested < 0:
+        val = 0
+    elif requested == 0:
+        val = default_inv
+    else:
+        val = requested
     return min(val, ceiling)
 
 
