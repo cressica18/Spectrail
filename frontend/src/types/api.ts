@@ -51,6 +51,9 @@ export interface Condition {
   id: string           // e.g. REQ-001.C1
   description: string
   source_phrase: string | null
+  page_number: number | null
+  non_verifiable: boolean
+  ambiguity_note: string | null
 }
 
 export interface Requirement {
