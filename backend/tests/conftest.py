@@ -45,3 +45,35 @@ def _clear_jobs_store():
     JOBS_STORE.clear()
     yield
     JOBS_STORE.clear()
+
+
+@pytest.fixture(autouse=True)
+def _clear_nebius_env(request):
+    """Clear NEBIUS environment variables before every test.
+
+    ``backend.app.main`` calls ``load_dotenv()`` at import time, which loads
+    ``.env`` (including ``NEBIUS_API_KEY``) into ``os.environ``. Without this
+    fixture, the live provider client is instantiated during tests that import
+    ``main.py``, causing LLM extraction to be attempted instead of parser
+    fallback. Tests that need live credentials set them explicitly via
+    ``monkeypatch.setenv`` or ``patch.dict``.
+
+    Live integration tests (test_llm_live_integration.py) load their own
+    ``.env`` at module level and are excluded from clearing.
+    """
+    # Live integration tests manage their own credentials via .env loading
+    if request.node.path.name == "test_llm_live_integration.py":
+        yield
+        return
+
+    # Save existing values so we can restore them after the test
+    saved = {}
+    for key in ("NEBIUS_API_KEY", "NEBIUS_MODEL_ID", "NEBIUS_BASE_URL"):
+        saved[key] = os.environ.pop(key, None)
+    yield
+    # Restore original values (or ensure they remain cleared)
+    for key, val in saved.items():
+        if val is not None:
+            os.environ[key] = val
+        else:
+            os.environ.pop(key, None)

@@ -64,8 +64,16 @@ def pytest_runtest_logreport(report):
                     # Find last entry or crash info
                     pass
 
-                # Inspect exception in excinfo if available
-                if "AssertionError" in longrepr_str or "assert " in message:
+                # Inspect exception in excinfo if available.
+                # pytest.raises(expected) that does not receive the expected
+                # exception calls pytest.fail("DID NOT RAISE ..."), and
+                # pytest.fail() called directly also produces a "Failed"
+                # exception. Both are assertion failures even though the
+                # reported exc_type is "Failed" rather than "AssertionError".
+                if "DID NOT RAISE" in message or message.startswith("Failed:"):
+                    exc_type = "AssertionError"
+                    is_assertion_failure = True
+                elif "AssertionError" in longrepr_str or "assert " in message:
                     exc_type = "AssertionError"
                     is_assertion_failure = True
                 elif "TypeError" in longrepr_str:

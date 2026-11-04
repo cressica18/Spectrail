@@ -399,6 +399,133 @@ def test_docker_results_corrupt(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
 
 
 # ===========================================================================
+# 6. Assertion failure detection for pytest.fail() / pytest.raises() (Mocked)
+# ===========================================================================
+
+def test_pytest_raises_did_not_raise_is_assertion_failure() -> None:
+    """pytest.raises(expected) that does not receive the expected exception
+    calls pytest.fail("DID NOT RAISE ..."). The spectrail_plugin must classify
+    this as an assertion failure (is_assertion_failure=True), not a
+    non-assertion failure.
+
+    Root cause: Without this fix, a failing pytest.raises() guard (e.g. the
+    REQ-002 stock reduction guard) is misclassified as UNV_NON_ASSERTION_FAILURE
+    and the requirement stays Unverified instead of Failed.
+    """
+    import sys
+
+    sys.path.insert(0, str(REPO_ROOT / "docker" / "runner"))
+    import spectrail_plugin
+
+    # Reset global state
+    spectrail_plugin._TEST_RECORDS = []
+    spectrail_plugin._COLLECTION_ERRORS = []
+
+    # Mock the reprcrash with a "DID NOT RAISE" message
+    crash = MagicMock()
+    crash.path = "tests/test_inventory.py"
+    crash.lineno = 14
+    crash.message = "Failed: DID NOT RAISE <class 'ValueError'>"
+
+    longrepr = MagicMock()
+    longrepr.reprcrash = crash
+    longrepr.reprtraceback = MagicMock()
+
+    report = MagicMock()
+    report.failed = True
+    report.when = "call"
+    report.longrepr = longrepr
+    report.nodeid = "tests/test_inventory.py::test_reduce_stock_below_zero_fails"
+    report.outcome = "failed"
+    report.duration = 0.01
+
+    spectrail_plugin.pytest_runtest_logreport(report)
+
+    assert len(spectrail_plugin._TEST_RECORDS) == 1
+    record = spectrail_plugin._TEST_RECORDS[0]
+    assert record["nodeid"] == "tests/test_inventory.py::test_reduce_stock_below_zero_fails"
+    assert record["outcome"] == "failed"
+    assert record["is_assertion_failure"] is True, (
+        "pytest.raises() DID NOT RAISE failure must be classified as assertion failure"
+    )
+    assert record["failing_line"] == 14
+
+
+def test_pytest_fail_direct_call_is_assertion_failure() -> None:
+    """pytest.fail() called directly produces a "Failed:" message. The plugin
+    must classify this as an assertion failure."""
+    import sys
+
+    sys.path.insert(0, str(REPO_ROOT / "docker" / "runner"))
+    import spectrail_plugin
+
+    spectrail_plugin._TEST_RECORDS = []
+    spectrail_plugin._COLLECTION_ERRORS = []
+
+    crash = MagicMock()
+    crash.path = "tests/test_example.py"
+    crash.lineno = 5
+    crash.message = "Failed: intentional test failure"
+
+    longrepr = MagicMock()
+    longrepr.reprcrash = crash
+    longrepr.reprtraceback = MagicMock()
+
+    report = MagicMock()
+    report.failed = True
+    report.when = "call"
+    report.longrepr = longrepr
+    report.nodeid = "tests/test_example.py::test_direct_fail"
+    report.outcome = "failed"
+    report.duration = 0.01
+
+    spectrail_plugin.pytest_runtest_logreport(report)
+
+    assert len(spectrail_plugin._TEST_RECORDS) == 1
+    record = spectrail_plugin._TEST_RECORDS[0]
+    assert record["is_assertion_failure"] is True, (
+        "pytest.fail() must be classified as assertion failure"
+    )
+
+
+def test_assertion_error_still_detected_as_assertion_failure() -> None:
+    """A regular assert False (AssertionError) must still be classified as
+    an assertion failure (regression guard for existing behavior)."""
+    import sys
+
+    sys.path.insert(0, str(REPO_ROOT / "docker" / "runner"))
+    import spectrail_plugin
+
+    spectrail_plugin._TEST_RECORDS = []
+    spectrail_plugin._COLLECTION_ERRORS = []
+
+    crash = MagicMock()
+    crash.path = "tests/test_example.py"
+    crash.lineno = 3
+    crash.message = "assert False"
+
+    longrepr = MagicMock()
+    longrepr.reprcrash = crash
+    longrepr.reprtraceback = MagicMock()
+
+    report = MagicMock()
+    report.failed = True
+    report.when = "call"
+    report.longrepr = longrepr
+    report.nodeid = "tests/test_example.py::test_assert_false"
+    report.outcome = "failed"
+    report.duration = 0.01
+
+    spectrail_plugin.pytest_runtest_logreport(report)
+
+    assert len(spectrail_plugin._TEST_RECORDS) == 1
+    record = spectrail_plugin._TEST_RECORDS[0]
+    assert record["is_assertion_failure"] is True, (
+        "AssertionError must still be classified as assertion failure"
+    )
+
+
+# ===========================================================================
 # 5. Real Docker Container Integration Tests (Live Daemon)
 # ===========================================================================
 

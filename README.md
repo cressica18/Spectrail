@@ -331,6 +331,20 @@ See [`docs/LIMITATIONS.md`](docs/LIMITATIONS.md) for the complete list.
 
 ---
 
+## Documentation
+
+Deeper technical reference is available in `docs/`:
+
+| Document | Description |
+|---|---|
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | System design, LangGraph state machine, and security boundaries |
+| [`docs/EVALUATION.md`](docs/EVALUATION.md) | Benchmark harness, golden dataset (G01–G08), and metric definitions |
+| [`docs/LIMITATIONS.md`](docs/LIMITATIONS.md) | Known limitations, edge cases, and residual risks |
+| [`docs/LLM_NOTES.md`](docs/LLM_NOTES.md) | LLM API configuration, cost model, and smoke test guide |
+| [`docs/DEMO_WALKTHROUGH.md`](docs/DEMO_WALKTHROUGH.md) | Step-by-step demonstration walkthrough |
+
+---
+
 ## Contributing
 
 1. Fork the repository and create a feature branch.
