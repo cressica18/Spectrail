@@ -109,6 +109,7 @@ class Condition(BaseModel):
     id: str = Field(..., description="Deterministic ID, e.g. REQ-001.C1")
     description: str = Field(..., description="Condition description text")
     source_phrase: str | None = Field(default=None, description="Verbatim phrase from requirement")
+    page_number: int | None = Field(default=None, description="PDF page number where the condition was found")
 
 
 class Requirement(BaseModel):
