@@ -105,6 +105,8 @@ def _validate_condition(
         id=cond_id,
         description=description,
         source_phrase=source_phrase,
+        non_verifiable=non_verifiable,
+        ambiguity_note=ambiguity_note,
     ), None
 
 

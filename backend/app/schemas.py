@@ -110,6 +110,8 @@ class Condition(BaseModel):
     description: str = Field(..., description="Condition description text")
     source_phrase: str | None = Field(default=None, description="Verbatim phrase from requirement")
     page_number: int | None = Field(default=None, description="PDF page number where the condition was found")
+    non_verifiable: bool = Field(default=False, description="Whether the condition is ambiguous/non-testable")
+    ambiguity_note: str | None = Field(default=None, description="Explanation when non_verifiable is true")
 
 
 class Requirement(BaseModel):

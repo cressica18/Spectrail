@@ -228,6 +228,30 @@ class TestValidateCondition:
         assert cond1.id == "REQ-001.C1"
         assert cond3.id == "REQ-002.C3"
 
+    def test_non_verifiable_flag_propagates(self) -> None:
+        """Condition-level ambiguity flags from the LLM are captured in the schema."""
+        raw = {
+            "description": "The system shall accept new orders via a POST /orders endpoint.",
+            "source_phrase": "accept new orders via a POST /orders endpoint",
+            "non_verifiable": True,
+            "ambiguity_note": "Subjective; no measurable criterion.",
+        }
+        cond, err = _validate_condition(raw, 1, "REQ-001", ORDERS_API_DOC)
+        assert cond is not None
+        assert cond.non_verifiable is True
+        assert cond.ambiguity_note == "Subjective; no measurable criterion."
+        assert err is None
+
+    def test_non_verifiable_defaults_to_false(self) -> None:
+        raw = {
+            "description": "POST /orders accepts new orders",
+            "source_phrase": "accept new orders via a POST /orders endpoint",
+        }
+        cond, err = _validate_condition(raw, 1, "REQ-001", ORDERS_API_DOC)
+        assert cond is not None
+        assert cond.non_verifiable is False
+        assert cond.ambiguity_note is None
+
 
 # ---------------------------------------------------------------------------
 # _validate_requirement

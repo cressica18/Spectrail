@@ -109,7 +109,7 @@ The system shall allow users to reset a forgotten password.
 
     # REQ-001: User Login
     req1 = by_id["REQ-001"]
-    assert req1.title == "User Login"
+    assert isinstance(req1.title, str) and len(req1.title) > 0  # title chosen by model
     assert req1.ambiguity_blocked is False
     assert len(req1.conditions) == 2
     cond_ids_1 = {c.id for c in req1.conditions}
@@ -121,7 +121,7 @@ The system shall allow users to reset a forgotten password.
 
     # REQ-002: Password Reset
     req2 = by_id["REQ-002"]
-    assert req2.title == "Password Reset"
+    assert isinstance(req2.title, str) and len(req2.title) > 0  # title chosen by model
     assert req2.ambiguity_blocked is False
     assert len(req2.conditions) == 2
 
