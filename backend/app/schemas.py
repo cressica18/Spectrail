@@ -275,6 +275,75 @@ class Report(BaseModel):
     investigation_requests_invalid: int = Field(default=0, description="Investigation requests rejected as invalid")
     execution: ExecutionSummary = Field(default_factory=ExecutionSummary, description="Execution policy and runtime execution metadata")
     ai_usage: AIUsageSummary = Field(default_factory=AIUsageSummary, description="Honest AI usage and token metrics")
+    # AST structural relationships preserved for traceability graph.
+    # symbol_to_test_links: symbol_id -> list of test_ids referencing it.
+    # test_to_symbol_links: test_id -> list of symbol_ids it calls/references.
+    symbol_to_test_links: dict[str, list[str]] = Field(default_factory=dict, description="Structural links from symbol IDs to referencing test IDs")
+    test_to_symbol_links: dict[str, list[str]] = Field(default_factory=dict, description="Structural links from test IDs to referenced symbol IDs")
+
+
+# ---------------------------------------------------------------------------
+# Requirement Traceability Graph (Phase 2)
+# ---------------------------------------------------------------------------
+
+class NodeType(str, Enum):
+    REQUIREMENT = "requirement"
+    CONDITION = "condition"
+    EVIDENCE = "evidence"
+    TEST = "test"
+    ASSERTION = "assertion"
+    TEST_RESULT = "test_result"
+    VERDICT = "verdict"
+
+
+class RelationshipType(str, Enum):
+    CONTAINS = "contains"
+    ASSERTS = "asserts"
+    CONTEXT = "context"
+    CANDIDATE = "candidate"
+    STRUCTURAL = "structural"
+    CONTAINS_ASSERTION = "contains_assertion"
+    EXECUTION_RESULT = "execution_result"
+    CONTRIBUTES_TO_VERDICT = "contributes_to_verdict"
+    REJECTED = "rejected"
+
+
+class ProvenanceType(str, Enum):
+    VALIDATED_LINK = "validated_link"
+    CANDIDATE_SET = "candidate_set"
+    REJECTED_CLAIM = "rejected_claim"
+    STRUCTURAL_LINK = "structural_link"
+    TEST_EXECUTION = "test_execution"
+    ASSERTION_EXTRACTION = "assertion_extraction"
+    DETERMINISTIC_VERDICT = "deterministic_verdict"
+    BEST_EFFORT = "best_effort"
+
+
+class TraceNode(BaseModel):
+    id: str = Field(..., description="Stable, deterministic node ID")
+    type: NodeType = Field(..., description="Node type")
+    label: str = Field(..., description="Human-readable label")
+    status: str | None = Field(default=None, description="Verdict or outcome status, where applicable")
+    metadata: dict[str, Any] = Field(default_factory=dict, description="Provenance and source information")
+
+
+class TraceEdge(BaseModel):
+    id: str = Field(..., description="Stable edge ID")
+    source: str = Field(..., description="Source node ID")
+    target: str = Field(..., description="Target node ID")
+    relationship: RelationshipType = Field(..., description="Relationship type")
+    provenance: ProvenanceType = Field(..., description="Data provenance")
+    status: str | None = Field(default=None, description="Edge status: validated, unvalidated, rejected, best_effort, etc.")
+    metadata: dict[str, Any] = Field(default_factory=dict, description="Additional edge details")
+
+
+class TraceabilityGraph(BaseModel):
+    job_id: str = Field(..., description="Job ID this graph was built from")
+    nodes: list[TraceNode] = Field(default_factory=list)
+    edges: list[TraceEdge] = Field(default_factory=list)
+    node_count: int = Field(default=0)
+    edge_count: int = Field(default=0)
+    generated_at: str = Field(..., description="ISO timestamp when the graph was generated")
 
 
 class JobStatusResponse(BaseModel):

@@ -197,6 +197,9 @@ export interface Report {
   investigation_requests_invalid: number
   execution?: ExecutionSummary
   ai_usage?: AIUsageSummary
+  // AST structural relationships preserved for traceability graph (actual link data).
+  symbol_to_test_links: Record<string, string[]>
+  test_to_symbol_links: Record<string, string[]>
 }
 
 export interface ExecutionSummary {

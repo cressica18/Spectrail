@@ -45,7 +45,13 @@ from backend.app.schemas import (
     JobSource,
     JobStage,
     JobStatusResponse,
+    NodeType,
+    ProvenanceType,
+    RelationshipType,
     Report,
+    TraceabilityGraph,
+    TraceEdge,
+    TraceNode,
 )
 from backend.app.trace.writer import TraceWriter
 
@@ -752,6 +758,478 @@ def get_job_trace(request: Request, job_id: str) -> dict[str, Any]:
         "job_id": job_id,
         "events": events,
     }
+
+
+def _evidence_id_to_test_nodeid(evidence_id: str) -> str | None:
+    """Convert a test evidence ID (T:tests/...::test_...) to a pytest nodeid.
+
+    Evidence IDs carry a kind prefix (T:, S:, F:, D:). Test nodeids from
+    pytest do not. Returns None if the evidence ID is not a test reference.
+    """
+    if evidence_id.startswith("T:"):
+        return evidence_id[2:]
+    return None
+
+
+def _build_traceability_graph(report: Report) -> TraceabilityGraph:
+    """Build a Requirement Traceability Graph from a completed Report.
+
+    Constructs nodes and edges from actual Report data only:
+    - Requirement → Condition → Evidence → Test → Assertion → TestResult → Verdict
+    - Structural symbol↔test links from Phase 1 serialized data
+    - Candidate evidence (retrieved but unvalidated) marked explicitly
+    - Rejected claims marked explicitly
+
+    Never fabricates relationships; assertion-to-execution mapping is
+    best-effort (failing-line matching only).
+    """
+    nodes: dict[str, TraceNode] = {}
+    edges: list[TraceEdge] = []
+    edge_counter = 0
+
+    def add_node(
+        node_id: str,
+        node_type: NodeType,
+        label: str,
+        status: str | None = None,
+        metadata: dict[str, Any] | None = None,
+    ) -> str:
+        if node_id not in nodes:
+            nodes[node_id] = TraceNode(
+                id=node_id,
+                type=node_type,
+                label=label,
+                status=status,
+                metadata=metadata or {},
+            )
+        return node_id
+
+    def add_edge(
+        source: str,
+        target: str,
+        relationship: RelationshipType,
+        provenance: ProvenanceType,
+        status: str | None = None,
+        metadata: dict[str, Any] | None = None,
+    ) -> None:
+        nonlocal edge_counter
+        edge_counter += 1
+        edges.append(
+            TraceEdge(
+                id=f"edge:{edge_counter}",
+                source=source,
+                target=target,
+                relationship=relationship,
+                provenance=provenance,
+                status=status,
+                metadata=metadata or {},
+            )
+        )
+
+    # Index evidence items by ID for quick lookup
+    evidence_by_id: dict[str, EvidenceItem] = {
+        e.id: e for e in report.evidence_items
+    }
+
+    # Index test results by nodeid
+    test_result_by_nodeid: dict[str, TestResultItem] = {
+        t.nodeid: t for t in report.test_results.items
+    }
+
+    # Index validated links by condition_id
+    links_by_cond: dict[str, list[ValidatedLink]] = {}
+    for link in report.validated_links:
+        links_by_cond.setdefault(link.condition_id, []).append(link)
+
+    # Index rejected claims by condition_id
+    rejected_by_cond: dict[str, list[RejectedClaim]] = {}
+    for rc in report.rejected_claims:
+        rejected_by_cond.setdefault(rc.condition_id, []).append(rc)
+
+    # Build requirement, condition, verdict nodes and edges
+    for req in report.requirements:
+        req_node_id = f"req:{req.req_id}"
+        add_node(
+            req_node_id,
+            NodeType.REQUIREMENT,
+            f"{req.req_id}: {req.title}",
+            status=req.status,
+            metadata={
+                "source": "report.requirements",
+                "req_id": req.req_id,
+                "reason_code": req.reason_code,
+                "explanation": req.explanation,
+                "suspected_issue": req.suspected_issue,
+            },
+        )
+
+        # Verdict node for this requirement
+        verdict_node_id = f"verdict:{req.req_id}"
+        add_node(
+            verdict_node_id,
+            NodeType.VERDICT,
+            f"Verdict: {req.req_id}",
+            status=req.status,
+            metadata={
+                "source": "deterministic_verdict_engine",
+                "req_id": req.req_id,
+                "status": req.status,
+                "reason_code": req.reason_code,
+                "explanation": req.explanation,
+            },
+        )
+        add_edge(
+            req_node_id,
+            verdict_node_id,
+            RelationshipType.CONTRIBUTES_TO_VERDICT,
+            ProvenanceType.DETERMINISTIC_VERDICT,
+            status="deterministic",
+        )
+
+        for cond in req.conditions:
+            cond_node_id = f"cond:{cond.condition_id}"
+            add_node(
+                cond_node_id,
+                NodeType.CONDITION,
+                cond.condition_id,
+                status=cond.status,
+                metadata={
+                    "source": "report.requirements[].conditions",
+                    "req_id": req.req_id,
+                    "condition_id": cond.condition_id,
+                    "reason_code": cond.reason_code,
+                    "explanation": cond.explanation,
+                    "candidate_evidence_ids": cond.candidate_evidence_ids,
+                },
+            )
+            add_edge(
+                req_node_id,
+                cond_node_id,
+                RelationshipType.CONTAINS,
+                ProvenanceType.DETERMINISTIC_VERDICT,
+                status="contains",
+            )
+            add_edge(
+                cond_node_id,
+                verdict_node_id,
+                RelationshipType.CONTRIBUTES_TO_VERDICT,
+                ProvenanceType.DETERMINISTIC_VERDICT,
+                status="deterministic",
+            )
+
+            # Validated evidence links (asserts / context)
+            cond_links = links_by_cond.get(cond.condition_id, [])
+            linked_ids = {l.evidence_id for l in cond_links}
+            for link in cond_links:
+                ev_node_id = f"evidence:{link.evidence_id}"
+                evidence_item = evidence_by_id.get(link.evidence_id)
+
+                ev_label = link.evidence_id
+                ev_metadata: dict[str, Any] = {
+                    "source": "report.validated_links",
+                    "condition_id": cond.condition_id,
+                    "relation": link.relation,
+                    "link_source": "validated_link",
+                }
+                if evidence_item is not None:
+                    ev_label = evidence_item.qualname or evidence_item.path
+                    ev_metadata.update(
+                        {
+                            "path": evidence_item.path,
+                            "qualname": evidence_item.qualname,
+                            "start_line": evidence_item.start_line,
+                            "end_line": evidence_item.end_line,
+                            "kind": evidence_item.kind.value,
+                            "assertion_count": len(evidence_item.assertions),
+                        }
+                    )
+
+                add_node(ev_node_id, NodeType.EVIDENCE, ev_label, metadata=ev_metadata)
+                add_edge(
+                    cond_node_id,
+                    ev_node_id,
+                    RelationshipType(link.relation)
+                    if link.relation in ("asserts", "context")
+                    else RelationshipType.CONTEXT,
+                    ProvenanceType.VALIDATED_LINK,
+                    status="validated",
+                    metadata={
+                        "assertion_quote": link.assertion_quote,
+                        "line_range": list(link.line_range) if link.line_range else None,
+                    },
+                )
+
+                # Evidence → Assertion nodes (from AST extraction)
+                if evidence_item is not None and link.relation == "asserts":
+                    for assertion in evidence_item.assertions:
+                        assertion_node_id = f"assertion:{_evidence_id_to_test_nodeid(link.evidence_id) or link.evidence_id}:{assertion.line}"
+                        add_node(
+                            assertion_node_id,
+                            NodeType.ASSERTION,
+                            f"Assertion at L{assertion.line}",
+                            metadata={
+                                "source": "report.evidence_items[].assertions",
+                                "evidence_id": link.evidence_id,
+                                "line": assertion.line,
+                                "end_line": assertion.end_line,
+                                "quote": assertion.quote,
+                                "source": assertion.source,
+                            },
+                        )
+                        add_edge(
+                            test_node_id if (test_node_id := f"test:{_evidence_id_to_test_nodeid(link.evidence_id) or link.evidence_id}") in nodes else f"test:{_evidence_id_to_test_nodeid(link.evidence_id) or link.evidence_id}",
+                            assertion_node_id,
+                            RelationshipType.CONTAINS_ASSERTION,
+                            ProvenanceType.ASSERTION_EXTRACTION,
+                            status="extracted",
+                            metadata={"line": assertion.line},
+                        )
+
+            # Candidate evidence (retrieved but unvalidated)
+            cand_ids = cond.candidate_evidence_ids
+            linked_ids = {l.evidence_id for l in cond_links}
+            for cand_id in cand_ids:
+                if cand_id not in linked_ids:
+                    cand_node_id = f"evidence:{cand_id}"
+                    cand_item = evidence_by_id.get(cand_id)
+                    cand_label = cand_item.qualname or cand_item.path if cand_item else cand_id
+                    add_node(
+                        cand_node_id,
+                        NodeType.EVIDENCE,
+                        cand_label,
+                        metadata={
+                            "source": "report.candidate_sets",
+                            "condition_id": cond.condition_id,
+                            "link_source": "candidate_set",
+                        },
+                    )
+                    add_edge(
+                        cond_node_id,
+                        cand_node_id,
+                        RelationshipType.CANDIDATE,
+                        ProvenanceType.CANDIDATE_SET,
+                        status="unvalidated",
+                        metadata={"reason": "retrieved but not validated"},
+                    )
+
+            # Rejected claims
+            for rc in rejected_by_cond.get(cond.condition_id, []):
+                rej_node_id = f"evidence:{rc.evidence_id}"
+                rej_item = evidence_by_id.get(rc.evidence_id)
+                rej_label = rej_item.qualname or rej_item.path if rej_item else rc.evidence_id
+                add_node(
+                    rej_node_id,
+                    NodeType.EVIDENCE,
+                    rej_label,
+                    metadata={
+                        "source": "report.rejected_claims",
+                        "condition_id": cond.condition_id,
+                        "link_source": "rejected_claim",
+                    },
+                )
+                add_edge(
+                    cond_node_id,
+                    rej_node_id,
+                    RelationshipType.REJECTED,
+                    ProvenanceType.REJECTED_CLAIM,
+                    status="rejected",
+                    metadata={
+                        "reason_code": rc.reason_code,
+                        "detail": rc.detail,
+                    },
+                )
+
+    # Build test nodes and test_result edges from test_results
+    if report.test_results and report.test_results.items:
+        for test_item in report.test_results.items:
+            test_node_id = f"test:{test_item.nodeid}"
+            add_node(
+                test_node_id,
+                NodeType.TEST,
+                test_item.nodeid.split("::")[-1] if "::" in test_item.nodeid else test_item.nodeid,
+                status=test_item.outcome,
+                metadata={
+                    "source": "report.test_results.items",
+                    "nodeid": test_item.nodeid,
+                    "phase": test_item.phase,
+                    "is_assertion_failure": test_item.is_assertion_failure,
+                    "failing_file": test_item.failing_file,
+                    "failing_line": test_item.failing_line,
+                    "message_tail": test_item.message_tail,
+                    "duration": test_item.duration,
+                    "executed": report.test_results.executed,
+                    "exec_mode": report.test_results.exec_mode,
+                },
+            )
+
+            # Test → TestResult edge
+            test_result_node_id = f"testresult:{test_item.nodeid}"
+            add_node(
+                test_result_node_id,
+                NodeType.TEST_RESULT,
+                f"Result: {test_item.nodeid}",
+                status=test_item.outcome,
+                metadata={
+                    "source": "report.test_results.items",
+                    "nodeid": test_item.nodeid,
+                    "outcome": test_item.outcome,
+                    "executed": report.test_results.executed,
+                    "exec_mode": report.test_results.exec_mode,
+                },
+            )
+            add_edge(
+                test_node_id,
+                test_result_node_id,
+                RelationshipType.EXECUTION_RESULT,
+                ProvenanceType.TEST_EXECUTION,
+                status="executed" if report.test_results.executed else "not_executed",
+                metadata={"executed": report.test_results.executed},
+            )
+
+            # Assertion nodes from evidence items (test evidence only)
+            test_evidence_id = f"T:{test_item.nodeid}"
+            test_evidence = evidence_by_id.get(test_evidence_id)
+            if test_evidence is not None:
+                for assertion in test_evidence.assertions:
+                    assertion_node_id = f"assertion:{test_item.nodeid}:{assertion.line}"
+                    add_node(
+                        assertion_node_id,
+                        NodeType.ASSERTION,
+                        f"Assertion at L{assertion.line}",
+                        metadata={
+                            "source": "report.evidence_items[].assertions",
+                            "test_nodeid": test_item.nodeid,
+                            "evidence_id": test_evidence_id,
+                            "line": assertion.line,
+                            "end_line": assertion.end_line,
+                            "quote": assertion.quote,
+                            "source": assertion.source,
+                        },
+                    )
+                    add_edge(
+                        test_node_id,
+                        assertion_node_id,
+                        RelationshipType.CONTAINS_ASSERTION,
+                        ProvenanceType.ASSERTION_EXTRACTION,
+                        status="extracted",
+                        metadata={"line": assertion.line},
+                    )
+
+                    # Best-effort assertion → test_result association
+                    if (
+                        test_item.is_assertion_failure
+                        and test_item.failing_line is not None
+                        and assertion.line <= test_item.failing_line <= assertion.end_line
+                    ):
+                        add_edge(
+                            assertion_node_id,
+                            test_result_node_id,
+                            RelationshipType.EXECUTION_RESULT,
+                            ProvenanceType.BEST_EFFORT,
+                            status="best_effort",
+                            metadata={
+                                "failing_line": test_item.failing_line,
+                                "assertion_line": assertion.line,
+                                "assertion_end_line": assertion.end_line,
+                                "match_method": "failing_line_in_assertion_range",
+                            },
+                        )
+
+            # Test → Verdict edges (for each requirement this test validates)
+            for req in report.requirements:
+                for cond in req.conditions:
+                    for link in links_by_cond.get(cond.condition_id, []):
+                        if link.evidence_id == f"T:{test_item.nodeid}":
+                            add_edge(
+                                test_result_node_id,
+                                f"verdict:{req.req_id}",
+                                RelationshipType.CONTRIBUTES_TO_VERDICT,
+                                ProvenanceType.TEST_EXECUTION,
+                                status=test_item.outcome,
+                                metadata={"req_id": req.req_id, "cond_id": cond.condition_id},
+                            )
+
+    # Build evidence → test structural edges for symbol evidence items
+    # (symbol evidence → linked tests via symbol_to_test_links)
+    for evidence_id, test_ids in report.symbol_to_test_links.items():
+        if not evidence_id.startswith("S:"):
+            continue
+        ev_node_id = f"evidence:{evidence_id}"
+        if ev_node_id not in nodes:
+            ev_item = evidence_by_id.get(evidence_id)
+            ev_label = ev_item.qualname or ev_item.path if ev_item else evidence_id
+            add_node(
+                ev_node_id,
+                NodeType.EVIDENCE,
+                ev_label,
+                metadata={
+                    "source": "report.symbol_to_test_links",
+                    "evidence_id": evidence_id,
+                },
+            )
+        for test_id in test_ids:
+            test_node_id = f"test:{_evidence_id_to_test_nodeid(test_id) or test_id}"
+            add_node(
+                test_node_id,
+                NodeType.TEST,
+                test_id.split("::")[-1] if "::" in test_id else test_id,
+                metadata={"source": "report.symbol_to_test_links", "linked_from": evidence_id},
+            )
+            add_edge(
+                ev_node_id,
+                test_node_id,
+                RelationshipType.STRUCTURAL,
+                ProvenanceType.STRUCTURAL_LINK,
+                status="structural",
+                metadata={"symbol_id": evidence_id, "test_id": test_id},
+            )
+
+    return TraceabilityGraph(
+        job_id=report.job_id,
+        nodes=list(nodes.values()),
+        edges=edges,
+        node_count=len(nodes),
+        edge_count=len(edges),
+        generated_at=report.created_at,
+    )
+
+
+@api_router.get("/jobs/{job_id}/traceability", response_model=TraceabilityGraph)
+def get_job_traceability(request: Request, job_id: str) -> TraceabilityGraph:
+    """Retrieve the requirement traceability graph for a completed job.
+
+    Returns a structured graph of nodes and edges representing the complete
+    chain of traceability: requirements → conditions → evidence → tests →
+    assertions → test results → verdicts.
+
+    Uses the same ownership and authorization protections as the report endpoint.
+    Returns 409 if the job has no completed report yet.
+    """
+    _validate_job_id(job_id)
+    job = _get_job_or_404(job_id, request)
+
+    report = job.get("report")
+    if not report:
+        # Try loading from disk (in case process restarted)
+        data_dir = Path(os.environ.get("SPECTRAIL_DATA_DIR", "data/jobs"))
+        report_path = data_dir / job_id / "report.json"
+        partial_path = data_dir / job_id / "report.partial.json"
+        for p in (report_path, partial_path):
+            if p.exists():
+                try:
+                    report = Report.model_validate_json(p.read_text(encoding="utf-8"))
+                    job["report"] = report
+                    break
+                except Exception:
+                    pass
+
+    if not report:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Report not yet available (stage: {job['stage'].value})",
+        )
+
+    return _build_traceability_graph(report)
 
 
 # ---------------------------------------------------------------------------

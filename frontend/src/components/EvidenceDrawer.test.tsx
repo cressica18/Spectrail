@@ -136,6 +136,8 @@ describe('EvidenceDrawer', () => {
     investigation_requests_accepted: 0,
     investigation_requests_duplicate: 0,
     investigation_requests_invalid: 0,
+    symbol_to_test_links: {},
+    test_to_symbol_links: {},
   }
 
   const sampleReq: RequirementVerification = sampleReport.requirements[0]

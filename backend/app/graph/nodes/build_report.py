@@ -188,6 +188,15 @@ def node_build_report(state: dict[str, Any]) -> dict[str, Any]:
         # Gather evidence items from index
         evidence_items = list(index.items.values()) if index else []
 
+        # Serialize AST structural relationships (actual link data, not reconstructions).
+        # These are included as-is so the traceability graph can show symbol<->test
+        # relationships without relying on name-based reconstruction.
+        symbol_to_test_links: dict[str, list[str]] = {}
+        test_to_symbol_links: dict[str, list[str]] = {}
+        if index is not None:
+            symbol_to_test_links = {k: list(v) for k, v in index.symbol_to_test_links.items()}
+            test_to_symbol_links = {k: list(v) for k, v in index.test_to_symbol_links.items()}
+
         # Build execution summary
         uploaded_code_executed = bool(test_results.executed and job_source == JobSource.USER_UPLOAD)
         execution_summary = ExecutionSummary(
@@ -266,6 +275,8 @@ def node_build_report(state: dict[str, Any]) -> dict[str, Any]:
             investigation_requests_invalid=investigation_requests_invalid,
             execution=execution_summary,
             ai_usage=ai_usage,
+            symbol_to_test_links=symbol_to_test_links,
+            test_to_symbol_links=test_to_symbol_links,
         )
 
         # Persist to disk
