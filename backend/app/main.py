@@ -156,10 +156,18 @@ def _validate_startup_config() -> None:
 
 def _setup_signal_handlers() -> None:
     """Set up signal handlers for graceful shutdown."""
+    prev_sigterm = signal.getsignal(signal.SIGTERM)
+    prev_sigint = signal.getsignal(signal.SIGINT)
+
     def _shutdown(signum: int, frame) -> None:
         logger.info("Received signal %d, initiating graceful shutdown...", signum)
         stop_cleanup_task()
-        sys.exit(0)
+        if callable(prev_sigterm) and signum == signal.SIGTERM:
+            prev_sigterm(signum, frame)
+        elif callable(prev_sigint) and signum == signal.SIGINT:
+            prev_sigint(signum, frame)
+        else:
+            sys.exit(0)
 
     try:
         signal.signal(signal.SIGTERM, _shutdown)

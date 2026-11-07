@@ -18,6 +18,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type {
+  ApiError,
   TraceabilityGraph,
   TraceNode,
   TraceNodeType,
@@ -181,22 +182,45 @@ export function TraceabilityGraph({ jobId }: Props) {
   const [filterType, setFilterType] = useState<TraceNodeType | 'all'>('all')
   const [zoom, setZoom] = useState(1)
   const [pan, setPan] = useState({ x: 0, y: 0 })
+  const [retryKey, setRetryKey] = useState(0)
 
   const svgRef = useRef<SVGSVGElement>(null)
 
   useEffect(() => {
+    const controller = new AbortController()
+    let mounted = true
+
     setLoading(true)
     setError(null)
-    getJobTraceability(jobId)
+    setGraph(null)
+    setSelectedNodeId(null)
+
+    getJobTraceability(jobId, controller.signal)
       .then((data) => {
-        setGraph(data)
-        setLoading(false)
+        if (mounted) {
+          setGraph(data)
+          setLoading(false)
+        }
       })
       .catch((err) => {
-        setError(err instanceof Error ? err.message : 'Failed to load traceability graph')
+        if (!mounted || controller.signal.aborted) return
+        const apiErr = err as ApiError
+        const message =
+          apiErr?.detail ||
+          (err instanceof Error ? err.message : 'Failed to load traceability graph')
+        setError(message)
         setLoading(false)
       })
-  }, [jobId])
+
+    return () => {
+      mounted = false
+      controller.abort()
+    }
+  }, [jobId, retryKey])
+
+  const handleRetry = () => {
+    setRetryKey((k) => k + 1)
+  }
 
   const { nodes: filteredNodes, edges: filteredEdges } = useMemo(() => {
     if (!graph) return { nodes: [], edges: [] }
@@ -283,12 +307,18 @@ export function TraceabilityGraph({ jobId }: Props) {
 
   if (error) {
     return (
-      <div className="flex flex-col items-center justify-center h-full p-6 bg-surface text-text-dim font-mono text-xs">
-        <svg width="24" height="24" viewBox="0 0 24 24" className="mb-2 text-rose-400">
+      <div className="flex flex-col items-center justify-center h-full p-8 bg-surface text-text-dim font-mono text-xs text-center space-y-3">
+        <svg width="24" height="24" viewBox="0 0 24 24" className="text-rose-400" aria-hidden="true">
           <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="1.5" />
           <path d="M12 7v6M12 16v1" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
         </svg>
-        <span>{error}</span>
+        <span className="max-w-md">{error}</span>
+        <button
+          onClick={handleRetry}
+          className="mt-2 px-3 py-1.5 rounded-md bg-surface-lift border border-line hover:border-line-bright text-text font-mono text-xs transition-colors"
+        >
+          Retry
+        </button>
       </div>
     )
   }

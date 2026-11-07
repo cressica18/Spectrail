@@ -551,7 +551,8 @@ async def create_example_job(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail=str(exc),
         )
-    except Exception:
+    except Exception as exc:
+        logger.exception("Failed to execute example verification pipeline for job %s: %s", job_id, exc)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to execute example verification pipeline",
@@ -673,7 +674,8 @@ async def create_job(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail=str(exc),
         )
-    except Exception:
+    except Exception as exc:
+        logger.exception("Pipeline execution error for job %s: %s", job_id, exc)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Pipeline execution error — check server logs for details",

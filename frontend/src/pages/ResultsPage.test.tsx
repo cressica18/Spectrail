@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ResultsPage } from './ResultsPage'
 import * as client from '../api/client'
-import type { Report } from '../types/api'
+import type { Report, TraceabilityGraph as TraceabilityGraphData } from '../types/api'
 
 describe('ResultsPage', () => {
   const sampleReport: Report = {
@@ -101,12 +101,47 @@ describe('ResultsPage', () => {
     test_to_symbol_links: {},
   }
 
+  const sampleTraceability: TraceabilityGraphData = {
+    job_id: 'job-98765432-1234',
+    node_count: 2,
+    edge_count: 1,
+    generated_at: '2026-10-22T20:35:09Z',
+    nodes: [
+      {
+        id: 'req::REQ-001',
+        type: 'requirement',
+        label: 'REQ-001: Auth Token',
+        status: 'Verified',
+        metadata: { title: 'Auth Token' },
+      },
+      {
+        id: 'verdict::REQ-001',
+        type: 'verdict',
+        label: 'Verdict: REQ-001',
+        status: 'Verified',
+        metadata: { req_id: 'REQ-001' },
+      },
+    ],
+    edges: [
+      {
+        id: 'e1',
+        source: 'req::REQ-001',
+        target: 'verdict::REQ-001',
+        relationship: 'contributes_to_verdict',
+        provenance: 'test_execution',
+        status: 'Verified',
+        metadata: {},
+      },
+    ],
+  }
+
   beforeEach(() => {
     vi.spyOn(client, 'getJobReport').mockResolvedValue(sampleReport)
     vi.spyOn(client, 'getJobTrace').mockResolvedValue({
       job_id: 'job-98765432-1234',
       events: [],
     })
+    vi.spyOn(client, 'getJobTraceability').mockResolvedValue(sampleTraceability)
   })
 
   afterEach(() => {
@@ -217,5 +252,210 @@ describe('ResultsPage', () => {
       expect(screen.getByText('Live Inference')).toBeInTheDocument()
       expect(screen.getByText('AI Verified')).toBeInTheDocument()
     })
+  })
+
+  // -------------------------------------------------------------------------
+  // Phase 4: Traceability Integration Tests
+  // -------------------------------------------------------------------------
+
+  it('navigates to Requirement Traceability tab and renders the traceability graph with correct jobId', async () => {
+    const user = userEvent.setup()
+    const traceSpy = vi.spyOn(client, 'getJobTraceability').mockResolvedValue(sampleTraceability)
+
+    render(<ResultsPage jobId="job-98765432-1234" onReset={vi.fn()} />)
+
+    await waitFor(() => {
+      expect(screen.getByText('Verification result')).toBeInTheDocument()
+    })
+
+    // Click Requirement Traceability tab
+    const traceTab = screen.getByRole('tab', { name: /Requirement Traceability/i })
+    await user.click(traceTab)
+
+    // Check API was called with the exact jobId
+    expect(traceSpy).toHaveBeenCalledWith('job-98765432-1234', expect.any(AbortSignal))
+
+    // Check Traceability panel content
+    await waitFor(() => {
+      expect(screen.getByText('Requirement Traceability Graph')).toBeInTheDocument()
+      expect(screen.getByText(/End-to-End Audit Chain/i)).toBeInTheDocument()
+      expect(screen.getByText('REQ-001: Auth Token')).toBeInTheDocument()
+    })
+  })
+
+  it('switches to traceability view via shortcut button in Evidence Investigation Map', async () => {
+    const user = userEvent.setup()
+    render(<ResultsPage jobId="job-98765432-1234" onReset={vi.fn()} />)
+
+    await waitFor(() => {
+      expect(screen.getByText('Evidence Investigation Map')).toBeInTheDocument()
+    })
+
+    const switchBtn = screen.getByRole('button', { name: 'Full Traceability Graph →' })
+    await user.click(switchBtn)
+
+    await waitFor(() => {
+      expect(screen.getByText('Requirement Traceability Graph')).toBeInTheDocument()
+    })
+  })
+
+  it('switches back to report view via back button', async () => {
+    const user = userEvent.setup()
+    render(<ResultsPage jobId="job-98765432-1234" onReset={vi.fn()} />)
+
+    await waitFor(() => {
+      expect(screen.getByText('Verification result')).toBeInTheDocument()
+    })
+
+    // Open traceability
+    const traceTab = screen.getByRole('tab', { name: /Requirement Traceability/i })
+    await user.click(traceTab)
+
+    await waitFor(() => {
+      expect(screen.getByText('Requirement Traceability Graph')).toBeInTheDocument()
+    })
+
+    // Click Back to Report
+    const backBtn = screen.getByRole('button', { name: /Back to Report/i })
+    await user.click(backBtn)
+
+    // Report tab should now be active
+    const reportTab = screen.getByRole('tab', { name: /Verification Report/i })
+    expect(reportTab).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByText('Verification result')).toBeInTheDocument()
+  })
+
+  it('handles traceability API error with retry', async () => {
+    const user = userEvent.setup()
+    const traceSpy = vi
+      .spyOn(client, 'getJobTraceability')
+      .mockRejectedValueOnce({ status: 500, detail: 'Server error loading graph' })
+      .mockResolvedValueOnce(sampleTraceability)
+
+    render(<ResultsPage jobId="job-98765432-1234" onReset={vi.fn()} />)
+
+    await waitFor(() => {
+      expect(screen.getByText('Verification result')).toBeInTheDocument()
+    })
+
+    const traceTab = screen.getByRole('tab', { name: /Requirement Traceability/i })
+    await user.click(traceTab)
+
+    // Verify error message is shown
+    await waitFor(() => {
+      expect(screen.getByText('Server error loading graph')).toBeInTheDocument()
+    })
+
+    // Click Retry
+    const retryBtn = screen.getByRole('button', { name: 'Retry' })
+    await user.click(retryBtn)
+
+    // Should resolve on second call and display graph
+    await waitFor(() => {
+      expect(screen.getByText('REQ-001: Auth Token')).toBeInTheDocument()
+    })
+    expect(traceSpy).toHaveBeenCalledTimes(2)
+  })
+
+  it('handles incomplete job (409) with informative message and retry', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(client, 'getJobTraceability').mockRejectedValue({
+      status: 409,
+      detail: 'Report not yet available (stage: running_tests)',
+    })
+
+    render(<ResultsPage jobId="job-98765432-1234" onReset={vi.fn()} />)
+
+    await waitFor(() => {
+      expect(screen.getByText('Verification result')).toBeInTheDocument()
+    })
+
+    const traceTab = screen.getByRole('tab', { name: /Requirement Traceability/i })
+    await user.click(traceTab)
+
+    await waitFor(() => {
+      expect(screen.getByText('Report not yet available (stage: running_tests)')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument()
+    })
+  })
+
+  it('handles empty traceability graph', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(client, 'getJobTraceability').mockResolvedValue({
+      job_id: 'job-98765432-1234',
+      node_count: 0,
+      edge_count: 0,
+      generated_at: '2026-10-22T20:35:09Z',
+      nodes: [],
+      edges: [],
+    })
+
+    render(<ResultsPage jobId="job-98765432-1234" onReset={vi.fn()} />)
+
+    await waitFor(() => {
+      expect(screen.getByText('Verification result')).toBeInTheDocument()
+    })
+
+    const traceTab = screen.getByRole('tab', { name: /Requirement Traceability/i })
+    await user.click(traceTab)
+
+    await waitFor(() => {
+      expect(screen.getByText('No traceability data available for this job.')).toBeInTheDocument()
+    })
+  })
+
+  it('prevents stale data and resets view when switching jobs', async () => {
+    const user = userEvent.setup()
+    const traceSpy = vi.spyOn(client, 'getJobTraceability').mockResolvedValue(sampleTraceability)
+
+    const { rerender } = render(<ResultsPage jobId="job-first-1111" onReset={vi.fn()} />)
+
+    await waitFor(() => {
+      expect(screen.getByText('Verification result')).toBeInTheDocument()
+    })
+
+    // Switch to traceability
+    const traceTab = screen.getByRole('tab', { name: /Requirement Traceability/i })
+    await user.click(traceTab)
+
+    await waitFor(() => {
+      expect(screen.getByText('REQ-001: Auth Token')).toBeInTheDocument()
+    })
+    expect(traceSpy).toHaveBeenCalledWith('job-first-1111', expect.any(AbortSignal))
+
+    // Switch jobId prop to a new job
+    const secondReport = { ...sampleReport, job_id: 'job-second-2222' }
+    vi.spyOn(client, 'getJobReport').mockResolvedValue(secondReport)
+    const secondTraceability = {
+      ...sampleTraceability,
+      job_id: 'job-second-2222',
+      nodes: [
+        {
+          id: 'req::REQ-999',
+          type: 'requirement' as const,
+          label: 'REQ-999: Different Job',
+          status: 'Verified',
+          metadata: {},
+        },
+      ],
+    }
+    traceSpy.mockResolvedValue(secondTraceability)
+
+    rerender(<ResultsPage jobId="job-second-2222" onReset={vi.fn()} />)
+
+    // View should reset to report
+    await waitFor(() => {
+      const activeReportTab = screen.getByRole('tab', { name: /Verification Report/i })
+      expect(activeReportTab).toHaveAttribute('aria-selected', 'true')
+    })
+
+    // Now switch to traceability for second job
+    const secondTraceTab = screen.getByRole('tab', { name: /Requirement Traceability/i })
+    await user.click(secondTraceTab)
+
+    await waitFor(() => {
+      expect(screen.getByText('REQ-999: Different Job')).toBeInTheDocument()
+    })
+    expect(traceSpy).toHaveBeenCalledWith('job-second-2222', expect.any(AbortSignal))
   })
 })

@@ -18,6 +18,7 @@ import { getJobReport, getJobTrace } from '../api/client'
 import { EvidenceDrawer } from '../components/EvidenceDrawer'
 import { TraceViewer } from '../components/TraceViewer'
 import { EvidenceFlowVisualization } from '../components/EvidenceFlowVisualization'
+import { TraceabilityGraph } from '../components/TraceabilityGraph'
 import { ConditionStatusDot } from '../components/ui/ConditionStatusDot'
 import { StatusBadge } from '../components/ui/StatusBadge'
 import type {
@@ -173,6 +174,14 @@ export function ResultsPage({ jobId, onReset }: Props) {
   const [sortDir, setSortDir] = useState<SortDir>('asc')
   const [statusFilter, setStatusFilter] = useState<RequirementStatus | 'all'>('all')
   const [retryCount, setRetryCount] = useState(0)
+  const [activeView, setActiveView] = useState<'report' | 'traceability'>('report')
+  const [hasOpenedTraceability, setHasOpenedTraceability] = useState(false)
+
+  useEffect(() => {
+    setActiveView('report')
+    setHasOpenedTraceability(false)
+    setSelectedReq(null)
+  }, [jobId])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -438,6 +447,83 @@ export function ResultsPage({ jobId, onReset }: Props) {
           </div>
         )}
 
+        {/* View Switcher Tabs */}
+        <div className="flex items-center justify-between border-b border-line pb-px flex-wrap gap-3">
+          <div className="flex items-center gap-1 sm:gap-2" role="tablist" aria-label="Results view mode">
+            <button
+              id="view-report-tab"
+              role="tab"
+              aria-selected={activeView === 'report'}
+              aria-controls="report-view-panel"
+              onClick={() => setActiveView('report')}
+              className={`px-3.5 py-2 font-mono text-xs uppercase tracking-wider font-semibold border-b-2 transition-all flex items-center gap-2 ${
+                activeView === 'report'
+                  ? 'border-accent text-accent bg-accent-dim/10 rounded-t'
+                  : 'border-transparent text-text-muted hover:text-text hover:border-line-bright'
+              }`}
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <rect x="3" y="3" width="18" height="18" rx="2" />
+                <path d="M3 9h18M9 21V9" />
+              </svg>
+              <span>Verification Report</span>
+            </button>
+            <button
+              id="view-traceability-tab"
+              role="tab"
+              aria-selected={activeView === 'traceability'}
+              aria-controls="traceability-view-panel"
+              onClick={() => {
+                setActiveView('traceability')
+                setHasOpenedTraceability(true)
+              }}
+              className={`px-3.5 py-2 font-mono text-xs uppercase tracking-wider font-semibold border-b-2 transition-all flex items-center gap-2 ${
+                activeView === 'traceability'
+                  ? 'border-accent text-accent bg-accent-dim/10 rounded-t'
+                  : 'border-transparent text-text-muted hover:text-text hover:border-line-bright'
+              }`}
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <circle cx="6" cy="6" r="3" />
+                <circle cx="18" cy="18" r="3" />
+                <path d="M8.5 8.5l7 7" />
+              </svg>
+              <span>Requirement Traceability</span>
+            </button>
+          </div>
+
+          {activeView === 'report' ? (
+            <button
+              id="open-traceability-link"
+              onClick={() => {
+                setActiveView('traceability')
+                setHasOpenedTraceability(true)
+              }}
+              className="text-xs font-mono text-accent hover:underline flex items-center gap-1.5 transition-colors py-1"
+            >
+              <span>View Full Traceability Graph</span>
+              <span>→</span>
+            </button>
+          ) : (
+            <button
+              id="back-to-report-link"
+              onClick={() => setActiveView('report')}
+              className="text-xs font-mono text-text-muted hover:text-text flex items-center gap-1.5 transition-colors py-1"
+            >
+              <span>← Back to Report</span>
+            </button>
+          )}
+        </div>
+
+        {/* Verification Report View Panel */}
+        <div
+          id="report-view-panel"
+          role="tabpanel"
+          aria-labelledby="view-report-tab"
+          style={{ display: activeView === 'report' ? 'block' : 'none' }}
+          className="space-y-8"
+        >
+
         {/* 1. Overall Outcome Banner (Forensic Summary Hero) */}
         <div
           className={`card p-5 sm:p-6 border transition-all ${
@@ -570,14 +656,27 @@ export function ResultsPage({ jobId, onReset }: Props) {
 
         {/* 4. Live Evidence Investigation Map with Real Report Data */}
         <section className="space-y-3">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between flex-wrap gap-2">
             <div>
               <p className="section-label">Evidence Tracing</p>
               <h2 className="text-lg font-display font-bold text-text">Evidence Investigation Map</h2>
             </div>
-            <span className="text-xs font-mono text-text-muted hidden sm:inline-block">
-              Traced from live job report
-            </span>
+            <div className="flex items-center gap-3">
+              <span className="text-xs font-mono text-text-muted hidden sm:inline-block">
+                Traced from live job report
+              </span>
+              <button
+                id="switch-to-traceability-btn"
+                onClick={() => {
+                  setActiveView('traceability')
+                  setHasOpenedTraceability(true)
+                }}
+                className="btn-secondary text-xs font-mono py-1 px-2.5 flex items-center gap-1.5"
+              >
+                <span>Full Traceability Graph</span>
+                <span>→</span>
+              </button>
+            </div>
           </div>
 
           <EvidenceFlowVisualization
@@ -731,6 +830,32 @@ export function ResultsPage({ jobId, onReset }: Props) {
           isLoading={traceLoading}
           error={traceError}
         />
+        </div>
+
+        {/* Requirement Traceability View Panel */}
+        {hasOpenedTraceability && (
+          <div
+            id="traceability-view-panel"
+            role="tabpanel"
+            aria-labelledby="view-traceability-tab"
+            style={{ display: activeView === 'traceability' ? 'block' : 'none' }}
+            className="space-y-4"
+          >
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <div>
+                <p className="section-label">End-to-End Audit Chain</p>
+                <h2 className="text-lg font-display font-bold text-text">Requirement Traceability Graph</h2>
+              </div>
+              <span className="text-xs font-mono text-text-muted hidden sm:inline-block">
+                Requirement → Condition → Evidence → Test → Assertion → Result → Verdict
+              </span>
+            </div>
+
+            <div className="card overflow-hidden bg-surface border-line min-h-[640px] flex flex-col">
+              <TraceabilityGraph jobId={jobId} />
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Slide-in Evidence Drawer */}

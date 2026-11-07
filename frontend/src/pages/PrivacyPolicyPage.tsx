@@ -398,20 +398,6 @@ export function PrivacyPolicyPage({ onClose }: { onClose: () => void }) {
             ))}
 
             {/* Footer notice */}
-            <div className="bg-red-950/30 border border-red-900/40 rounded-xl p-4 mt-8">
-              <p className="text-red-300 text-sm font-medium mb-2">
-                ⚠️ Before public deployment, the project owner MUST:
-              </p>
-              <ul className="space-y-1.5 text-sm text-red-200 list-disc list-inside">
-                <li>Replace all <code>[PLACEHOLDERS]</code> in the Contact section with real details</li>
-                <li>Set <code>SPECTRAIL_UPLOAD_CODE</code> and <code>SPECTRAIL_ADMIN_SECRET</code> in production</li>
-                <li>Configure <code>SPECTRAIL_JOB_TTL_SECONDS</code> and <code>SPECTRAIL_CLEANUP_INTERVAL_SECONDS</code> for your compliance needs</li>
-                <li>Verify <code>NEBIUS_BASE_URL</code> and data processing agreement with your LLM provider</li>
-                <li>Confirm legal jurisdiction and appoint DPO if required by applicable law</li>
-                <li>Set <code>SPECTRAIL_DAILY_TOKENS_CAP</code> if you need a daily token budget limit</li>
-                <li>Review this policy with legal counsel for your jurisdiction and use case</li>
-              </ul>
-            </div>
           </div>
         </div>
       </main>
