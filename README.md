@@ -20,7 +20,7 @@ Given a **requirements document** (Markdown / plain text / PDF) and a **Python s
 1. **Ingests the repository** — safely extracts a ZIP archive with path-traversal, archive-bomb, and case-collision defenses; detects the repository root.
 2. **Parses requirements** — extracts structured `Requirement` objects with typed acceptance conditions from Markdown or text; for PDF specifications, extracts text page-by-page with PyMuPDF (native text) and local Tesseract OCR (scanned/image-only pages), preserving page numbers and source references.
 3. **Indexes source code** — builds an AST index of functions, classes, tests, assertion statements, imports, HTTP endpoints, and structural links using Python's `ast` stdlib; no untrusted code is executed.
-4. **Extracts requirements via LLM** (optional) — converts a natural-language requirements document into structured `Requirement` / `Condition` objects using the Google Gemini API (`gemini-2.5-flash`). If LLM credentials are unavailable or the call fails, falls back to a deterministic Markdown/heuristic parser. The LLM proposes; the rule engine decides.
+4. **Extracts requirements via LLM** (optional) — converts a natural-language requirements document into structured `Requirement` / `Condition` objects using the Google Gemini API (`gemini-3.5-flash`). If LLM credentials are unavailable or the call fails, falls back to a deterministic Markdown/heuristic parser. The LLM proposes; the rule engine decides.
 5. **Retrieves candidates** — runs hybrid BM25 + AST structural retrieval to surface relevant tests and symbols for each acceptance condition.
 6. **Links evidence** — validates every proposed code link against verbatim assertion text in the AST index; fabricated quotes are rejected.
 7. **Investigates gaps** (agentic loop) — if conditions remain unresolved after initial linking, a bounded LangGraph investigation loop uses Groq (`openai/gpt-oss-120b`) to propose targeted BM25 searches, symbol expansions, file listings, and file reads (max 2 iterations, 5 requests per iteration). All requests are backend-validated; the LLM never sets a status.
@@ -265,7 +265,7 @@ The effective mode is additionally constrained by `SPECTRAIL_DEPLOYMENT_PROFILE`
 | `LLM_EXTRACTION_PROVIDER` | `gemini` | Provider for requirements extraction (`gemini`) |
 | `LLM_INVESTIGATION_PROVIDER` | `groq` | Provider for agentic investigation (`groq`) |
 | `GEMINI_API_KEY` | — | Google Gemini API key for requirements extraction |
-| `GEMINI_MODEL` | `gemini-2.5-flash` | Gemini model identifier |
+| `GEMINI_MODEL` | `gemini-3.5-flash` | Gemini model identifier |
 | `GEMINI_BASE_URL` | `https://generativelanguage.googleapis.com/v1beta/openai/` | Gemini OpenAI-compatible endpoint |
 | `GROQ_API_KEY` | — | Groq API key for agentic investigation |
 | `GROQ_MODEL` | `openai/gpt-oss-120b` | Groq model identifier |
@@ -386,7 +386,7 @@ See [`docs/LIMITATIONS.md`](docs/LIMITATIONS.md) for the complete list.
 |---|---|
 | Backend API | FastAPI + Uvicorn |
 | Pipeline orchestration | LangGraph |
-| LLM inference | Google Gemini (`gemini-2.5-flash`) + Groq (`openai/gpt-oss-120b`) |
+| LLM inference | Google Gemini (`gemini-3.5-flash`) + Groq (`openai/gpt-oss-120b`) |
 | AST analysis | Python `ast` stdlib |
 | Candidate retrieval | rank-bm25 + AST structural links |
 | PDF ingestion | PyMuPDF (native text), Tesseract OCR (scanned pages) |

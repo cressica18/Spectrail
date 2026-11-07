@@ -44,7 +44,7 @@ def build_ai_usage_summary(
 ) -> AIUsageSummary:
     """Extract truthful AI usage metrics from budget and trace events."""
     gemini_key = os.environ.get("GEMINI_API_KEY", "").strip()
-    gemini_model = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash").strip()
+    gemini_model = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash").strip()
     groq_key = os.environ.get("GROQ_API_KEY", "").strip()
     groq_model = os.environ.get("GROQ_MODEL", "openai/gpt-oss-120b").strip()
 

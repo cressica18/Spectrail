@@ -324,6 +324,10 @@ export function ResultsPage({ jobId, onReset }: Props) {
   const hasInvestigation =
     report.investigation_iterations > 0 || report.investigation_termination_reason != null
 
+  const isAnalysisOnly =
+    !report.test_results?.executed ||
+    (report.execution?.source === 'user_upload' && report.execution?.uploaded_code_executed === false)
+
   const sortIndicator = (key: SortKey) =>
     sortKey === key ? (sortDir === 'asc' ? ' ↑' : ' ↓') : ''
 
@@ -382,7 +386,7 @@ export function ResultsPage({ jobId, onReset }: Props) {
             <span>Created: {formatDate(report.created_at)}</span>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
-            {(!report.test_results?.executed || report.execution?.uploaded_code_executed === false) ? (
+            {isAnalysisOnly ? (
               <span className="tag-mono border-amber-500/40 text-amber-400 bg-amber-950/20">
                 Analysis-only: uploaded code was not executed
               </span>
@@ -398,7 +402,7 @@ export function ResultsPage({ jobId, onReset }: Props) {
         </div>
 
         {/* Analysis-only notice callout for uploads without execution */}
-        {(!report.test_results?.executed || report.execution?.uploaded_code_executed === false) && (
+        {isAnalysisOnly && (
           <div className="bg-amber-950/15 border border-amber-500/30 rounded-lg p-3.5 flex items-start gap-3 text-xs font-mono text-amber-300">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" className="flex-shrink-0 text-amber-400 mt-0.5" aria-hidden="true">
               <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="1.5" />
@@ -419,7 +423,7 @@ export function ResultsPage({ jobId, onReset }: Props) {
           <div className="bg-surface-panel border border-line rounded-lg p-3 flex items-center justify-between flex-wrap gap-3 text-xs font-mono">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="text-text-muted">Model:</span>
-              <span className="text-accent font-semibold">{report.ai_usage.model_id ?? 'gemini-2.5-flash'}</span>
+              <span className="text-accent font-semibold">{report.ai_usage.model_id ?? 'gemini-3.5-flash'}</span>
               <span className="text-text-muted">via {report.ai_usage.provider || 'Gemini + Groq'}</span>
               <span className="text-line-bright">|</span>
               <span className="text-text-muted">Extraction:</span>

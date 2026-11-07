@@ -449,7 +449,7 @@ def get_config() -> ConfigResponse:
     profile = get_deployment_profile()
     gemini_key = os.environ.get("GEMINI_API_KEY", "").strip()
     groq_key = os.environ.get("GROQ_API_KEY", "").strip()
-    model_id = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
+    model_id = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash")
     base_url = os.environ.get("GEMINI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai/")
     llm_configured = bool(gemini_key or groq_key)
     analysis_only = (profile == "hosted_demo" or exec_mode == ExecutionMode.DISABLED)

@@ -225,6 +225,33 @@ describe('ResultsPage', () => {
     })
   })
 
+  it('does not show analysis-only warning for bundled example with Docker execution', async () => {
+    const bundledDockerReport: Report = {
+      ...sampleReport,
+      exec_mode: 'docker',
+      test_results: {
+        ...sampleReport.test_results,
+        executed: true,
+        exec_mode: 'docker',
+      },
+      execution: {
+        mode: 'docker',
+        source: 'bundled_example',
+        uploaded_code_executed: false,
+        reason: null,
+      },
+    }
+    vi.spyOn(client, 'getJobReport').mockResolvedValue(bundledDockerReport)
+
+    render(<ResultsPage jobId="job-98765432-1234" onReset={vi.fn()} />)
+
+    await waitFor(() => {
+      expect(screen.getByText('tests executed (bundled trusted example)')).toBeInTheDocument()
+      expect(screen.queryByText('Analysis-only Mode (Hosted Demo)')).not.toBeInTheDocument()
+      expect(screen.queryByText('Analysis-only: uploaded code was not executed')).not.toBeInTheDocument()
+    })
+  })
+
   it('renders compact AI-usage telemetry strip when ai_usage is present', async () => {
     const aiReport: Report = {
       ...sampleReport,

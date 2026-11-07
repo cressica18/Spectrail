@@ -25,7 +25,7 @@ Before public deployment, the project owner MUST:
 
 - [ ] **LLM Provider & Budget Safeguards**:
   - Configure and verify `GEMINI_API_KEY` (extraction) and `GROQ_API_KEY` (investigation).
-  - Verify model selections (`GEMINI_MODEL=gemini-2.5-flash`, `GROQ_MODEL=openai/gpt-oss-120b`) and base URLs if customized.
+  - Verify model selections (`GEMINI_MODEL=gemini-3.5-flash`, `GROQ_MODEL=openai/gpt-oss-120b`) and base URLs if customized.
   - Verify your Data Processing Agreement (DPA) and data privacy terms with your LLM providers (Google Gemini and Groq).
   - Set `SPECTRAIL_DAILY_TOKENS_CAP` (e.g. `500000` tokens) to enforce a hard daily spend ceiling and prevent runaway usage.
 

@@ -4,7 +4,7 @@ backend/app/llm/client.py
 Multi-provider LLM client for SpecTrail supporting Google Gemini and Groq.
 
 Architecture:
-  - Requirements Extraction: Google Gemini API (gemini-2.5-flash)
+  - Requirements Extraction: Google Gemini API (gemini-3.5-flash)
   - Agentic Investigation & Failure Analysis: Groq API (openai/gpt-oss-120b)
 
 Responsibilities:
@@ -29,7 +29,7 @@ Environment variables:
   LLM_INVESTIGATION_PROVIDER (default: groq)
 
   GEMINI_API_KEY             (required for Gemini extraction)
-  GEMINI_MODEL               (default: gemini-2.5-flash)
+  GEMINI_MODEL               (default: gemini-3.5-flash)
   GEMINI_BASE_URL            (default: https://generativelanguage.googleapis.com/v1beta/openai/)
 
   GROQ_API_KEY               (required for Groq investigation)
@@ -59,7 +59,7 @@ logger = logging.getLogger(__name__)
 # Constants
 # ---------------------------------------------------------------------------
 
-DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash"
 DEFAULT_GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
 
 DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b"

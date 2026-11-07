@@ -139,7 +139,7 @@ def test_api_config_reports_model_id() -> None:
     resp = client.get("/api/config")
     assert resp.status_code == 200
     data = resp.json()
-    assert data["model_id"] == "gemini-2.5-flash"
+    assert data["model_id"] == "gemini-3.5-flash"
 
 
 def test_api_config_does_not_expose_api_key() -> None:

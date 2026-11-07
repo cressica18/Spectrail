@@ -10,8 +10,8 @@ SpecTrail uses task-separated LLM providers for optimal accuracy, cost-efficienc
 
 | Task | Provider | Default Model | Base URL |
 |---|---|---|---|
-| **Requirements Extraction** | Google Gemini API | `gemini-2.5-flash` | `https://generativelanguage.googleapis.com/v1beta/openai/` |
-| **Requirement Interpretation** | Google Gemini API | `gemini-2.5-flash` | `https://generativelanguage.googleapis.com/v1beta/openai/` |
+| **Requirements Extraction** | Google Gemini API | `gemini-3.5-flash` | `https://generativelanguage.googleapis.com/v1beta/openai/` |
+| **Requirement Interpretation** | Google Gemini API | `gemini-3.5-flash` | `https://generativelanguage.googleapis.com/v1beta/openai/` |
 | **Agentic Evidence Investigation** | Groq API | `openai/gpt-oss-120b` | `https://api.groq.com/openai/v1/` |
 | **Test Failure Analysis** | Groq API | `openai/gpt-oss-120b` | `https://api.groq.com/openai/v1/` |
 
@@ -28,7 +28,7 @@ LLM_INVESTIGATION_PROVIDER=groq
 
 # Google Gemini API
 GEMINI_API_KEY=your-gemini-api-key-here
-GEMINI_MODEL=gemini-2.5-flash
+GEMINI_MODEL=gemini-3.5-flash
 GEMINI_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/
 
 # Groq API

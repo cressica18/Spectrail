@@ -512,7 +512,7 @@ def test_resolve_provider_config_gemini_extraction(monkeypatch: pytest.MonkeyPat
     assert provider == "gemini"
     assert key == "gemini-test-key"
     assert "googleapis.com" in url
-    assert model == "gemini-2.5-flash"
+    assert model == "gemini-3.5-flash"
 
 
 def test_resolve_provider_config_groq_investigation(monkeypatch: pytest.MonkeyPatch) -> None:

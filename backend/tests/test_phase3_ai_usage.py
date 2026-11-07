@@ -77,7 +77,7 @@ def test_mock_llm_success_populates_ai_usage(tmp_path: Path):
 
     with patch.dict(os.environ, {
         "GEMINI_API_KEY": "dummy_test_key",
-        "GEMINI_MODEL": "gemini-2.5-flash",
+        "GEMINI_MODEL": "gemini-3.5-flash",
     }):
         with patch("backend.app.graph.nodes.extract.complete_json", return_value=mock_llm_response) as mock_complete:
             # Side effect to simulate budget consumption
@@ -191,7 +191,7 @@ def test_mock_llm_auth_failure_falls_back_and_sanitizes(tmp_path: Path):
 
     with patch.dict(os.environ, {
         "GEMINI_API_KEY": "super_secret_auth_token_xyz987",
-        "GEMINI_MODEL": "gemini-2.5-flash",
+        "GEMINI_MODEL": "gemini-3.5-flash",
     }):
         with patch(
             "backend.app.graph.nodes.extract.complete_json",
@@ -229,7 +229,7 @@ def test_mock_llm_budget_exhaustion_observability(tmp_path: Path):
 
     with patch.dict(os.environ, {
         "GEMINI_API_KEY": "dummy_test_key",
-        "GEMINI_MODEL": "gemini-2.5-flash",
+        "GEMINI_MODEL": "gemini-3.5-flash",
     }):
         with patch(
             "backend.app.graph.nodes.extract.complete_json",
@@ -260,7 +260,7 @@ def test_mock_malformed_json_triggers_fallback(tmp_path: Path):
 
     with patch.dict(os.environ, {
         "GEMINI_API_KEY": "dummy_test_key",
-        "GEMINI_MODEL": "gemini-2.5-flash",
+        "GEMINI_MODEL": "gemini-3.5-flash",
     }):
         with patch(
             "backend.app.graph.nodes.extract.complete_json",
@@ -279,6 +279,36 @@ def test_mock_malformed_json_triggers_fallback(tmp_path: Path):
     assert any("fell back to regex/heuristic parser" in lim for lim in report.limitations)
 
 
+def test_mock_llm_404_not_found_triggers_parser_fallback(tmp_path: Path):
+    """When Gemini returns 404 NotFoundError (e.g. deprecated/unavailable model),
+    extraction cleanly falls back to parser_fallback with honest telemetry."""
+    req_text = "## REQ-001: Addition\n- REQ-001.C1: add(1, 2) returns 3\n"
+    zip_bytes = _make_dummy_zip()
+
+    with patch.dict(os.environ, {
+        "GEMINI_API_KEY": "dummy_test_key",
+        "GEMINI_MODEL": "gemini-3.5-flash",
+    }):
+        with patch(
+            "backend.app.graph.nodes.extract.complete_json",
+            side_effect=LLMError("HTTP 404: NotFoundError (HTTP 404) — model not found on Gemini; verify GEMINI_MODEL"),
+        ):
+            report = run_verification_pipeline(
+                requirements_text=req_text,
+                zip_bytes=zip_bytes,
+                data_dir=tmp_path / "data",
+                job_source=JobSource.USER_UPLOAD,
+            )
+
+    ai = report.ai_usage
+    assert ai.fallback_used is True
+    assert ai.extraction_source == "parser_fallback"
+    assert ai.live_calls == 0
+    assert any("NotFoundError (HTTP 404)" in r and "verify GEMINI_MODEL" in r for r in ai.fallback_reasons)
+    assert len(report.requirements) > 0
+    assert report.requirements[0].req_id == "REQ-001"
+
+
 # ---------------------------------------------------------------------------
 # 6. /api/config honest fields and no secret exposure
 # ---------------------------------------------------------------------------
@@ -287,7 +317,7 @@ def test_api_config_honest_booleans():
     """GET /api/config returns honest booleans and never exposes keys."""
     with patch.dict(os.environ, {
         "GEMINI_API_KEY": "my_super_secret_gemini_key",
-        "GEMINI_MODEL": "gemini-2.5-flash",
+        "GEMINI_MODEL": "gemini-3.5-flash",
         "SPECTRAIL_DEPLOYMENT_PROFILE": "hosted_demo",
     }):
         resp = client.get("/api/config")
