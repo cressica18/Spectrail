@@ -75,23 +75,25 @@ def _validate_startup_config() -> None:
     is_production = os.environ.get("SPECTRAIL_PRODUCTION", "").lower() in ("1", "true", "yes")
 
     # Check critical secrets
-    nebius_key = _get_env_or_secret("NEBIUS_API_KEY", "nebius_api_key")
-    if not nebius_key:
-        msg = "NEBIUS_API_KEY not set — LLM calls will fail"
+    gemini_key = _get_env_or_secret("GEMINI_API_KEY", "gemini_api_key")
+    if not gemini_key:
+        msg = "GEMINI_API_KEY not set — LLM extraction calls will fail"
         if is_production:
             errors.append(msg)
         else:
             warnings.append(msg)
-    elif nebius_key == "your-nebius-api-key-here":
-        errors.append("NEBIUS_API_KEY appears to be the placeholder value")
+    elif gemini_key == "your-gemini-api-key-here":
+        errors.append("GEMINI_API_KEY appears to be the placeholder value")
 
-    nebius_model = _get_env_or_secret("NEBIUS_MODEL_ID", "nebius_model_id")
-    if not nebius_model:
-        msg = "NEBIUS_MODEL_ID not set — LLM calls will fail"
+    groq_key = _get_env_or_secret("GROQ_API_KEY", "groq_api_key")
+    if not groq_key:
+        msg = "GROQ_API_KEY not set — LLM investigation calls will fail"
         if is_production:
             errors.append(msg)
         else:
             warnings.append(msg)
+    elif groq_key == "your-groq-api-key-here":
+        errors.append("GROQ_API_KEY appears to be the placeholder value")
 
     # Check execution mode
     exec_mode = os.environ.get("SPECTRAIL_EXEC_MODE", "").lower().strip()

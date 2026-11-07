@@ -8,7 +8,7 @@ A step-by-step walkthrough of SpecTrail for screen recordings, portfolio demos, 
 
 - [ ] Backend running: `uvicorn backend.app.main:app --host 127.0.0.1 --port 8000`
 - [ ] Frontend running: `cd frontend && npm run dev` (or served from `localhost:8000` in full-stack mode)
-- [ ] `NEBIUS_API_KEY` and `NEBIUS_MODEL_ID` set in environment (optional — bundled example skips LLM extraction)
+- [ ] `GEMINI_API_KEY` and `GROQ_API_KEY` set in environment (optional — bundled example skips LLM extraction)
 - [ ] Docker Desktop running (optional — required only for sandboxed test execution)
 
 ---

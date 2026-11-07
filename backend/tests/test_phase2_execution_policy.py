@@ -188,6 +188,8 @@ def test_child_runner_env_scrubs_secrets(tmp_path: Path):
         return mock_proc
 
     with patch.dict(os.environ, {
+        "GEMINI_API_KEY": "super_secret_gemini_key",
+        "GROQ_API_KEY": "super_secret_groq_key",
         "NEBIUS_API_KEY": "super_secret_key_12345",
         "NEBIUS_MODEL_ID": "secret_model",
         "NEBIUS_BASE_URL": "https://secret.url",
@@ -203,8 +205,8 @@ def test_child_runner_env_scrubs_secrets(tmp_path: Path):
                 profile="development",
             )
 
-    # Assert no NEBIUS_ variables in captured_env
-    leaked = [k for k in captured_env if k.startswith("NEBIUS_")]
+    # Assert no GEMINI_, GROQ_, or NEBIUS_ variables in captured_env
+    leaked = [k for k in captured_env if k.startswith(("GEMINI_", "GROQ_", "NEBIUS_"))]
     assert not leaked, f"Secrets leaked to child runner: {leaked}"
     assert "OTHER_SECRET" not in captured_env
     assert captured_env.get("PYTHONDONTWRITEBYTECODE") == "1"

@@ -1,101 +1,72 @@
-# LLM_NOTES.md — LLM API Configuration and Integration Notes
+# LLM_NOTES.md — Multi-Provider LLM Architecture (Gemini + Groq)
 
-*Last verified: 2026-10-23*
-
----
-
-## 1. API Configuration
-
-SpecTrail uses any **OpenAI-compatible** chat completions API. The default configuration targets the **Nebius Token Factory** running **NVIDIA Nemotron**.
-
-| Parameter | Default value |
-|---|---|
-| API Protocol | OpenAI-compatible Chat Completions (`/v1/chat/completions`, `/v1/models`) |
-| Base URL | `https://api.tokenfactory.nebius.com/v1/` |
-| Model ID | `nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B` |
-| Daily token cap | 200,000 tokens (configurable via `SPECTRAIL_DAILY_TOKENS_CAP`) |
-
-### Changing the model
-
-Any OpenAI-compatible endpoint can be used by setting the following environment variables:
-
-```bash
-NEBIUS_BASE_URL=https://api.openai.com/v1/
-NEBIUS_API_KEY=sk-...
-NEBIUS_MODEL_ID=gpt-4o-mini
-```
+*Last updated: 2026-11-07*
 
 ---
 
-## 2. Cost Model (Nebius Token Factory)
+## 1. Multi-Provider Architecture
 
-As sourced from Nebius Token Factory documentation:
+SpecTrail uses task-separated LLM providers for optimal accuracy, cost-efficiency, and throughput:
 
-- **Input tokens**: $0.06 per 1,000,000 tokens
-- **Output tokens**: $0.24 per 1,000,000 tokens
-
-### Per-run cost estimate
-
-| Stage | Input tokens | Output tokens | Cost (approx.) |
+| Task | Provider | Default Model | Base URL |
 |---|---|---|---|
-| `extract_requirements` | 1,500–2,500 | 400–600 | ~$0.00024 |
-| `investigate` (per iteration) | 1,500–2,500 | 300–500 | ~$0.00020 |
-| **Total per run** | — | — | **< $0.001** |
+| **Requirements Extraction** | Google Gemini API | `gemini-2.5-flash` | `https://generativelanguage.googleapis.com/v1beta/openai/` |
+| **Requirement Interpretation** | Google Gemini API | `gemini-2.5-flash` | `https://generativelanguage.googleapis.com/v1beta/openai/` |
+| **Agentic Evidence Investigation** | Groq API | `openai/gpt-oss-120b` | `https://api.groq.com/openai/v1/` |
+| **Test Failure Analysis** | Groq API | `openai/gpt-oss-120b` | `https://api.groq.com/openai/v1/` |
 
-The daily budget cap (`SPECTRAIL_DAILY_TOKENS_CAP=200000`) caps maximum daily spend at approximately **$0.06–$0.12/day**.
+Both providers are interfaced via the standard OpenAI SDK client protocol with structured JSON output modes (`response_format={"type": "json_object"}`).
 
 ---
 
-## 3. Smoke Test
-
-Run the bounded smoke test to verify API connectivity:
+## 2. Environment Configuration
 
 ```bash
-python scripts/check_nebius.py
+# Provider selection
+LLM_EXTRACTION_PROVIDER=gemini
+LLM_INVESTIGATION_PROVIDER=groq
+
+# Google Gemini API
+GEMINI_API_KEY=your-gemini-api-key-here
+GEMINI_MODEL=gemini-2.5-flash
+GEMINI_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/
+
+# Groq API
+GROQ_API_KEY=your-groq-api-key-here
+GROQ_MODEL=openai/gpt-oss-120b
+GROQ_BASE_URL=https://api.groq.com/openai/v1/
 ```
 
-This lists available models and performs a minimal token completion — no pipeline is executed and token use is minimal (< 100 tokens).
+Model IDs and endpoints are fully configurable via environment variables without requiring code changes.
 
 ---
 
-## 4. Live End-to-End Test
+## 3. Data Handling and Privacy
 
-```bash
-python scripts/smoke_live.py --confirm-live
-```
-
-Runs the full bundled `orders_api` pipeline against the live Nebius API and reports:
-
-- AI call count and token usage
-- Whether fallback mode was triggered
-- Final requirement verdicts
-
-The `--confirm-live` flag is required to prevent accidental API use.
+- **Requirements extraction**: Natural-language specification text and prompt templates are sent to the Google Gemini API.
+- **Agentic evidence investigation**: Unresolved condition descriptions, relevant AST symbols, and bounded file/code snippets are sent to the Groq API.
+- **Secrets and keys**: API keys are loaded strictly from the environment and are never logged, printed, sent to clients, or included in traces or reports.
+- **Privacy notice**: Standard / free-tier usage should not be assumed to have zero-retention privacy guarantees; appropriate commercial agreements or enterprise API tiers should be configured for sensitive source code.
+- **Offline / deterministic mode**: When `GEMINI_API_KEY` and `GROQ_API_KEY` are unset, SpecTrail functions completely in deterministic AST and heuristic mode.
 
 ---
 
-## 5. LLM Call Sites
+## 4. Cost and Budget Observability
 
-SpecTrail calls the LLM in exactly two places:
-
-1. **`extract_requirements`** — Converts a natural language requirements document into structured `Requirement` / `Condition` objects. Skipped for the bundled `orders_api` example (pre-extracted requirements are used).
-
-2. **`investigate`** — Bounded investigation loop. When conditions remain unresolved after initial BM25 retrieval, the LLM proposes structured retrieval requests (BM25 searches, symbol expansions, file listings). Max 2 iterations, 5 requests per iteration. All requests are backend-validated.
-
-**The LLM never:**
-- Sets or overrides a `Verified`, `Failed`, or `Unverified` status.
-- Proposes arbitrary shell commands.
-- References filesystem paths outside the indexed repository.
-- Bypasses the deterministic evidence validator.
+SpecTrail enforces strict bounded execution:
+- Bounded retries: maximum 2 retries on 429/5xx with exponential back-off and `Retry-After` header respect.
+- Bounded investigation rounds: maximum 2 iterations with 5 requests per iteration.
+- SHA-256 disk cache: identical prompts are served from cache without consuming live tokens.
+- Per-job budget tracker: tracks `tokens_in`, `tokens_out`, `live_calls`, and `cache_hits`.
+- Daily token cap: global persistent cap (`SPECTRAIL_DAILY_TOKENS_CAP`) prevents unbounded daily spending.
 
 ---
 
-## 6. Fallback Behaviour
+## 5. Architectural Guardrails
 
-If the LLM API is unavailable, credentials are unset, or the daily budget is exhausted:
-
-- `extract_requirements` falls back to deterministic Markdown/text regex parsing (no LLM call).
-- `investigate` is skipped entirely.
-- Requirements that cannot be resolved without the investigation loop are honestly marked `Unverified`.
-- The API response `ai_usage` field reports `fallback_used: true` and the reason.
-- **No mock responses are substituted in production.** If inference fails, it fails openly.
+**The LLM is an assistant, never the authority:**
+- The LLM proposes candidate requirements and evidence requests.
+- All acceptance condition `source_phrase`s must match verbatim in the original document.
+- All code evidence links are verified against real AST statements in the repository index.
+- Final verdicts (`Verified`, `Failed`, `Unverified`) are calculated solely by the deterministic status engine based on verified evidence and real test results.
+- The LLM can never independently mark a requirement as Verified.

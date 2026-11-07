@@ -33,6 +33,8 @@ def _get_known_secrets() -> set[str]:
     """Retrieve known environment secret values with length >= 4 for string masking."""
     secrets = set()
     for env_var in (
+        "GEMINI_API_KEY",
+        "GROQ_API_KEY",
         "NEBIUS_API_KEY",
         "SPECTRAIL_UPLOAD_CODE",
         "SPECTRAIL_ADMIN_SECRET",

@@ -25,7 +25,7 @@ This document details the known limitations, edge cases, and residual risks in S
 ### 1.4 LLM Capabilities & Hallucination Resistance
 - **Structural Guardrails**: While LLMs can hallucinate links or requirements, SpecTrail enforces that any model claim not matching an exact, verbatim AST assertion statement extracted from the codebase is rejected (`QUOTE_NOT_IN_ASSERTION`).
 - **Reasoning Overhead**: Large reasoning models may produce `<think>...</think>` tags or verbose explanations. SpecTrail strips reasoning blocks before JSON parsing.
-- **Fail-Safe Fallbacks**: If Nebius Token Factory credentials are unset, invalid, or exhausted, the pipeline falls back to deterministic markdown regex parsing without crashing or hallucinating verification proof.
+- **Fail-Safe Fallbacks**: If LLM provider credentials (Gemini or Groq) are unset, invalid, or exhausted, the pipeline falls back to deterministic markdown regex parsing without crashing or hallucinating verification proof.
 
 ---
 
@@ -60,5 +60,5 @@ This document details the known limitations, edge cases, and residual risks in S
 - For enterprise multi-tenant deployments, Option C architecture (decoupled worker microVMs with per-user authentication and database persistence) should be implemented. See [docs/FUTURE_EXECUTION_ARCHITECTURE.md](FUTURE_EXECUTION_ARCHITECTURE.md).
 
 ### 2.6 Secret Management
-- `NEBIUS_API_KEY` is never logged, printed, or sent in API responses or trace files.
+- `GEMINI_API_KEY` and `GROQ_API_KEY` are never logged, printed, or sent in API responses or trace files.
 - Traces automatically redact sensitive authorization headers, bearer tokens, and configured secrets before persisting or emitting events.

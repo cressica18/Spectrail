@@ -24,8 +24,9 @@ Before public deployment, the project owner MUST:
   - Configure `SPECTRAIL_CLEANUP_INTERVAL_SECONDS` (default: 300 seconds / 5 minutes) to ensure expired job artifacts and temporary directories are promptly purged from disk.
 
 - [ ] **LLM Provider & Budget Safeguards**:
-  - Configure and verify `NEBIUS_API_KEY`, `NEBIUS_MODEL_ID`, and `NEBIUS_BASE_URL`.
-  - Verify your Data Processing Agreement (DPA) and data privacy terms with your LLM provider (e.g. ensuring zero-retention / non-training terms for API requests).
+  - Configure and verify `GEMINI_API_KEY` (extraction) and `GROQ_API_KEY` (investigation).
+  - Verify model selections (`GEMINI_MODEL=gemini-2.5-flash`, `GROQ_MODEL=openai/gpt-oss-120b`) and base URLs if customized.
+  - Verify your Data Processing Agreement (DPA) and data privacy terms with your LLM providers (Google Gemini and Groq).
   - Set `SPECTRAIL_DAILY_TOKENS_CAP` (e.g. `500000` tokens) to enforce a hard daily spend ceiling and prevent runaway usage.
 
 - [ ] **Sandbox & Execution Security**:

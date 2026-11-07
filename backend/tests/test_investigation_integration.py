@@ -654,7 +654,7 @@ class TestBudgetAndProviderFailures:
         state = _make_state()
         with patch(
             "backend.app.graph.nodes.investigate.complete_json",
-            side_effect=LLMError("APIConnectionError — could not reach Nebius endpoint"),
+            side_effect=LLMError("APIConnectionError — could not reach LLM endpoint"),
         ):
             result = node_investigate(state)
         assert result["investigation_termination_reason"] == "llm_error"
@@ -1068,7 +1068,7 @@ class TestEndToEndHttpUploadInvestigation:
 
     Submits a custom repository ZIP through POST /api/jobs, runs the real
     LangGraph pipeline with real AST indexing/BM25/linking, mocks only the LLM
-    (no live Nebius calls), and verifies:
+    (no live LLM calls), and verifies:
     - Investigation runs automatically (bounded default) when evidence is insufficient.
     - Real investigation tools (search / read_file) retrieve actual repository evidence.
     - Evidence integrity: fabricated file IDs rejected, real IDs accepted.

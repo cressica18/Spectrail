@@ -91,5 +91,5 @@ graph TD
 | **Archive Ingestion** | Max 5 MB compressed, max 15 MB uncompressed, max 300 files, max 256 KB per file, max 10 directory levels. Rejects symlinks, absolute paths, and zip-slip path traversal (`..`). |
 | **Sandbox Execution** | Pinned Docker runner image (`docker/runner`). Executes with `--network none`, `--read-only`, `--cap-drop ALL`, `--security-opt no-new-privileges`, `--pids-limit 128`, `--memory 512m`, `--cpus 1`, `--user 10001`. |
 | **Fixed Commands** | Tests execute only the predefined pytest command with custom plugin (`spectrail_plugin.py`). Model cannot supply shell commands. |
-| **API Secret Hygiene** | `NEBIUS_API_KEY` is loaded from the environment and never returned via API, never rendered in the frontend, never saved to disk in traces or reports, and excluded from version control. |
+| **API Secret Hygiene** | `GEMINI_API_KEY` and `GROQ_API_KEY` are loaded from the environment and never returned via API, never rendered in the frontend, never saved to disk in traces or reports, and excluded from version control. |
 | **Deterministic Rule Engine** | Model proposed links must match exact normalized AST quotes. If an assertion is not found, the claim is rejected as `QUOTE_NOT_IN_ASSERTION`. |

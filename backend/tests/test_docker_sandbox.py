@@ -224,6 +224,8 @@ def test_docker_secret_scrubbing_no_secrets_in_env(
     monkeypatch.setattr("backend.app.sandbox.runner.ensure_runner_image", lambda *_: (True, None, None))
 
     # Plant dummy secrets in host environment
+    monkeypatch.setenv("GEMINI_API_KEY", "secret-gemini-token-12345")
+    monkeypatch.setenv("GROQ_API_KEY", "secret-groq-token-12345")
     monkeypatch.setenv("NEBIUS_API_KEY", "secret-nebius-token-12345")
     monkeypatch.setenv("SPECTRAIL_ADMIN_SECRET", "super-admin-secret-999")
     monkeypatch.setenv("SPECTRAIL_UPLOAD_CODE", "upload-access-code-777")
@@ -248,10 +250,12 @@ def test_docker_secret_scrubbing_no_secrets_in_env(
     )
 
     assert results.executed
+    assert "GEMINI_API_KEY" not in captured_env
+    assert "GROQ_API_KEY" not in captured_env
     assert "NEBIUS_API_KEY" not in captured_env
     assert "SPECTRAIL_ADMIN_SECRET" not in captured_env
     assert "SPECTRAIL_UPLOAD_CODE" not in captured_env
-    assert not any(k.startswith("NEBIUS_") for k in captured_env)
+    assert not any(k.startswith(("GEMINI_", "GROQ_", "NEBIUS_")) for k in captured_env)
 
 
 # ===========================================================================

@@ -552,8 +552,9 @@ def test_cors_wildcard_logs_warning(caplog):
 # ---------------------------------------------------------------------------
 # 14. Security: Readiness Probe
 # ---------------------------------------------------------------------------
-def test_readiness_probe_checks_storage():
-    """Readiness probe returns 503 if storage unavailable."""
+def test_readiness_probe_checks_storage(monkeypatch):
+    """Readiness probe returns 200 and checks storage."""
+    monkeypatch.setattr("backend.app.sandbox.modes.is_docker_available", lambda: True)
     from backend.app.main import app
     from fastapi.testclient import TestClient
 
@@ -592,6 +593,8 @@ def test_production_mode_fails_on_missing_secrets(monkeypatch):
 
     # Explicit production mode
     monkeypatch.setenv("SPECTRAIL_PRODUCTION", "1")
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
     monkeypatch.delenv("NEBIUS_API_KEY", raising=False)
     monkeypatch.delenv("NEBIUS_MODEL_ID", raising=False)
     monkeypatch.delenv("SPECTRAIL_ADMIN_SECRET", raising=False)
@@ -610,6 +613,8 @@ def test_upload_code_without_production_does_not_exit(monkeypatch, caplog):
 
     monkeypatch.setenv("SPECTRAIL_UPLOAD_CODE", "test-code")
     monkeypatch.delenv("SPECTRAIL_PRODUCTION", raising=False)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
     monkeypatch.delenv("NEBIUS_API_KEY", raising=False)
     monkeypatch.delenv("NEBIUS_MODEL_ID", raising=False)
     monkeypatch.delenv("SPECTRAIL_ADMIN_SECRET", raising=False)
@@ -629,6 +634,8 @@ def test_development_mode_allows_missing_secrets(monkeypatch, caplog):
     monkeypatch.delenv("SPECTRAIL_ADMIN_SECRET", raising=False)
     monkeypatch.delenv("SPECTRAIL_CORS_ORIGINS", raising=False)
     monkeypatch.delenv("SPECTRAIL_PRODUCTION", raising=False)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
     monkeypatch.delenv("NEBIUS_API_KEY", raising=False)
     monkeypatch.delenv("NEBIUS_MODEL_ID", raising=False)
     monkeypatch.delenv("SPECTRAIL_OWNERSHIP_HMAC_SECRET", raising=False)
@@ -636,7 +643,8 @@ def test_development_mode_allows_missing_secrets(monkeypatch, caplog):
     # Should not raise, just log warnings
     with caplog.at_level(logging.WARNING):
         _validate_startup_config()
-        assert "NEBIUS_API_KEY not set" in caplog.text
+        assert "GEMINI_API_KEY not set" in caplog.text
+        assert "GROQ_API_KEY not set" in caplog.text
         assert "SPECTRAIL_UPLOAD_CODE not set" in caplog.text
 
 

@@ -306,8 +306,18 @@ def run_tests(
             clean_env["PYTHONPATH"] = str(plugin_dir)
 
         # Assert no host secrets reach child environment
-        secret_keys = ("NEBIUS_API_KEY", "SPECTRAIL_UPLOAD_CODE", "SPECTRAIL_ADMIN_SECRET", "SPECTRAIL_OWNERSHIP_HMAC_SECRET")
-        assert not any(k.startswith("NEBIUS_") or k in secret_keys for k in clean_env), (
+        secret_keys = (
+            "GEMINI_API_KEY",
+            "GROQ_API_KEY",
+            "NEBIUS_API_KEY",
+            "SPECTRAIL_UPLOAD_CODE",
+            "SPECTRAIL_ADMIN_SECRET",
+            "SPECTRAIL_OWNERSHIP_HMAC_SECRET",
+        )
+        assert not any(
+            k.startswith(("GEMINI_", "GROQ_", "NEBIUS_")) or k in secret_keys
+            for k in clean_env
+        ), (
             "Secrets leaked to runner environment!"
         )
 
@@ -491,7 +501,10 @@ def run_tests(
             clean_env["DOCKER_HOST"] = os.environ["DOCKER_HOST"]
 
         # Assert no host secrets reach child environment
-        assert not any(k.startswith("NEBIUS_") or k.startswith("SPECTRAIL_") for k in clean_env), (
+        assert not any(
+            k.startswith(("GEMINI_", "GROQ_", "NEBIUS_", "SPECTRAIL_"))
+            for k in clean_env
+        ), (
             "Secrets leaked to Docker runner environment!"
         )
 

@@ -41,14 +41,15 @@ from backend.app.schemas import Condition, Requirement
 # ---------------------------------------------------------------------------
 
 def _credentials_available() -> bool:
-    """Return True if live Gemini credentials are configured (without revealing them)."""
+    """Return True if live credentials and explicit live test opt-in are configured."""
+    opt_in = os.environ.get("SPECTRAIL_ALLOW_LIVE_TESTS", "").lower() in ("1", "true", "yes")
     api_key = os.environ.get("GEMINI_API_KEY", "")
-    return bool(api_key and len(api_key) > 0)
+    return bool(opt_in and api_key and len(api_key) > 0)
 
 
 live_requires_creds = pytest.mark.skipif(
     not _credentials_available(),
-    reason="Live Gemini credentials (GEMINI_API_KEY) not configured",
+    reason="Live Gemini credentials or SPECTRAIL_ALLOW_LIVE_TESTS=1 not configured",
 )
 
 

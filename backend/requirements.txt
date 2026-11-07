@@ -1,7 +1,7 @@
 # SpecTrail backend requirements
 # Pin exact versions after Phase 1 verifies compatibility.
 
-# Nebius OpenAI-compatible client
+# Multi-provider OpenAI-compatible client (Gemini + Groq)
 openai>=1.55.0,<2.0.0
 
 # Environment variable loading

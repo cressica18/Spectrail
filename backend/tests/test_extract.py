@@ -4,7 +4,7 @@ backend/tests/test_extract.py
 Unit tests for backend/app/graph/nodes/extract.py.
 
 All tests use mock LLM clients (injected via the ``client`` parameter).
-No real Nebius API calls are made.
+No real LLM API calls are made.
 
 Run:
     cd /path/to/Spectrail && python -m pytest backend/tests/test_extract.py -q
@@ -76,7 +76,7 @@ def _make_fake_client(response_body: dict[str, Any]) -> OpenAI:
     http = httpx.Client(transport=FixedTransport())
     return OpenAI(
         api_key="fake-key-32chars-xxxxxxxxxxx",
-        base_url="https://fake.nebius.test/v1/",
+        base_url="https://fake.gemini.test/v1/",
         http_client=http,
         max_retries=0,
     )
@@ -94,7 +94,7 @@ def _make_error_client(status: int, error_type: str = "error") -> OpenAI:
     http = httpx.Client(transport=ErrorTransport())
     return OpenAI(
         api_key="fake-key-32chars-xxxxxxxxxxx",
-        base_url="https://fake.nebius.test/v1/",
+        base_url="https://fake.gemini.test/v1/",
         http_client=http,
         max_retries=0,
     )

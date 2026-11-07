@@ -96,7 +96,7 @@ Spectrail/
 │   │   ├── graph/        # LangGraph state machine and node definitions
 │   │   ├── ingest/       # Secure archive ingestion, requirements parser (PDF + OCR)
 │   │   ├── inspector/    # AST index builder (functions, classes, tests, asserts)
-│   │   ├── llm/          # Nebius LLM client, budget, cache, prompts
+│   │   ├── llm/          # Multi-provider LLM client (Gemini + Groq), budget, cache, prompts
 │   │   ├── retrieval/    # BM25 hybrid retriever and evidence linker
 │   │   ├── sandbox/      # Docker and trusted execution runners
 │   │   ├── status/       # Deterministic verification status engine
@@ -113,7 +113,7 @@ Spectrail/
 │   ├── DEMO_WALKTHROUGH.md # Step-by-step demonstration walkthrough
 │   ├── EVALUATION.md     # Benchmark harness and golden dataset (G01–G08)
 │   ├── LIMITATIONS.md    # Known limitations and residual risks
-│   └── LLM_NOTES.md      # Nebius LLM API configuration, cost model, smoke test guide
+│   └── LLM_NOTES.md      # Multi-provider LLM API configuration, cost model, smoke test guide
 ├── eval/
 │   ├── cases/            # G01–G08 golden evaluation cases
 │   ├── metrics.py        # Retrieval, linking, and status metric formulas
@@ -126,7 +126,7 @@ Spectrail/
 │       ├── components/   # EvidenceDrawer, TraceViewer, EvidenceFlowVisualization
 │       ├── pages/        # LandingPage, ProgressPage, ResultsPage
 │       └── types/        # TypeScript schemas mirroring backend
-├── scripts/              # Developer utilities (Nebius smoke test, extract CLI, live smoke)
+├── scripts/              # Developer utilities (LLM smoke test, extract CLI, live smoke)
 ├── deploy/               # Self-hosted deployment files (systemd, Caddy, Docker Compose)
 ├── docker-compose.yml    # Full-stack local Docker Compose
 ├── docker-compose.dev.yml # Development Docker Compose override

@@ -112,7 +112,7 @@ The agentic investigation loop is implemented (Phase 9) and wired into the LangG
 
 ### Measured Comparison (mock / CI mode)
 
-Measured using `python -m eval.run --mode mock --case all` for both variants. No live Nebius credentials are configured in this environment, so the investigation loop's `complete_json` call cannot reach the model; the loop makes one attempt, records `llm_error`, and stops within bounds. Consequently the agentic variant cannot add evidence in mock mode, and the measured results are **identical** to baseline:
+Measured using `python -m eval.run --mode mock --case all` for both variants. No live LLM credentials are configured in this environment, so the investigation loop's `complete_json` call cannot reach the model; the loop makes one attempt, records `llm_error`, and stops within bounds. Consequently the agentic variant cannot add evidence in mock mode, and the measured results are **identical** to baseline:
 
 | Metric | Baseline | Agentic | Delta |
 |---|---|---|---|
@@ -128,7 +128,7 @@ Measured using `python -m eval.run --mode mock --case all` for both variants. No
 
 ### Interpretation (per plan Section 8)
 
-The plan's interpretation rule: claim improvement only if agentic raises link recall (or correct-status count) on at least one case **and** does not increase False-Verified. On this dataset, agentic does **not** improve on baseline and does not increase False-Verified (both 0). Per the rule, **no performance improvement is claimed**. The loop is implemented as an inspectable, bounded feature with an honest measured result; whether to ship it enabled or disabled by default is a product decision pending live-model measurement (which requires Nebius credentials and an explicit `SPECTRAIL_ALLOW_LIVE_EVAL=1` opt-in).
+The plan's interpretation rule: claim improvement only if agentic raises link recall (or correct-status count) on at least one case **and** does not increase False-Verified. On this dataset, agentic does **not** improve on baseline and does not increase False-Verified (both 0). Per the rule, **no performance improvement is claimed**. The loop is implemented as an inspectable, bounded feature with an honest measured result; whether to ship it enabled or disabled by default is a product decision pending live-model measurement (which requires LLM credentials and an explicit `SPECTRAIL_ALLOW_LIVE_EVAL=1` opt-in).
 
 ---
 
