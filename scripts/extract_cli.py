@@ -7,10 +7,10 @@ Small CLI for a live extraction smoke test on a requirements document.
 Usage:
     python scripts/extract_cli.py examples/orders_api/requirements.md
 
-Environment variables required (loaded from .env):
-    NEBIUS_API_KEY
-    NEBIUS_BASE_URL
-    NEBIUS_MODEL_ID
+Environment variables (loaded from .env):
+    GEMINI_API_KEY
+    GEMINI_MODEL (default: gemini-2.5-flash)
+    GEMINI_BASE_URL (optional)
 
 SECURITY: never prints the API key; reads only from environment / .env.
 """
@@ -49,7 +49,7 @@ def main(argv: list[str] | None = None) -> int:
 
     doc = req_path.read_text(encoding="utf-8")
     print(f"Document: {req_path} ({len(doc)} chars)")
-    print(f"Model: {os.environ.get('NEBIUS_MODEL_ID', '(not set)')}")
+    print(f"Model: {os.environ.get('GEMINI_MODEL', 'gemini-2.5-flash')}")
     print(f"Cache: {'bypassed' if bypass_cache else 'enabled'}")
     print("-" * 60)
 

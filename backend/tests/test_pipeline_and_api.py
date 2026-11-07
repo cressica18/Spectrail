@@ -131,19 +131,19 @@ def test_api_config_reports_base_url() -> None:
     assert resp.status_code == 200
     data = resp.json()
     assert "base_url" in data
-    assert data["base_url"] == "https://api.tokenfactory.nebius.com/v1/"
+    assert data["base_url"] == "https://generativelanguage.googleapis.com/v1beta/openai/"
 
 
 def test_api_config_reports_model_id() -> None:
-    """The /api/config endpoint reports the configured Nebius model ID."""
+    """The /api/config endpoint reports the configured model ID."""
     resp = client.get("/api/config")
     assert resp.status_code == 200
     data = resp.json()
-    assert data["model_id"] == "nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B"
+    assert data["model_id"] == "gemini-2.5-flash"
 
 
 def test_api_config_does_not_expose_api_key() -> None:
-    """The /api/config endpoint never exposes the NEBIUS_API_KEY secret."""
+    """The /api/config endpoint never exposes the API key secrets."""
     resp = client.get("/api/config")
     assert resp.status_code == 200
     data = resp.json()

@@ -489,17 +489,46 @@ def test_cache_key_different_model() -> None:
 
 
 # ---------------------------------------------------------------------------
-# make_client: missing key
+# make_client & multi-provider resolution
 # ---------------------------------------------------------------------------
 
 def test_make_client_missing_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
     monkeypatch.delenv("NEBIUS_API_KEY", raising=False)
     with pytest.raises(LLMAuthError):
-        make_client()
+        make_client(provider="gemini")
 
 
 def test_make_client_with_key(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("NEBIUS_API_KEY", "test-key-for-unit-test")
-    monkeypatch.setenv("NEBIUS_BASE_URL", "https://fake.nebius.test/v1/")
-    c = make_client()
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key-for-unit-test")
+    c = make_client(provider="gemini")
     assert c is not None
+
+
+def test_resolve_provider_config_gemini_extraction(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("GEMINI_API_KEY", "gemini-test-key")
+    provider, key, url, model = llm_client.resolve_provider_config(task="extraction")
+    assert provider == "gemini"
+    assert key == "gemini-test-key"
+    assert "googleapis.com" in url
+    assert model == "gemini-2.5-flash"
+
+
+def test_resolve_provider_config_groq_investigation(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("GROQ_API_KEY", "groq-test-key")
+    provider, key, url, model = llm_client.resolve_provider_config(stage="investigate")
+    assert provider == "groq"
+    assert key == "groq-test-key"
+    assert "groq.com" in url
+    assert model == "openai/gpt-oss-120b"
+
+
+def test_resolve_provider_config_overrides(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("LLM_EXTRACTION_PROVIDER", "groq")
+    monkeypatch.setenv("GROQ_API_KEY", "custom-groq-key")
+    monkeypatch.setenv("GROQ_MODEL", "custom-model")
+    provider, key, url, model = llm_client.resolve_provider_config(task="extraction")
+    assert provider == "groq"
+    assert key == "custom-groq-key"
+    assert model == "custom-model"

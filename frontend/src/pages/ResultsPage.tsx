@@ -419,8 +419,8 @@ export function ResultsPage({ jobId, onReset }: Props) {
           <div className="bg-surface-panel border border-line rounded-lg p-3 flex items-center justify-between flex-wrap gap-3 text-xs font-mono">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="text-text-muted">Model:</span>
-              <span className="text-accent font-semibold">{report.ai_usage.model_id ?? 'NVIDIA Nemotron'}</span>
-              <span className="text-text-muted">via Nebius</span>
+              <span className="text-accent font-semibold">{report.ai_usage.model_id ?? 'gemini-2.5-flash'}</span>
+              <span className="text-text-muted">via {report.ai_usage.provider || 'Gemini + Groq'}</span>
               <span className="text-line-bright">|</span>
               <span className="text-text-muted">Extraction:</span>
               <span className={report.ai_usage.fallback_used ? 'text-amber-400 font-semibold' : 'text-emerald-400 font-semibold'}>
@@ -851,7 +851,7 @@ export function ResultsPage({ jobId, onReset }: Props) {
               </span>
             </div>
 
-            <div className="card overflow-hidden bg-surface border-line min-h-[640px] flex flex-col">
+            <div className="card overflow-hidden bg-surface border-line h-[720px] min-h-[640px] flex flex-col">
               <TraceabilityGraph jobId={jobId} />
             </div>
           </div>

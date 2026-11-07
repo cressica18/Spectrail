@@ -177,7 +177,7 @@ def extract_requirements(
 
     Args:
         requirements_doc: The raw requirements document text (untrusted).
-        model_id: Nebius model ID override.
+        model_id: Model ID override.
         client: Injected OpenAI client (for tests with mock transport).
         budget: Per-job budget tracker.
         cache_dir: Override disk cache directory.

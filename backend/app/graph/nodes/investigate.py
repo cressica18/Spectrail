@@ -721,6 +721,7 @@ def node_investigate(state: dict[str, Any]) -> dict[str, Any]:
                 user=prompt,
                 prompt_version=V_INVESTIGATE,
                 stage="investigate",
+                task="investigation",
                 budget=budget,
                 trace_events=trace_events,
             )

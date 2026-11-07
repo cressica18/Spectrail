@@ -43,10 +43,21 @@ def build_ai_usage_summary(
     trace_events: list[dict],
 ) -> AIUsageSummary:
     """Extract truthful AI usage metrics from budget and trace events."""
-    llm_configured = bool(
-        os.environ.get("NEBIUS_API_KEY", "").strip() and os.environ.get("NEBIUS_MODEL_ID", "").strip()
-    )
-    model_id = os.environ.get("NEBIUS_MODEL_ID", "nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B")
+    gemini_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    gemini_model = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash").strip()
+    groq_key = os.environ.get("GROQ_API_KEY", "").strip()
+    groq_model = os.environ.get("GROQ_MODEL", "openai/gpt-oss-120b").strip()
+
+    extraction_configured = bool(gemini_key and gemini_model)
+    investigation_configured = bool(groq_key and groq_model)
+    llm_configured = extraction_configured or investigation_configured
+
+    model_id = gemini_model
+    provider = "Google Gemini + Groq"
+    if extraction_configured and not investigation_configured:
+        provider = "Google Gemini"
+    elif investigation_configured and not extraction_configured:
+        provider = "Groq"
 
     live_calls = budget.calls if budget else 0
     cache_hits = budget.cache_hits if budget else 0
@@ -77,10 +88,10 @@ def build_ai_usage_summary(
             fallback_used = True
             err = e.get("error") or e.get("stage_error")
             if err and str(err) not in fallback_reasons:
-                api_key = os.environ.get("NEBIUS_API_KEY", "")
                 sanitized = str(err)
-                if api_key and len(api_key) > 5:
-                    sanitized = sanitized.replace(api_key, "[REDACTED]")
+                for k in (gemini_key, groq_key):
+                    if k and len(k) > 5:
+                        sanitized = sanitized.replace(k, "[REDACTED]")
                 fallback_reasons.append(sanitized)
 
     extract_llm_calls = [e for e in extract_events if e.get("type") == "llm_call"]
@@ -95,8 +106,8 @@ def build_ai_usage_summary(
         if not fallback_reasons:
             if has_pre_extracted:
                 fallback_reasons.append("Pre-extracted requirements used (bundled example or caller-supplied)")
-            elif not llm_configured:
-                fallback_reasons.append("NEBIUS_API_KEY or NEBIUS_MODEL_ID not configured")
+            elif not extraction_configured:
+                fallback_reasons.append("GEMINI_API_KEY or GEMINI_MODEL not configured")
             else:
                 fallback_reasons.append("LLM extraction was not invoked or did not produce results")
 
@@ -105,7 +116,7 @@ def build_ai_usage_summary(
 
     return AIUsageSummary(
         llm_configured=llm_configured,
-        provider="Nebius Token Factory",
+        provider=provider,
         model_id=model_id,
         live_calls=live_calls,
         cache_hits=cache_hits,
@@ -235,15 +246,15 @@ def node_build_report(state: dict[str, Any]) -> dict[str, Any]:
         if ai_usage.fallback_used:
             reasons_str = f" ({'; '.join(ai_usage.fallback_reasons)})" if ai_usage.fallback_reasons else ""
             limitations.append(
-                f"AI extraction fell back to regex/heuristic parser{reasons_str}; Nebius LLM extraction was not completed."
+                f"AI extraction fell back to regex/heuristic parser{reasons_str}; LLM extraction was not completed."
             )
         elif ai_usage.extraction_source == "llm_live":
             limitations.append(
-                f"Requirements extracted via NVIDIA Nemotron ({ai_usage.model_id or 'default'}) on Nebius Token Factory ({ai_usage.live_calls} live API call(s))."
+                f"Requirements extracted via {ai_usage.provider} ({ai_usage.model_id or 'default'}) ({ai_usage.live_calls} live API call(s))."
             )
         elif ai_usage.extraction_source == "llm_cache":
             limitations.append(
-                f"Requirements extracted via cache for NVIDIA Nemotron ({ai_usage.model_id or 'default'}) on Nebius Token Factory."
+                f"Requirements extracted via cache for {ai_usage.provider} ({ai_usage.model_id or 'default'})."
             )
 
         limitations.extend([

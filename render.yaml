@@ -43,13 +43,19 @@ services:
         value: "60"
       - key: SPECTRAIL_DAILY_TOKENS_CAP
         value: "500000"
-      - key: NEBIUS_BASE_URL
-        value: https://api.tokenfactory.nebius.com/v1/
-      - key: NEBIUS_MODEL_ID
-        value: nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B
+      - key: LLM_EXTRACTION_PROVIDER
+        value: gemini
+      - key: LLM_INVESTIGATION_PROVIDER
+        value: groq
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash
+      - key: GROQ_MODEL
+        value: openai/gpt-oss-120b
 
       # Sensitive secrets — set manually in Render Dashboard (sync: false)
-      - key: NEBIUS_API_KEY
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
         sync: false
       - key: SPECTRAIL_CORS_ORIGINS
         sync: false

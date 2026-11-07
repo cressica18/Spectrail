@@ -447,11 +447,11 @@ def get_config() -> ConfigResponse:
     """
     exec_mode = get_configured_exec_mode()
     profile = get_deployment_profile()
-    model_id = os.environ.get("NEBIUS_MODEL_ID", "nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B")
-    base_url = os.environ.get("NEBIUS_BASE_URL", "https://api.tokenfactory.nebius.com/v1/")
-    llm_configured = bool(
-        os.environ.get("NEBIUS_API_KEY", "").strip() and os.environ.get("NEBIUS_MODEL_ID", "").strip()
-    )
+    gemini_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    groq_key = os.environ.get("GROQ_API_KEY", "").strip()
+    model_id = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
+    base_url = os.environ.get("GEMINI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai/")
+    llm_configured = bool(gemini_key or groq_key)
     analysis_only = (profile == "hosted_demo" or exec_mode == ExecutionMode.DISABLED)
     example_executes_tests = (exec_mode != ExecutionMode.DISABLED)
     # Tell the UI whether a code is required — but never return the code itself.

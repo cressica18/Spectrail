@@ -2,7 +2,7 @@
 """
 scripts/smoke_live.py
 =====================
-Owner-run live smoke test for SpecTrail verification with real Nebius Token Factory LLM calls.
+Owner-run live smoke test for SpecTrail verification with real multi-provider LLM calls.
 
 SECURITY & INTEGRITY:
 - Requires the explicit flag `--confirm-live` to execute. Without this flag, it exits immediately.
@@ -28,13 +28,13 @@ from pathlib import Path
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Run live Nebius LLM smoke test on the bundled orders_api fixture."
+        description="Run live LLM smoke test on the bundled orders_api fixture."
     )
     parser.add_argument(
         "--confirm-live",
         action="store_true",
         default=False,
-        help="Explicit confirmation to spend live API credits on Nebius Token Factory.",
+        help="Explicit confirmation to spend live API credits.",
     )
     args = parser.parse_args()
 
@@ -43,14 +43,11 @@ def main() -> None:
         print("Usage: python scripts/smoke_live.py --confirm-live")
         sys.exit(1)
 
-    api_key = os.environ.get("NEBIUS_API_KEY", "").strip()
-    model_id = os.environ.get("NEBIUS_MODEL_ID", "").strip()
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    model_id = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash").strip()
 
     if not api_key:
-        print("ERROR: NEBIUS_API_KEY environment variable is not set.")
-        sys.exit(1)
-    if not model_id:
-        print("ERROR: NEBIUS_MODEL_ID environment variable is not set.")
+        print("ERROR: GEMINI_API_KEY environment variable is not set.")
         sys.exit(1)
 
     print("=== SpecTrail Live Smoke Test ===")

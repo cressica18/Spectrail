@@ -230,8 +230,8 @@ describe('ResultsPage', () => {
       ...sampleReport,
       ai_usage: {
         llm_configured: true,
-        provider: 'Nebius Token Factory',
-        model_id: 'nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B',
+        provider: 'Google Gemini + Groq',
+        model_id: 'gemini-2.5-flash',
         live_calls: 2,
         cache_hits: 1,
         tokens_in: 3200,
@@ -248,7 +248,7 @@ describe('ResultsPage', () => {
     render(<ResultsPage jobId="job-98765432-1234" onReset={vi.fn()} />)
 
     await waitFor(() => {
-      expect(screen.getByText('nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B')).toBeInTheDocument()
+      expect(screen.getByText('gemini-2.5-flash')).toBeInTheDocument()
       expect(screen.getByText('Live Inference')).toBeInTheDocument()
       expect(screen.getByText('AI Verified')).toBeInTheDocument()
     })

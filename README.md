@@ -20,10 +20,10 @@ Given a **requirements document** (Markdown / plain text / PDF) and a **Python s
 1. **Ingests the repository** — safely extracts a ZIP archive with path-traversal, archive-bomb, and case-collision defenses; detects the repository root.
 2. **Parses requirements** — extracts structured `Requirement` objects with typed acceptance conditions from Markdown or text; for PDF specifications, extracts text page-by-page with PyMuPDF (native text) and local Tesseract OCR (scanned/image-only pages), preserving page numbers and source references.
 3. **Indexes source code** — builds an AST index of functions, classes, tests, assertion statements, imports, HTTP endpoints, and structural links using Python's `ast` stdlib; no untrusted code is executed.
-4. **Extracts requirements via LLM** (optional) — converts a natural-language requirements document into structured `Requirement` / `Condition` objects using the Nebius Token Factory OpenAI-compatible API (NVIDIA Nemotron). If LLM credentials are unavailable or the call fails, falls back to a deterministic Markdown/heuristic parser. The LLM proposes; the rule engine decides.
+4. **Extracts requirements via LLM** (optional) — converts a natural-language requirements document into structured `Requirement` / `Condition` objects using the Google Gemini API (`gemini-2.5-flash`). If LLM credentials are unavailable or the call fails, falls back to a deterministic Markdown/heuristic parser. The LLM proposes; the rule engine decides.
 5. **Retrieves candidates** — runs hybrid BM25 + AST structural retrieval to surface relevant tests and symbols for each acceptance condition.
 6. **Links evidence** — validates every proposed code link against verbatim assertion text in the AST index; fabricated quotes are rejected.
-7. **Investigates gaps** (agentic loop) — if conditions remain unresolved after initial linking, a bounded LangGraph investigation loop has the LLM propose targeted BM25 searches, symbol expansions, file listings, and file reads (max 2 iterations, 5 requests per iteration). All requests are backend-validated; the LLM never sets a status.
+7. **Investigates gaps** (agentic loop) — if conditions remain unresolved after initial linking, a bounded LangGraph investigation loop uses Groq (`openai/gpt-oss-120b`) to propose targeted BM25 searches, symbol expansions, file listings, and file reads (max 2 iterations, 5 requests per iteration). All requests are backend-validated; the LLM never sets a status.
 8. **Executes tests** — runs `pytest` inside a locked-down Docker sandbox (`--network none`, `--read-only`, `--cap-drop ALL`, `--security-opt no-new-privileges`, non-root user, resource limits) or in `trusted_only` mode for allowlisted bundled examples.
 9. **Computes statuses** — a deterministic rule engine sets `Verified`, `Failed`, or `Unverified` from AST proof and real test outcomes. The LLM never sets or overrides a status.
 10. **Produces a report** — structured JSON report with per-requirement verdicts, evidence citations, test durations, investigation telemetry, and AI usage metrics.
@@ -145,7 +145,7 @@ Spectrail/
 - Python 3.12+
 - Node.js 18+ (frontend)
 - Docker Desktop (for sandboxed test execution; optional but recommended — without it, `trusted_only` mode is used for bundled examples only)
-- A Nebius Token Factory API key (for LLM-based requirements extraction and investigation; the bundled example works without one because its requirements are pre-extracted)
+- A Gemini API key (for requirements extraction) and/or Groq API key (for evidence investigation; the bundled example works without either because its requirements are pre-extracted)
 
 ### 1. Clone and configure
 
@@ -153,7 +153,7 @@ Spectrail/
 git clone https://github.com/cressica18/Spectrail.git
 cd Spectrail
 cp .env.example .env
-# Edit .env and set NEBIUS_API_KEY and NEBIUS_MODEL_ID
+# Edit .env and set GEMINI_API_KEY and GROQ_API_KEY
 ```
 
 ### 2. Backend
@@ -262,9 +262,14 @@ The effective mode is additionally constrained by `SPECTRAIL_DEPLOYMENT_PROFILE`
 
 | Variable | Default | Description |
 |---|---|---|
-| `NEBIUS_API_KEY` | — | Required for LLM extraction and investigation (Nebius Token Factory) |
-| `NEBIUS_MODEL_ID` | — | Model identifier (e.g. `nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B`) |
-| `NEBIUS_BASE_URL` | `https://api.tokenfactory.nebius.com/v1/` | OpenAI-compatible chat completions endpoint |
+| `LLM_EXTRACTION_PROVIDER` | `gemini` | Provider for requirements extraction (`gemini`) |
+| `LLM_INVESTIGATION_PROVIDER` | `groq` | Provider for agentic investigation (`groq`) |
+| `GEMINI_API_KEY` | — | Google Gemini API key for requirements extraction |
+| `GEMINI_MODEL` | `gemini-2.5-flash` | Gemini model identifier |
+| `GEMINI_BASE_URL` | `https://generativelanguage.googleapis.com/v1beta/openai/` | Gemini OpenAI-compatible endpoint |
+| `GROQ_API_KEY` | — | Groq API key for agentic investigation |
+| `GROQ_MODEL` | `openai/gpt-oss-120b` | Groq model identifier |
+| `GROQ_BASE_URL` | `https://api.groq.com/openai/v1/` | Groq OpenAI-compatible endpoint |
 | `SPECTRAIL_EXEC_MODE` | `trusted_only` | `docker` / `trusted_only` / `disabled` |
 | `SPECTRAIL_DEPLOYMENT_PROFILE` | `development` | `development` / `hosted_demo` |
 | `SPECTRAIL_DATA_DIR` | `data/jobs` | Job artefact storage directory |
@@ -341,7 +346,7 @@ Docker-dependent tests (`test_docker_sandbox.py`, `test_live_http_upload_docker_
 - Stack traces, file paths outside repository root, and API keys are never surfaced in API responses
 
 ### Secret Hygiene
-- `NEBIUS_API_KEY` is loaded from the environment and never returned via API, never rendered in the frontend, never saved to disk in traces or reports, and excluded from version control via `.gitignore`
+- `GEMINI_API_KEY` and `GROQ_API_KEY` are loaded from the environment and never returned via API, never rendered in the frontend, never saved to disk in traces or reports, and excluded from version control via `.gitignore`
 - Trace events automatically redact sensitive authorization headers, bearer tokens, and configured secrets
 
 ---
@@ -368,7 +373,7 @@ AI usage metrics (`live_calls`, `cache_hits`, `tokens_in`, `tokens_out`, `extrac
 - **Local storage** — jobs are stored on local disk. On ephemeral PaaS containers (Render, Railway) state resets on redeploy. Job TTL and cleanup are configurable.
 - **Single-process** — one FastAPI process handles all jobs. High-concurrency deployments should place a load balancer in front.
 - **Docker availability** — sandboxed test execution requires a running Docker daemon and the `spectrail-runner` image. Without Docker, `trusted_only` mode is used for bundled examples only; arbitrary uploaded code is not executed.
-- **LLM dependency** — requirements extraction and investigation for custom uploads use the Nebius Token Factory API. If credentials are unavailable, invalid, or the daily budget is exhausted, the pipeline falls back to a deterministic parser and reports requirements as `Unverified` where LLM-derived evidence is needed. No mock responses are substituted in production.
+- **LLM dependency** — requirements extraction and investigation for custom uploads use Google Gemini and Groq APIs. If credentials are unavailable, invalid, or the daily budget is exhausted, the pipeline falls back to a deterministic parser and reports requirements as `Unverified` where LLM-derived evidence is needed. No mock responses are substituted in production.
 - **No persistent cross-redeploy storage** — on container-based PaaS providers with ephemeral disks, job state and reports reset upon redeployment.
 
 See [`docs/LIMITATIONS.md`](docs/LIMITATIONS.md) for the complete list.
@@ -381,7 +386,7 @@ See [`docs/LIMITATIONS.md`](docs/LIMITATIONS.md) for the complete list.
 |---|---|
 | Backend API | FastAPI + Uvicorn |
 | Pipeline orchestration | LangGraph |
-| LLM inference | Nebius Token Factory / NVIDIA Nemotron (OpenAI-compatible) |
+| LLM inference | Google Gemini (`gemini-2.5-flash`) + Groq (`openai/gpt-oss-120b`) |
 | AST analysis | Python `ast` stdlib |
 | Candidate retrieval | rank-bm25 + AST structural links |
 | PDF ingestion | PyMuPDF (native text), Tesseract OCR (scanned pages) |
@@ -403,7 +408,7 @@ Deeper technical reference is available in `docs/`:
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | System design, LangGraph state machine, and security boundaries |
 | [`docs/EVALUATION.md`](docs/EVALUATION.md) | Benchmark harness, golden dataset (G01–G08), and metric definitions |
 | [`docs/LIMITATIONS.md`](docs/LIMITATIONS.md) | Known limitations, edge cases, and residual risks |
-| [`docs/LLM_NOTES.md`](docs/LLM_NOTES.md) | Nebius LLM API configuration, cost model, and smoke test guide |
+| [`docs/LLM_NOTES.md`](docs/LLM_NOTES.md) | Multi-provider LLM API configuration (Gemini + Groq), cost model, and smoke test guide |
 | [`docs/DEMO_WALKTHROUGH.md`](docs/DEMO_WALKTHROUGH.md) | Step-by-step demonstration walkthrough |
 
 ---

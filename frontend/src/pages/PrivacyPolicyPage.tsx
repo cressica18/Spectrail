@@ -157,25 +157,31 @@ export function PrivacyPolicyPage({ onClose }: { onClose: () => void }) {
       title: 'Third-party sharing',
       content: (
         <div className="space-y-4">
-          <p>SpecTrail may send data to external services only as follows:</p>
+          <p>SpecTrail may send data to external AI providers only when configured by the system administrator:</p>
           <ul className="space-y-3 list-disc list-inside">
             <li>
-              <strong>Nebius Token Factory (LLM provider)</strong> — If <code>NEBIUS_API_KEY</code>
-              and <code>NEBIUS_MODEL_ID</code> are configured, requirement text and prompts are
-              sent to <code>https://api.tokenfactory.nebius.com/v1/</code> for structured
-              extraction and evidence proposals. The request includes the requirements text and
-              system/user prompts; no source code, API keys, or secrets are sent. Requests are
-              cached (SHA-256 keyed) to minimize repeat calls.
+              <strong>Google Gemini API (Requirements Extraction)</strong> — If <code>GEMINI_API_KEY</code>
+              is configured, requirement text and extraction prompts are sent to the Google Gemini API
+              for structured requirement parsing. Uploaded requirement documents and prompt contexts
+              are processed by Google according to the applicable Google Cloud / Gemini API terms of service.
+              Standard/free-tier privacy terms may retain input data for service improvement; enterprise zero-retention
+              agreements require commercial terms.
+            </li>
+            <li>
+              <strong>Groq API (Agentic Evidence Investigation & Failure Analysis)</strong> — If <code>GROQ_API_KEY</code>
+              is configured, unresolved verification conditions, code snippets, and AST symbol references
+              are sent to the Groq API for bounded evidence investigation requests. Data processing is governed
+              by Groq's data handling policies and terms of service.
             </li>
             <li>
               <strong>No other third parties.</strong> We do not share data with analytics,
-              advertising, or tracking services. No cookies are set.
+              advertising, or tracking services. No advertising cookies are set.
             </li>
           </ul>
           <p className="text-slate-500 text-sm">
-            <strong>Owner action required:</strong> If you configure a different LLM provider
-            endpoint (<code>NEBIUS_BASE_URL</code>) or model, update this section accordingly.
-            Ensure you have a data processing agreement with your provider if required by law.
+            <strong>Configuration note:</strong> Provider endpoints can be customized using{' '}
+            <code>GEMINI_BASE_URL</code> and <code>GROQ_BASE_URL</code>. If you operate in a regulated environment,
+            ensure appropriate Data Processing Agreements (DPAs) or enterprise privacy tiers are established.
           </p>
         </div>
       ),
@@ -252,8 +258,8 @@ export function PrivacyPolicyPage({ onClose }: { onClose: () => void }) {
             </li>
             <li>
               <strong>Objection/Restriction</strong> — You control what you upload. If you do not
-              want data sent to the LLM provider, unset <code>NEBIUS_API_KEY</code> or
-              <code>SPECTRAIL_JSON_MODE=0</code> (disables structured output mode).
+              want data sent to external AI providers, ensure <code>GEMINI_API_KEY</code> and
+              <code>GROQ_API_KEY</code> remain unset (SpecTrail will run in deterministic heuristic mode).
             </li>
           </ul>
           <p className="text-slate-500 text-sm">

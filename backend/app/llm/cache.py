@@ -1,7 +1,7 @@
 """
 backend/app/llm/cache.py
 ========================
-SHA-256 disk cache for Nebius LLM responses.
+SHA-256 disk cache for multi-provider LLM responses (Gemini + Groq).
 
 Key: sha256(model_id + prompt_version + rendered_prompt)
 Value: the raw JSON response dict stored as a .json file under data/cache/.
@@ -46,7 +46,7 @@ def cache_get(
     Return the cached response dict, or None on a miss / bypass / error.
 
     Args:
-        model_id: The Nebius model identifier.
+        model_id: The model identifier (or provider:model).
         prompt_version: Version string from ``prompts.PROMPT_VERSIONS``.
         prompt: The fully rendered prompt string.
         cache_dir: Override the cache directory (used in tests).

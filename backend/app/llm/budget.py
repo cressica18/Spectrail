@@ -1,7 +1,7 @@
 """
 backend/app/llm/budget.py
 =========================
-Budget tracker for Nebius LLM usage.
+Budget tracker for multi-provider LLM usage (Gemini + Groq).
 
 Tracks per-job: call count, tokens in, tokens out, wall-clock seconds.
 All limits are sourced from JobLimits; no limits are hard-coded here.

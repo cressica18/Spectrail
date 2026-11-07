@@ -1,10 +1,10 @@
 """
 backend/tests/test_llm_live_integration.py
 ===========================================
-Opt-in live integration tests against the real Nebius OpenAI-compatible provider.
+Opt-in live integration tests against real Gemini and Groq providers.
 
-These tests make real Nebius API calls and consume a small, controlled number of
-tokens. They are SKIPPED unless both NEBIUS_API_KEY and NEBIUS_MODEL_ID are
+These tests make real LLM API calls and consume a small, controlled number of
+tokens. They are SKIPPED unless GEMINI_API_KEY (and optionally GROQ_API_KEY) are
 configured in the environment.
 
 Run with:
@@ -20,7 +20,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-# Load .env so live tests can find NEBIUS_API_KEY / NEBIUS_MODEL_ID
+# Load .env so live tests can find GEMINI_API_KEY / GROQ_API_KEY
 load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 
 import httpx
@@ -41,15 +41,14 @@ from backend.app.schemas import Condition, Requirement
 # ---------------------------------------------------------------------------
 
 def _credentials_available() -> bool:
-    """Return True if live Nebius credentials are configured (without revealing them)."""
-    api_key = os.environ.get("NEBIUS_API_KEY", "")
-    model_id = os.environ.get("NEBIUS_MODEL_ID", "")
-    return bool(api_key and len(api_key) > 0 and model_id and len(model_id) > 0)
+    """Return True if live Gemini credentials are configured (without revealing them)."""
+    api_key = os.environ.get("GEMINI_API_KEY", "")
+    return bool(api_key and len(api_key) > 0)
 
 
 live_requires_creds = pytest.mark.skipif(
     not _credentials_available(),
-    reason="Live Nebius credentials (NEBIUS_API_KEY, NEBIUS_MODEL_ID) not configured",
+    reason="Live Gemini credentials (GEMINI_API_KEY) not configured",
 )
 
 

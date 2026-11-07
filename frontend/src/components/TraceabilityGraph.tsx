@@ -82,20 +82,86 @@ const TYPE_LABEL: Record<TraceNodeType, string> = {
 // Status color configuration
 // ---------------------------------------------------------------------------
 
-interface StatusConfig {
-  fill: string
-  text: string
-  border: string
+interface StatusColorConfig {
+  svgFill: string
+  svgStroke: string
+  svgText: string
+  badgeFill: string
+  badgeText: string
+  badgeBorder: string
 }
 
-const STATUS_CONFIG: Record<string, StatusConfig> = {
-  Verified:   { fill: 'bg-emerald-950/40', text: 'text-emerald-300', border: 'border-emerald-500/30' },
-  Failed:     { fill: 'bg-red-950/40', text: 'text-red-300', border: 'border-red-500/30' },
-  Unverified: { fill: 'bg-amber-950/40', text: 'text-amber-300', border: 'border-amber-500/30' },
-  PASSED:     { fill: 'bg-emerald-950/40', text: 'text-emerald-300', border: 'border-emerald-500/30' },
-  FAILED:     { fill: 'bg-red-950/40', text: 'text-red-300', border: 'border-red-500/30' },
-  CONFLICT:   { fill: 'bg-orange-950/40', text: 'text-orange-300', border: 'border-orange-500/30' },
-  UNRESOLVED: { fill: 'bg-amber-950/40', text: 'text-amber-300', border: 'border-amber-500/30' },
+const STATUS_COLOR_CONFIG: Record<string, StatusColorConfig> = {
+  Verified: {
+    svgFill: '#064e3b',
+    svgStroke: '#10b981',
+    svgText: '#6ee7b7',
+    badgeFill: 'bg-emerald-950/40',
+    badgeText: 'text-emerald-300',
+    badgeBorder: 'border-emerald-500/30',
+  },
+  PASSED: {
+    svgFill: '#064e3b',
+    svgStroke: '#10b981',
+    svgText: '#6ee7b7',
+    badgeFill: 'bg-emerald-950/40',
+    badgeText: 'text-emerald-300',
+    badgeBorder: 'border-emerald-500/30',
+  },
+  Failed: {
+    svgFill: '#4c0519',
+    svgStroke: '#f43f5e',
+    svgText: '#fda4af',
+    badgeFill: 'bg-red-950/40',
+    badgeText: 'text-red-300',
+    badgeBorder: 'border-red-500/30',
+  },
+  FAILED: {
+    svgFill: '#4c0519',
+    svgStroke: '#f43f5e',
+    svgText: '#fda4af',
+    badgeFill: 'bg-red-950/40',
+    badgeText: 'text-red-300',
+    badgeBorder: 'border-red-500/30',
+  },
+  Unverified: {
+    svgFill: '#451a03',
+    svgStroke: '#f59e0b',
+    svgText: '#fcd34d',
+    badgeFill: 'bg-amber-950/40',
+    badgeText: 'text-amber-300',
+    badgeBorder: 'border-amber-500/30',
+  },
+  CONFLICT: {
+    svgFill: '#431407',
+    svgStroke: '#ea580c',
+    svgText: '#fdba74',
+    badgeFill: 'bg-orange-950/40',
+    badgeText: 'text-orange-300',
+    badgeBorder: 'border-orange-500/30',
+  },
+  UNRESOLVED: {
+    svgFill: '#451a03',
+    svgStroke: '#f59e0b',
+    svgText: '#fcd34d',
+    badgeFill: 'bg-amber-950/40',
+    badgeText: 'text-amber-300',
+    badgeBorder: 'border-amber-500/30',
+  },
+}
+
+const DEFAULT_STATUS_COLOR: StatusColorConfig = {
+  svgFill: '#172033',
+  svgStroke: '#475569',
+  svgText: '#94a3b8',
+  badgeFill: 'bg-surface-panel',
+  badgeText: 'text-text-muted',
+  badgeBorder: 'border-line',
+}
+
+function getStatusConfig(status: string | null): StatusColorConfig {
+  if (!status) return DEFAULT_STATUS_COLOR
+  return STATUS_COLOR_CONFIG[status] ?? DEFAULT_STATUS_COLOR
 }
 
 const EDGE_CONFIG: Record<RelationshipType, { stroke: string; width: number; dash?: string }> = {
@@ -120,11 +186,6 @@ const PROVENANCE_COLORS: Record<ProvenanceType, string> = {
   assertion_extraction:'#fbbf24',
   deterministic_verdict:'#a3e635',
   best_effort:         '#f43f5e',
-}
-
-function getStatusConfig(status: string | null): StatusConfig {
-  if (!status) return { fill: 'bg-surface-panel', text: 'text-text-muted', border: 'border-line' }
-  return STATUS_CONFIG[status] ?? { fill: 'bg-surface-panel', text: 'text-text-muted', border: 'border-line' }
 }
 
 function shortLabel(text: string, maxLen: number): string {
@@ -263,6 +324,23 @@ export function TraceabilityGraph({ jobId }: Props) {
     }
     return ids
   }, [selectedNodeId, filteredEdges])
+
+  // Dynamic content bounds so all nodes/edges remain visible
+  const contentWidth = useMemo(() => {
+    let maxX = VIEWPORT_WIDTH
+    for (const pos of layout.values()) {
+      if (pos.x + NODE_WIDTH + 80 > maxX) maxX = pos.x + NODE_WIDTH + 80
+    }
+    return maxX
+  }, [layout])
+
+  const contentHeight = useMemo(() => {
+    let maxY = VIEWPORT_HEIGHT
+    for (const pos of layout.values()) {
+      if (pos.y + NODE_HEIGHT + 100 > maxY) maxY = pos.y + NODE_HEIGHT + 100
+    }
+    return maxY
+  }, [layout])
 
   const handleNodeClick = (id: string) => {
     setSelectedNodeId((prev) => (prev === id ? null : id))
@@ -435,8 +513,8 @@ export function TraceabilityGraph({ jobId }: Props) {
         {node.type === 'verdict' && (
           <polygon
             points={`0,${NODE_HEIGHT / 2} ${NODE_WIDTH / 2},0 ${NODE_WIDTH},${NODE_HEIGHT / 2} ${NODE_WIDTH / 2},${NODE_HEIGHT}`}
-            fill={statusCfg.fill}
-            stroke={statusCfg.border}
+            fill={statusCfg.svgFill}
+            stroke={statusCfg.svgStroke}
             strokeWidth={1.5}
             opacity={isSelected ? 1 : 0.9}
           />
@@ -466,12 +544,12 @@ export function TraceabilityGraph({ jobId }: Props) {
         )}
         <text
           x={NODE_WIDTH / 2}
-          y={node.type === 'evidence' ? NODE_HEIGHT / 2 + 4 : 16}
+          y={node.type === 'evidence' ? NODE_HEIGHT / 2 + 4 : 20}
           textAnchor="middle"
           fontSize={10}
           fontFamily="monospace"
           fontWeight="500"
-          fill={statusCfg.text || config.stroke}
+          fill={statusCfg.svgText || config.stroke}
           pointerEvents="none"
         >
           {label}
@@ -495,7 +573,7 @@ export function TraceabilityGraph({ jobId }: Props) {
             cx={NODE_WIDTH - 10}
             cy={10}
             r={4}
-            fill={config.stroke}
+            fill={statusCfg.svgStroke || config.stroke}
             stroke="#0a0e18"
             strokeWidth={1}
             opacity={0.9}
@@ -506,7 +584,7 @@ export function TraceabilityGraph({ jobId }: Props) {
   })
 
   return (
-    <div className="flex flex-col h-full bg-surface">
+    <div className="flex flex-col h-full min-h-[640px] bg-surface">
       {/* Toolbar */}
       <div className="flex items-center justify-between px-4 py-2 bg-surface-panel border-b border-line z-10">
         <div className="flex items-center gap-3 text-xs font-mono text-text">
@@ -570,7 +648,7 @@ export function TraceabilityGraph({ jobId }: Props) {
 
       {/* Graph canvas */}
       <div
-        className="flex-1 relative bg-surface overflow-hidden cursor-grab active:cursor-grabbing"
+        className="flex-1 min-h-[560px] relative bg-surface overflow-hidden cursor-grab active:cursor-grabbing"
         onWheel={(e) => {
           if (e.ctrlKey || e.metaKey) {
             e.preventDefault()
@@ -585,16 +663,16 @@ export function TraceabilityGraph({ jobId }: Props) {
           style={{
             transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
             transformOrigin: '0 0',
-            width: VIEWPORT_WIDTH,
-            height: VIEWPORT_HEIGHT,
+            width: contentWidth,
+            height: contentHeight,
           }}
         >
           <svg
             ref={svgRef}
             className="block"
-            width={VIEWPORT_WIDTH}
-            height={VIEWPORT_HEIGHT}
-            viewBox={`0 0 ${VIEWPORT_WIDTH} ${VIEWPORT_HEIGHT}`}
+            width={contentWidth}
+            height={contentHeight}
+            viewBox={`0 0 ${contentWidth} ${contentHeight}`}
           >
             {/* Background grid & directional markers */}
             <defs>
@@ -662,6 +740,8 @@ function NodeDetailPanel({ node, graph, onClose }: NodeDetailPanelProps) {
     (e) => e.source === node.id || e.target === node.id,
   )
 
+  const statusCfg = getStatusConfig(node.status)
+
   return (
     <div
       className="absolute right-0 top-0 bottom-0 w-96 bg-surface border-l border-line shadow-2xl z-20 flex flex-col"
@@ -689,7 +769,7 @@ function NodeDetailPanel({ node, graph, onClose }: NodeDetailPanelProps) {
           <div className="flex items-center gap-2">
             <span className="text-text-muted">Status:</span>
             <span
-              className={`px-1.5 py-0.5 rounded text-[10px] font-mono ${getStatusConfig(node.status).fill} ${getStatusConfig(node.status).text} ${getStatusConfig(node.status).border}`}
+              className={`px-1.5 py-0.5 rounded text-[10px] font-mono ${statusCfg.badgeFill} ${statusCfg.badgeText} ${statusCfg.badgeBorder}`}
             >
               {node.status || '—'}
             </span>

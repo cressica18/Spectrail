@@ -1,7 +1,11 @@
 """
 backend/app/llm/client.py
 =========================
-Bounded, robust Nebius LLM client for the SpecTrail verification pipeline.
+Multi-provider LLM client for SpecTrail supporting Google Gemini and Groq.
+
+Architecture:
+  - Requirements Extraction: Google Gemini API (gemini-2.5-flash)
+  - Agentic Investigation & Failure Analysis: Groq API (openai/gpt-oss-120b)
 
 Responsibilities:
   - One call per ``complete_json()`` invocation: system + user → JSON dict.
@@ -9,23 +13,28 @@ Responsibilities:
   - Retries: max 2 on 429/5xx with exponential back-off + Retry-After honour.
   - Retries are DISABLED for 4xx errors (except 429).
   - One repair call: if the response fails JSON validation, a single bounded
-    repair call is made carrying the validation error.  If that also fails,
-    a ``LLMResponseError`` is raised.
+    repair call is made carrying the validation error. If that also fails,
+    an ``LLMResponseError`` is raised.
   - Reasoning stripping: ``<think>…</think>`` blocks are removed before
     JSON parsing.
-  - Cache: ``cache_get / cache_put`` keyed by (model, prompt_version, prompt).
+  - Cache: ``cache_get / cache_put`` keyed by (provider:model, prompt_version, prompt).
   - Budget: ``budget.check_or_raise()`` before every call;
     ``budget.record_call()`` after.
-  - Key safety: the API key is never logged, printed, or included in traces
-    or error messages.  Error messages contain only status codes and type labels.
-  - response_format=json_object is used when ``json_mode=True`` (set after P1
-    smoke test confirms support).
+  - Key safety: API keys are never logged, printed, or included in traces
+    or error messages. Error messages contain only status codes and safe labels.
+  - response_format=json_object is used when ``json_mode=True`` or by default.
 
-Environment variables (loaded externally via python-dotenv):
-  NEBIUS_API_KEY       (required)
-  NEBIUS_BASE_URL      (default: https://api.tokenfactory.nebius.com/v1/)
-  NEBIUS_MODEL_ID      (required)
-  SPECTRAIL_JSON_MODE  (set to "1" if P1 proved response_format works)
+Environment variables:
+  LLM_EXTRACTION_PROVIDER    (default: gemini)
+  LLM_INVESTIGATION_PROVIDER (default: groq)
+
+  GEMINI_API_KEY             (required for Gemini extraction)
+  GEMINI_MODEL               (default: gemini-2.5-flash)
+  GEMINI_BASE_URL            (default: https://generativelanguage.googleapis.com/v1beta/openai/)
+
+  GROQ_API_KEY               (required for Groq investigation)
+  GROQ_MODEL                 (default: openai/gpt-oss-120b)
+  GROQ_BASE_URL              (default: https://api.groq.com/openai/v1/)
 """
 
 from __future__ import annotations
@@ -50,12 +59,17 @@ logger = logging.getLogger(__name__)
 # Constants
 # ---------------------------------------------------------------------------
 
-DEFAULT_BASE_URL = "https://api.tokenfactory.nebius.com/v1/"
+DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
+DEFAULT_GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
+
+DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b"
+DEFAULT_GROQ_BASE_URL = "https://api.groq.com/openai/v1/"
+
 DEFAULT_TIMEOUT = 60.0          # seconds per request
 MAX_RETRIES = 2                 # on 429 / 5xx
 BASE_BACKOFF = 2.0              # seconds (doubles each retry)
 MAX_BACKOFF = 30.0              # cap
-MAX_COMPLETION_TOKENS = 8000    # accommodate reasoning-model token overhead
+MAX_COMPLETION_TOKENS = 8000    # accommodate reasoning / structured tokens
 MAX_REPAIR_TOKENS = 2048
 
 
@@ -88,10 +102,60 @@ class LLMBudgetError(LLMError):
 
 
 # ---------------------------------------------------------------------------
+# Provider resolution
+# ---------------------------------------------------------------------------
+
+def resolve_provider_config(
+    task: Optional[str] = None,
+    stage: Optional[str] = None,
+    provider: Optional[str] = None,
+    model_id: Optional[str] = None,
+) -> tuple[str, str, str, str]:
+    """
+    Resolve (provider_name, api_key, base_url, model_id) for the given task/stage.
+
+    Priority:
+      1. Explicit ``provider`` parameter if passed.
+      2. If task in ("investigate", "investigation", "test_failure_analysis")
+         or stage in ("investigate", "test_failure_analysis"):
+         uses ``LLM_INVESTIGATION_PROVIDER`` (default: groq).
+      3. Otherwise:
+         uses ``LLM_EXTRACTION_PROVIDER`` (default: gemini).
+    """
+    normalized_stage = (stage or "").lower()
+    normalized_task = (task or "").lower()
+
+    if provider:
+        eff_provider = provider.lower()
+    elif normalized_task in ("investigate", "investigation", "test_failure_analysis") or normalized_stage == "investigate":
+        eff_provider = os.environ.get("LLM_INVESTIGATION_PROVIDER", "groq").lower()
+    else:
+        eff_provider = os.environ.get("LLM_EXTRACTION_PROVIDER", "gemini").lower()
+
+    if eff_provider == "gemini":
+        key = os.environ.get("GEMINI_API_KEY", "")
+        url = os.environ.get("GEMINI_BASE_URL", DEFAULT_GEMINI_BASE_URL)
+        default_model = os.environ.get("GEMINI_MODEL", DEFAULT_GEMINI_MODEL)
+    elif eff_provider == "groq":
+        key = os.environ.get("GROQ_API_KEY", "")
+        url = os.environ.get("GROQ_BASE_URL", DEFAULT_GROQ_BASE_URL)
+        default_model = os.environ.get("GROQ_MODEL", DEFAULT_GROQ_MODEL)
+    else:
+        # Generic custom provider configuration
+        prefix = eff_provider.upper()
+        key = os.environ.get(f"{prefix}_API_KEY", "")
+        url = os.environ.get(f"{prefix}_BASE_URL", "")
+        default_model = os.environ.get(f"{prefix}_MODEL", "")
+
+    eff_model = model_id or default_model
+    return eff_provider, key, url, eff_model
+
+
+# ---------------------------------------------------------------------------
 # Helper: classify SDK exceptions without leaking key
 # ---------------------------------------------------------------------------
 
-def _safe_error_message(exc: Exception) -> str:
+def _safe_error_message(exc: Exception, provider: str = "llm") -> str:
     """
     Return a safe, non-secret error description.
 
@@ -99,18 +163,21 @@ def _safe_error_message(exc: Exception) -> str:
     """
     status = getattr(exc, "status_code", None)
     exc_type = type(exc).__name__
+    provider_label = provider.capitalize()
+    key_env = f"{provider.upper()}_API_KEY"
+
     if isinstance(exc, openai.AuthenticationError):
-        return f"AuthenticationError (HTTP 401/403) — check NEBIUS_API_KEY and NEBIUS_BASE_URL"
+        return f"AuthenticationError (HTTP 401/403) — check {key_env} for {provider_label}"
     if isinstance(exc, openai.NotFoundError):
-        return f"NotFoundError (HTTP 404) — model not found; verify NEBIUS_MODEL_ID"
+        return f"NotFoundError (HTTP 404) — model not found on {provider_label}; verify {provider.upper()}_MODEL"
     if isinstance(exc, openai.RateLimitError):
-        return f"RateLimitError (HTTP 429)"
+        return f"RateLimitError (HTTP 429) on {provider_label}"
     if isinstance(exc, openai.APIStatusError):
-        return f"APIStatusError (HTTP {status or '?'}, type={exc_type})"
+        return f"APIStatusError (HTTP {status or '?'}, type={exc_type}) on {provider_label}"
     if isinstance(exc, openai.APITimeoutError):
-        return f"APITimeoutError — request timed out after {DEFAULT_TIMEOUT}s"
+        return f"APITimeoutError — {provider_label} request timed out after {DEFAULT_TIMEOUT}s"
     if isinstance(exc, openai.APIConnectionError):
-        return f"APIConnectionError — could not reach Nebius endpoint"
+        return f"APIConnectionError — could not reach {provider_label} endpoint"
     return f"{exc_type}: {str(exc)[:120]}"
 
 
@@ -131,21 +198,30 @@ def _retry_after(exc: openai.RateLimitError) -> Optional[float]:
 # ---------------------------------------------------------------------------
 
 def make_client(
+    provider: Optional[str] = None,
     api_key: Optional[str] = None,
     base_url: Optional[str] = None,
     timeout: float = DEFAULT_TIMEOUT,
     http_client=None,
+    task: Optional[str] = None,
+    stage: Optional[str] = None,
 ) -> OpenAI:
     """
-    Build an OpenAI-SDK client pointed at Nebius Token Factory.
+    Build an OpenAI-SDK client pointed at the configured provider (Gemini or Groq).
 
     ``max_retries=0`` because we handle retry logic ourselves (respecting the
     budget and Retry-After headers).
     """
-    key = api_key or os.environ.get("NEBIUS_API_KEY", "")
-    url = base_url or os.environ.get("NEBIUS_BASE_URL", DEFAULT_BASE_URL)
+    eff_provider, resolved_key, resolved_url, _ = resolve_provider_config(
+        task=task,
+        stage=stage,
+        provider=provider,
+    )
+    key = api_key if api_key is not None else resolved_key
+    url = base_url if base_url is not None else resolved_url
+
     if not key:
-        raise LLMAuthError("NEBIUS_API_KEY is not set")
+        raise LLMAuthError(f"{eff_provider.upper()}_API_KEY is not set")
 
     kwargs: dict[str, Any] = dict(
         api_key=key,
@@ -170,6 +246,7 @@ def _call_with_retries(
     json_mode: bool,
     budget: Optional[Budget],
     stage: str,
+    provider: str = "llm",
 ) -> tuple[str, int, int]:
     """
     Call ``client.chat.completions.create`` with bounded retries.
@@ -209,7 +286,8 @@ def _call_with_retries(
             finish_reason = getattr(choice, "finish_reason", None)
             if finish_reason == "length":
                 logger.warning(
-                    "LLM response was truncated (finish_reason='length') at max_tokens=%d in stage '%s'",
+                    "%s response was truncated (finish_reason='length') at max_tokens=%d in stage '%s'",
+                    provider.capitalize(),
                     max_tokens,
                     stage,
                 )
@@ -222,14 +300,14 @@ def _call_with_retries(
             # Must be before APIStatusError because AuthenticationError subclasses it
             if budget_reserved and budget is not None:
                 budget.release_daily_reservation()
-            raise LLMAuthError(_safe_error_message(exc)) from exc
+            raise LLMAuthError(_safe_error_message(exc, provider=provider)) from exc
 
         except openai.RateLimitError as exc:
             last_exc = exc
             if attempt >= MAX_RETRIES:
                 break
             delay = _retry_after(exc) or min(BASE_BACKOFF * (2 ** attempt), MAX_BACKOFF)
-            logger.warning("Rate limit on attempt %d; sleeping %.1fs", attempt + 1, delay)
+            logger.warning("%s rate limit on attempt %d; sleeping %.1fs", provider.capitalize(), attempt + 1, delay)
             time.sleep(delay)
 
         except openai.APIStatusError as exc:
@@ -237,44 +315,44 @@ def _call_with_retries(
             if status >= 500 and attempt < MAX_RETRIES:
                 last_exc = exc
                 delay = min(BASE_BACKOFF * (2 ** attempt), MAX_BACKOFF)
-                logger.warning("Server error %d on attempt %d; sleeping %.1fs", status, attempt + 1, delay)
+                logger.warning("%s server error %d on attempt %d; sleeping %.1fs", provider.capitalize(), status, attempt + 1, delay)
                 time.sleep(delay)
                 continue
             # 4xx (except 429) — non-retryable
             if budget_reserved and budget is not None:
                 budget.release_daily_reservation()
-            raise _reclassify(exc) from exc
+            raise _reclassify(exc, provider=provider) from exc
 
         except (openai.APITimeoutError, openai.APIConnectionError) as exc:
             last_exc = exc
             if attempt >= MAX_RETRIES:
                 break
             delay = min(BASE_BACKOFF * (2 ** attempt), MAX_BACKOFF)
-            logger.warning("Connection/timeout on attempt %d; sleeping %.1fs", attempt + 1, delay)
+            logger.warning("%s connection/timeout on attempt %d; sleeping %.1fs", provider.capitalize(), attempt + 1, delay)
             time.sleep(delay)
 
         except Exception as exc:
             if budget_reserved and budget is not None:
                 budget.release_daily_reservation()
-            raise LLMError(_safe_error_message(exc)) from exc
+            raise LLMError(_safe_error_message(exc, provider=provider)) from exc
 
     # Exhausted retries
     if budget_reserved and budget is not None:
         budget.release_daily_reservation()
-    raise _reclassify(last_exc) from last_exc
+    raise _reclassify(last_exc, provider=provider) from last_exc
 
 
-def _reclassify(exc: Optional[Exception]) -> LLMError:
+def _reclassify(exc: Optional[Exception], provider: str = "llm") -> LLMError:
     if exc is None:
         return LLMError("Unknown error")
     if isinstance(exc, openai.RateLimitError):
-        return LLMRateLimitError(_safe_error_message(exc))
+        return LLMRateLimitError(_safe_error_message(exc, provider=provider))
     if isinstance(exc, openai.APIStatusError):
         status = getattr(exc, "status_code", 0)
-        return LLMServiceError(f"HTTP {status}: {_safe_error_message(exc)}")
+        return LLMServiceError(f"HTTP {status}: {_safe_error_message(exc, provider=provider)}")
     if isinstance(exc, (openai.APITimeoutError, openai.APIConnectionError)):
-        return LLMServiceError(_safe_error_message(exc))
-    return LLMError(_safe_error_message(exc))
+        return LLMServiceError(_safe_error_message(exc, provider=provider))
+    return LLMError(_safe_error_message(exc, provider=provider))
 
 
 # ---------------------------------------------------------------------------
@@ -294,49 +372,32 @@ def complete_json(
     json_mode: Optional[bool] = None,
     max_tokens: int = MAX_COMPLETION_TOKENS,
     trace_events: Optional[list] = None,
+    task: Optional[str] = None,
+    provider: Optional[str] = None,
 ) -> dict[str, Any]:
     """
-    Main entry point: system + user → validated JSON dict.
+    Main entry point: system + user → validated JSON dict using Gemini or Groq.
 
     Pipeline:
-        1. Cache lookup (skip if bypass_cache).
-        2. Budget check.
-        3. LLM call (with retries).
+        1. Resolve task and provider config.
+        2. Cache lookup (skip if bypass_cache).
+        3. LLM call (with retries and budget check).
         4. Strip reasoning, parse JSON.
         5. If JSON fails: one repair call.
         6. Budget record; cache write; trace event.
-
-    Args:
-        system: System prompt string.
-        user: User prompt string.
-        prompt_version: Version constant from ``prompts.PROMPT_VERSIONS``.
-        model_id: Override model; defaults to ``NEBIUS_MODEL_ID`` env var.
-        client: Injected client (for tests).  Built from env if None.
-        budget: Per-job budget tracker.  If None, budget limits are skipped.
-        stage: Human-readable stage name for trace/budget messages.
-        cache_dir: Override cache directory path.
-        bypass_cache: If True, never read or write the cache.
-        json_mode: If True, pass ``response_format=json_object``.  Defaults
-            to the ``SPECTRAIL_JSON_MODE`` env var.
-        max_tokens: Max completion tokens cap.
-        trace_events: List to append trace dicts to (optional).
-
-    Returns:
-        Parsed JSON dict.
-
-    Raises:
-        LLMBudgetError: Budget exhausted before the call.
-        LLMAuthError: Bad credentials.
-        LLMRateLimitError: Rate limit after retries.
-        LLMServiceError: 5xx / timeout after retries.
-        LLMResponseError: Could not parse JSON even after one repair call.
     """
-    effective_model = model_id or os.environ.get("NEBIUS_MODEL_ID", "")
+    eff_provider, resolved_key, resolved_url, default_model = resolve_provider_config(
+        task=task,
+        stage=stage,
+        provider=provider,
+        model_id=model_id,
+    )
+    effective_model = model_id or default_model
     if not effective_model:
-        raise LLMError("NEBIUS_MODEL_ID is not set")
+        raise LLMError(f"{eff_provider.upper()}_MODEL is not configured")
 
     if json_mode is None:
-        json_mode = os.environ.get("SPECTRAIL_JSON_MODE", "0") == "1"
+        json_mode = os.environ.get("SPECTRAIL_JSON_MODE", "1") == "1"
 
     # Build full prompt for cache key (system + "\n---\n" + user)
     full_prompt = system + "\n---\n" + user
@@ -344,7 +405,13 @@ def complete_json(
 
     def _emit_trace(event_type: str, **kwargs) -> None:
         if trace_events is not None:
-            trace_events.append({"type": event_type, "stage": stage, **kwargs})
+            trace_events.append({
+                "type": event_type,
+                "stage": stage,
+                "provider": eff_provider,
+                "model": effective_model,
+                **kwargs,
+            })
 
     # 1. Cache lookup
     cached = cache_get(
@@ -360,19 +427,22 @@ def complete_json(
             budget.record_call(cache_hit=True)
         return cached
 
-    # 2. Budget pre-check removed - now done in _call_with_retries on first attempt only
-    # This avoids double-reservation and ensures atomic check-and-reserve
-
-    # 3. Build client if not injected
+    # 2. Build client if not injected
     if client is None:
-        client = make_client()
+        client = make_client(
+            provider=eff_provider,
+            api_key=resolved_key,
+            base_url=resolved_url,
+            stage=stage,
+            task=task,
+        )
 
     messages = [
         {"role": "system", "content": system},
         {"role": "user", "content": user},
     ]
 
-    # 4. Call with retries
+    # 3. Call with retries
     t0 = time.monotonic()
     content, tokens_in, tokens_out = _call_with_retries(
         client=client,
@@ -382,15 +452,16 @@ def complete_json(
         json_mode=json_mode,
         budget=budget,
         stage=stage,
+        provider=eff_provider,
     )
     latency = time.monotonic() - t0
 
-    # 5. Strip reasoning blocks and parse JSON
+    # 4. Strip reasoning blocks and parse JSON
     content_stripped = strip_reasoning(content)
     parsed, parse_error = _try_parse_json(content_stripped)
 
     if parsed is None:
-        # 5a. One repair call
+        # 4a. One repair call
         _emit_trace("llm_repair", reason=parse_error, stage=stage)
         parsed = _repair_call(
             client=client,
@@ -401,9 +472,10 @@ def complete_json(
             budget=budget,
             stage=stage,
             trace_events=trace_events,
+            provider=eff_provider,
         )
 
-    # 6. Budget record + cache write
+    # 5. Budget record + cache write
     if budget is not None:
         budget.record_call(tokens_in=tokens_in, tokens_out=tokens_out)
 
@@ -440,9 +512,16 @@ def _try_parse_json(text: str) -> tuple[Optional[dict], Optional[str]]:
     Try to parse text as JSON dict.
 
     Returns ``(parsed_dict, None)`` on success, ``(None, error_message)`` on failure.
-    Attempts a fallback regex extraction if the text has preamble.
+    Attempts a fallback regex extraction if the text has preamble or markdown code fences.
     """
     text = text.strip()
+
+    # Strip markdown ```json ... ``` code fences if present
+    if text.startswith("```"):
+        text = re.sub(r"^```(?:json)?\s*", "", text, flags=re.IGNORECASE)
+        text = re.sub(r"\s*```$", "", text)
+        text = text.strip()
+
     try:
         result = json.loads(text)
         if isinstance(result, dict):
@@ -451,7 +530,7 @@ def _try_parse_json(text: str) -> tuple[Optional[dict], Optional[str]]:
     except json.JSONDecodeError:
         pass
 
-    # Fallback: extract the first {...} block
+    # Fallback: extract the outermost {...} block
     m = _JSON_RE.search(text)
     if m:
         try:
@@ -473,6 +552,7 @@ def _repair_call(
     budget: Optional[Budget],
     stage: str,
     trace_events: Optional[list],
+    provider: str = "llm",
 ) -> dict[str, Any]:
     """
     One bounded repair call: present the malformed output + error back to the model.
@@ -484,10 +564,10 @@ def _repair_call(
         f"Parse error: {parse_error[:300]}\n\n"
         "Previous response (first 800 chars):\n"
         f"{original_content[:800]}\n\n"
-        "Return ONLY a valid JSON object matching the required schema.  "
+        "Return ONLY a valid JSON object matching the required schema. "
         "No markdown, no code fences, no explanation."
     )
-    repair_system = "You are a JSON repair assistant.  Output only valid JSON."
+    repair_system = "You are a JSON repair assistant. Output only valid JSON."
 
     try:
         raw, ti, to = _call_with_retries(
@@ -501,21 +581,22 @@ def _repair_call(
             json_mode=json_mode,
             budget=budget,
             stage=f"{stage}:repair",
+            provider=provider,
         )
     except LLMError as exc:
         raise LLMResponseError(
-            f"Repair call failed: {exc}"
+            f"Repair call failed on {provider}: {exc}"
         ) from exc
 
     if budget is not None:
         budget.record_call(tokens_in=ti, tokens_out=to)
 
     if trace_events is not None:
-        trace_events.append({"type": "llm_repair_call", "stage": stage, "tokens_in": ti})
+        trace_events.append({"type": "llm_repair_call", "stage": stage, "provider": provider, "tokens_in": ti})
 
     repaired, err = _try_parse_json(strip_reasoning(raw))
     if repaired is None:
         raise LLMResponseError(
-            f"Repair call also returned invalid JSON. Error: {err}"
+            f"Repair call on {provider} also returned invalid JSON. Error: {err}"
         )
     return repaired

@@ -76,8 +76,8 @@ def test_mock_llm_success_populates_ai_usage(tmp_path: Path):
     }
 
     with patch.dict(os.environ, {
-        "NEBIUS_API_KEY": "dummy_test_key",
-        "NEBIUS_MODEL_ID": "nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B",
+        "GEMINI_API_KEY": "dummy_test_key",
+        "GEMINI_MODEL": "gemini-2.5-flash",
     }):
         with patch("backend.app.graph.nodes.extract.complete_json", return_value=mock_llm_response) as mock_complete:
             # Side effect to simulate budget consumption
@@ -114,8 +114,8 @@ def test_mock_llm_success_populates_ai_usage(tmp_path: Path):
     assert ai.fallback_used is False
     assert ai.fallback_reasons == []
 
-    # Limitations must truthfully record Nemotron usage and NOT claim fallback
-    assert any("NVIDIA Nemotron" in lim for lim in report.limitations)
+    # Limitations must truthfully record Gemini usage and NOT claim fallback
+    assert any("Google Gemini" in lim for lim in report.limitations)
     assert not any("fell back to regex/heuristic" in lim for lim in report.limitations)
 
 
@@ -190,8 +190,8 @@ def test_mock_llm_auth_failure_falls_back_and_sanitizes(tmp_path: Path):
     zip_bytes = _make_dummy_zip()
 
     with patch.dict(os.environ, {
-        "NEBIUS_API_KEY": "super_secret_auth_token_xyz987",
-        "NEBIUS_MODEL_ID": "nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B",
+        "GEMINI_API_KEY": "super_secret_auth_token_xyz987",
+        "GEMINI_MODEL": "gemini-2.5-flash",
     }):
         with patch(
             "backend.app.graph.nodes.extract.complete_json",
@@ -228,8 +228,8 @@ def test_mock_llm_budget_exhaustion_observability(tmp_path: Path):
     zip_bytes = _make_dummy_zip()
 
     with patch.dict(os.environ, {
-        "NEBIUS_API_KEY": "dummy_test_key",
-        "NEBIUS_MODEL_ID": "nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B",
+        "GEMINI_API_KEY": "dummy_test_key",
+        "GEMINI_MODEL": "gemini-2.5-flash",
     }):
         with patch(
             "backend.app.graph.nodes.extract.complete_json",
@@ -259,8 +259,8 @@ def test_mock_malformed_json_triggers_fallback(tmp_path: Path):
     zip_bytes = _make_dummy_zip()
 
     with patch.dict(os.environ, {
-        "NEBIUS_API_KEY": "dummy_test_key",
-        "NEBIUS_MODEL_ID": "nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B",
+        "GEMINI_API_KEY": "dummy_test_key",
+        "GEMINI_MODEL": "gemini-2.5-flash",
     }):
         with patch(
             "backend.app.graph.nodes.extract.complete_json",
@@ -286,8 +286,8 @@ def test_mock_malformed_json_triggers_fallback(tmp_path: Path):
 def test_api_config_honest_booleans():
     """GET /api/config returns honest booleans and never exposes keys."""
     with patch.dict(os.environ, {
-        "NEBIUS_API_KEY": "my_super_secret_nebius_key",
-        "NEBIUS_MODEL_ID": "nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B",
+        "GEMINI_API_KEY": "my_super_secret_gemini_key",
+        "GEMINI_MODEL": "gemini-2.5-flash",
         "SPECTRAIL_DEPLOYMENT_PROFILE": "hosted_demo",
     }):
         resp = client.get("/api/config")
@@ -301,7 +301,7 @@ def test_api_config_honest_booleans():
 
         # Assert no key leaked in response body
         raw_text = resp.text
-        assert "my_super_secret_nebius_key" not in raw_text
+        assert "my_super_secret_gemini_key" not in raw_text
 
 
 # ---------------------------------------------------------------------------

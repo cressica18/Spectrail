@@ -33,7 +33,7 @@ class ExecutionSummary(BaseModel):
 
 class AIUsageSummary(BaseModel):
     llm_configured: bool = False
-    provider: str = "Nebius Token Factory"
+    provider: str = "Google Gemini + Groq"
     model_id: str | None = None
     live_calls: int = 0
     cache_hits: int = 0
