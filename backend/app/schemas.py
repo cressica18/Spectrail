@@ -160,6 +160,10 @@ class EvidenceItem(BaseModel):
     cfg_edges: list[dict[str, Any]] = Field(default_factory=list, description="CFG edges between basic blocks (branch/conditional/loop/return/exception)")
     # Data-flow: variable assignments and parameter-to-return propagation
     data_flow: dict[str, Any] = Field(default_factory=dict, description="Data-flow summary: parameters, assignments, returns, variable definitions")
+    # Test understanding: whether this symbol is a custom assertion/helper used
+    # indirectly by tests, and which helper calls a test makes (indirect assertions).
+    is_assertion_helper: bool = Field(default=False, description="True when this symbol looks like a custom assertion helper (assert_/check_/verify_ prefixed or body contains asserts)")
+    indirect_assertions: list[dict[str, Any]] = Field(default_factory=list, description="For tests: calls to resolved assertion-helper symbols ({helper_symbol_id, helper_name, line})")
 
 
 
