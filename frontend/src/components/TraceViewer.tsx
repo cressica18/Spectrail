@@ -32,11 +32,12 @@ function sanitizeEvent(event: TraceEvent): Record<string, unknown> {
 }
 
 function eventTypeColor(type: string): string {
-  if (type.includes('error') || type.includes('fail')) return 'text-rose-400 font-semibold'
-  if (type.includes('complete') || type.includes('finish') || type.includes('pass')) return 'text-emerald-400 font-semibold'
-  if (type.includes('skip') || type.includes('reject') || type.includes('duplicate')) return 'text-amber-400 font-semibold'
-  if (type.includes('investigate') || type.includes('retriev') || type.includes('link')) return 'text-accent font-semibold'
-  return 'text-text-dim'
+  const lower = type.toLowerCase()
+  if (lower.includes('error') || lower.includes('fail')) return 'text-failed-soft font-semibold'
+  if (lower.includes('complete') || lower.includes('finish')) return 'text-text font-semibold'
+  if (lower.includes('skip') || lower.includes('reject') || lower.includes('duplicate')) return 'text-unverified-soft font-semibold'
+  if (lower.includes('investigate') || lower.includes('retriev') || lower.includes('link')) return 'text-accent font-semibold'
+  return 'text-text-dim font-medium'
 }
 
 interface Props {
@@ -51,7 +52,7 @@ export function TraceViewer({ events, isLoading, error }: Props) {
 
   if (isLoading) {
     return (
-      <div className="card p-4 text-xs font-mono text-text-muted animate-pulse bg-surface-panel">
+      <div className="card p-4 text-xs font-tech text-text-muted animate-pulse bg-surface-panel">
         Loading trace…
       </div>
     )
@@ -67,14 +68,14 @@ export function TraceViewer({ events, isLoading, error }: Props) {
 
   if (events.length === 0) {
     return (
-      <div className="card p-4 text-xs font-mono text-text-muted bg-surface-panel">
+      <div className="card p-4 text-xs font-tech text-text-muted bg-surface-panel">
         No trace events recorded for this job.
       </div>
     )
   }
 
   return (
-    <div className="card overflow-hidden bg-surface-panel border-line">
+      <div className="card overflow-hidden bg-surface border-line">
       {/* Header Toggle */}
       <button
         className="w-full flex items-center justify-between px-4 sm:px-6 py-3.5 hover:bg-surface-lift transition-colors"
@@ -103,7 +104,7 @@ export function TraceViewer({ events, isLoading, error }: Props) {
               return (
                 <button
                   key={i}
-                  className={`w-full flex items-start gap-3 px-4 sm:px-6 py-2.5 text-left hover:bg-surface-lift transition-colors text-xs font-mono
+                  className={`w-full flex items-start gap-3 px-4 sm:px-6 py-2.5 text-left hover:bg-surface-lift transition-colors text-xs font-tech
                     ${isSelected ? 'bg-surface-lift border-l-2 border-accent' : ''}`}
                   onClick={() => setSelectedIdx(isSelected ? null : i)}
                   aria-expanded={isSelected}
@@ -116,7 +117,7 @@ export function TraceViewer({ events, isLoading, error }: Props) {
 
                   {/* Stage */}
                   {event.stage && (
-                    <span className="text-text-faint flex-shrink-0 w-24 truncate hidden sm:block">
+                    <span className="text-text-dim flex-shrink-0 w-24 truncate hidden sm:block">
                       [{event.stage}]
                     </span>
                   )}

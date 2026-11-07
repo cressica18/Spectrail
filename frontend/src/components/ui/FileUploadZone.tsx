@@ -100,13 +100,13 @@ export function FileUploadZone({
   return (
     <div className="space-y-1.5">
       <div className="flex items-center justify-between">
-        <label htmlFor={id} className="text-xs font-mono font-medium text-text-dim flex items-center gap-2">
+        <label htmlFor={id} className="text-xs font-tech font-semibold text-text flex items-center gap-2">
           {slotNumber && (
             <span className="text-accent font-semibold">{slotNumber}</span>
           )}
           <span>{label}</span>
         </label>
-        <span className="text-[11px] font-mono text-text-muted">
+        <span className="text-[11px] font-tech text-text-muted">
           Limit: {formatBytes(maxBytes)}
         </span>
       </div>
@@ -135,9 +135,9 @@ export function FileUploadZone({
         onDragLeave={onDragLeave}
         className={`relative rounded-xl border transition-all duration-200 p-4 sm:p-5 cursor-pointer outline-none
           ${error
-            ? 'bg-rose-950/20 border-rose-500/50 hover:border-rose-500'
+            ? 'bg-failed-bg border-failed-border hover:border-failed text-failed-soft'
             : dragging
-            ? 'bg-accent-dim/15 border-accent shadow-lg shadow-accent/10'
+            ? 'bg-accent-dim border-accent shadow-soft shadow-accent/15'
             : file
             ? 'bg-surface border-line-bright hover:border-text-dim'
             : 'bg-surface-panel border-line hover:border-line-bright hover:bg-surface'
@@ -147,19 +147,14 @@ export function FileUploadZone({
           /* Selected File View */
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-lg bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-center flex-shrink-0 text-emerald-400">
-                <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                  <path d="M4 4a2 2 0 012-2h5.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a2 2 0 01-2 2H6a2 2 0 01-2-2V4z" stroke="currentColor" strokeWidth="1.5" />
-                  <path d="M7 11.5l2 2 4.5-4.5" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              </div>
+              <div className="w-10 h-10 rounded-lg bg-surface-lift border border-line text-text-muted flex items-center justify-center flex-shrink-0" />
 
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <span className="font-mono text-xs font-semibold text-text truncate max-w-[240px] sm:max-w-md">
                     {file.name}
                   </span>
-                  <span className="inline-flex items-center px-1.5 py-0.2 rounded text-[10px] font-mono font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                  <span className="inline-flex items-center px-1.5 py-0.2 rounded text-[10px] font-tech font-medium bg-surface border border-line text-text-muted">
                     Ready
                   </span>
                 </div>
@@ -171,13 +166,13 @@ export function FileUploadZone({
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={handleRemove}
-              className="p-1.5 rounded-md text-text-muted hover:text-rose-400 hover:bg-rose-950/30 transition-colors"
-              aria-label={`Remove file ${file.name}`}
-              title="Remove file"
-            >
+              <button
+                type="button"
+                onClick={handleRemove}
+                className="p-1.5 rounded-md text-text-muted hover:text-failed-soft hover:bg-failed-bg transition-colors"
+                aria-label={`Remove file ${file.name}`}
+                title="Remove file"
+              >
               <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                 <path d="M3 3l10 10M13 3L3 13" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
               </svg>
@@ -213,7 +208,7 @@ export function FileUploadZone({
               {extensionBadges.map((ext) => (
                 <span
                   key={ext}
-                  className="px-2 py-0.5 rounded text-[10px] font-mono uppercase font-medium bg-surface-lift border border-line-subtle text-text-dim"
+                  className="px-2 py-0.5 rounded text-[10px] font-tech font-medium bg-surface border border-line-subtle text-text-dim"
                 >
                   {ext.replace('.', '')}
                 </span>
@@ -230,7 +225,7 @@ export function FileUploadZone({
       )}
 
       {error && (
-        <p id={`${id}-error`} role="alert" className="text-xs text-rose-400 flex items-center gap-1.5 mt-1">
+        <p id={`${id}-error`} role="alert" className="text-xs text-failed-soft flex items-center gap-1.5 mt-1">
           <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
             <circle cx="8" cy="8" r="7" stroke="currentColor" strokeWidth="1.5" />
             <path d="M8 4.5v4.5M8 11.5v.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />

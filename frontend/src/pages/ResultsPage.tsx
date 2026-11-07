@@ -92,7 +92,7 @@ function RequirementRow({
   return (
     <tr
       className={`border-b border-line hover:bg-surface-lift cursor-pointer transition-colors outline-none
-        ${isFailed ? 'bg-rose-950/10 hover:bg-rose-950/20' : isUnverified ? 'bg-amber-950/10 hover:bg-amber-950/20' : ''}`}
+        ${isFailed ? 'bg-failed-bg hover:bg-failed' : isUnverified ? 'bg-unverified-bg hover:bg-unverified' : ''}`}
       onClick={onClick}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
@@ -104,13 +104,13 @@ function RequirementRow({
       role="button"
       aria-label={`Open evidence for ${req.req_id}: ${req.title}`}
     >
-      <td className="px-4 py-3.5 text-xs font-mono font-bold text-accent whitespace-nowrap">
+      <td className="px-4 py-3.5 text-xs font-tech font-bold text-accent whitespace-nowrap">
         {req.req_id}
       </td>
       <td className="px-4 py-3.5 text-xs sm:text-sm text-text font-medium max-w-xs sm:max-w-md truncate">
         {req.title}
         {req.suspected_issue && (
-          <span className="block text-[11px] font-mono text-rose-400 truncate mt-0.5">
+          <span className="block text-[11px] font-tech font-semibold text-failed-soft truncate mt-0.5">
             Defect: {req.suspected_issue}
           </span>
         )}
@@ -279,7 +279,7 @@ export function ResultsPage({ jobId, onReset }: Props) {
     return (
       <main className="min-h-screen bg-ink flex items-center justify-center p-6" role="alert">
         <div className="card max-w-md w-full p-6 text-center space-y-4 bg-surface border-line">
-          <div className="w-12 h-12 rounded-full bg-rose-500/10 border border-rose-500/30 flex items-center justify-center mx-auto text-rose-400">
+          <div className="w-12 h-12 rounded-full bg-failed-bg border border-failed-border flex items-center justify-center mx-auto text-failed-soft">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
               <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="1.5" />
               <path d="M12 7v6M12 16v1" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
@@ -332,7 +332,11 @@ export function ResultsPage({ jobId, onReset }: Props) {
     sortKey === key ? (sortDir === 'asc' ? ' ↑' : ' ↓') : ''
 
   return (
-    <main id="main-content" className="min-h-screen bg-ink flex flex-col relative text-text">
+    <main id="main-content" className="min-h-screen bg-ink flex flex-col relative text-text z-10">
+      {/* Subtle topographic background motion */}
+      <div className="bg-motion" aria-hidden="true">
+        <div className="topo-motion" />
+      </div>
       {/* Background CAD grid */}
       <div className="tech-grid" aria-hidden="true" />
 
@@ -340,18 +344,18 @@ export function ResultsPage({ jobId, onReset }: Props) {
       <header className="border-b border-line bg-ink/90 backdrop-blur-md sticky top-0 z-30">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3.5 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-surface border border-line-bright flex items-center justify-center text-accent">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <div className="w-8 h-8 rounded-lg bg-surface border border-line flex items-center justify-center text-accent">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true" className="text-accent">
                 <rect x="3" y="3" width="18" height="18" rx="4" stroke="currentColor" strokeWidth="1.75" />
                 <path d="M7 8h10M7 12h6M7 16h8" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
-                <circle cx="16" cy="14" r="3" fill="#080b11" stroke="#34d399" strokeWidth="1.5" />
-                <path d="M15 14l1 1 2-2" stroke="#34d399" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round" />
+                <circle cx="16" cy="14" r="3" stroke="currentColor" strokeWidth="1.5" />
+                <path d="M15 14l1 1 2-2" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
             </div>
             <div>
               <span className="font-display font-bold text-base tracking-tight text-text">SpecTrail</span>
               <span className="text-text-muted mx-2">/</span>
-              <span className="font-mono text-xs text-accent">{jobId.slice(0, 8)}</span>
+              <span className="font-tech text-xs text-accent">{jobId.slice(0, 8)}</span>
             </div>
           </div>
 
@@ -379,7 +383,7 @@ export function ResultsPage({ jobId, onReset }: Props) {
       {/* Main Report Body */}
       <div className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-8 z-10">
         {/* Meta Bar */}
-        <div className="flex items-center justify-between text-xs font-mono text-text-muted border-b border-line pb-3 flex-wrap gap-2">
+        <div className="flex items-center justify-between text-xs font-tech text-text-muted border-b border-line pb-3 flex-wrap gap-2">
           <div className="flex items-center gap-3">
             <span>Job ID: <code className="text-text font-semibold">{report.job_id}</code></span>
             <span>·</span>
@@ -387,11 +391,11 @@ export function ResultsPage({ jobId, onReset }: Props) {
           </div>
           <div className="flex items-center gap-2 flex-wrap">
             {isAnalysisOnly ? (
-              <span className="tag-mono border-amber-500/40 text-amber-400 bg-amber-950/20">
+              <span className="tag-mono border-line-subtle text-text-muted bg-surface-lift">
                 Analysis-only: uploaded code was not executed
               </span>
             ) : (
-              <span className="tag-mono border-emerald-500/40 text-emerald-400 bg-emerald-950/20">
+              <span className="tag-mono border-line-subtle text-text-muted bg-surface-lift">
                 {report.execution?.uploaded_code_executed
                   ? 'tests executed (isolated Docker sandbox)'
                   : 'tests executed (bundled trusted example)'}
@@ -403,14 +407,14 @@ export function ResultsPage({ jobId, onReset }: Props) {
 
         {/* Analysis-only notice callout for uploads without execution */}
         {isAnalysisOnly && (
-          <div className="bg-amber-950/15 border border-amber-500/30 rounded-lg p-3.5 flex items-start gap-3 text-xs font-mono text-amber-300">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" className="flex-shrink-0 text-amber-400 mt-0.5" aria-hidden="true">
+          <div className="card p-3.5 border-line-bright flex items-start gap-3">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" className="flex-shrink-0 text-accent mt-0.5" aria-hidden="true">
               <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="1.5" />
               <path d="M12 8v4m0 4h.01" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
             </svg>
             <div>
-              <p className="font-semibold text-amber-200">Analysis-only Mode (Hosted Demo)</p>
-              <p className="text-amber-300/90 mt-0.5 leading-relaxed">
+              <p className="font-semibold text-text">Analysis-only Mode (Hosted Demo)</p>
+              <p className="text-text-dim mt-0.5 leading-relaxed">
                 {report.execution?.reason ||
                   'Uploaded code and tests were not executed in this hosted demo. Requirements that require runtime test verification remain Unverified.'}
               </p>
@@ -420,14 +424,14 @@ export function ResultsPage({ jobId, onReset }: Props) {
 
         {/* Compact AI-Usage Telemetry Strip */}
         {report.ai_usage && (
-          <div className="bg-surface-panel border border-line rounded-lg p-3 flex items-center justify-between flex-wrap gap-3 text-xs font-mono">
+          <div className="surface-card p-3 border-line flex items-center justify-between flex-wrap gap-3 text-xs font-tech">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="text-text-muted">Model:</span>
               <span className="text-accent font-semibold">{report.ai_usage.model_id ?? 'gemini-3.5-flash'}</span>
               <span className="text-text-muted">via {report.ai_usage.provider || 'Gemini + Groq'}</span>
-              <span className="text-line-bright">|</span>
+              <span className="text-text-dim">|</span>
               <span className="text-text-muted">Extraction:</span>
-              <span className={report.ai_usage.fallback_used ? 'text-amber-400 font-semibold' : 'text-emerald-400 font-semibold'}>
+              <span className="text-text font-semibold">
                 {report.ai_usage.extraction_source === 'llm_live'
                   ? 'Live Inference'
                   : report.ai_usage.extraction_source === 'llm_cache'
@@ -440,10 +444,10 @@ export function ResultsPage({ jobId, onReset }: Props) {
               <span>Cache Hits: <strong className="text-text">{report.ai_usage.cache_hits}</strong></span>
               <span>Tokens In: <strong className="text-text">{report.ai_usage.tokens_in.toLocaleString()}</strong></span>
               <span>Tokens Out: <strong className="text-text">{report.ai_usage.tokens_out.toLocaleString()}</strong></span>
-              <span className={`px-2 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider ${
+              <span className={`px-2 py-0.5 rounded text-[10px] font-semibold tracking-tight ${
                 report.ai_usage.fallback_used
-                  ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
-                  : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                  ? 'bg-surface border border-line-subtle text-text-muted'
+                  : 'bg-surface border border-line-subtle text-text-muted'
               }`}>
                 {report.ai_usage.fallback_used ? 'Fallback Used' : 'AI Verified'}
               </span>
@@ -460,7 +464,7 @@ export function ResultsPage({ jobId, onReset }: Props) {
               aria-selected={activeView === 'report'}
               aria-controls="report-view-panel"
               onClick={() => setActiveView('report')}
-              className={`px-3.5 py-2 font-mono text-xs uppercase tracking-wider font-semibold border-b-2 transition-all flex items-center gap-2 ${
+              className={`px-3.5 py-2 font-tech text-[11px] font-semibold tracking-tight border-b-2 transition-all flex items-center gap-2 ${
                 activeView === 'report'
                   ? 'border-accent text-accent bg-accent-dim/10 rounded-t'
                   : 'border-transparent text-text-muted hover:text-text hover:border-line-bright'
@@ -481,7 +485,7 @@ export function ResultsPage({ jobId, onReset }: Props) {
                 setActiveView('traceability')
                 setHasOpenedTraceability(true)
               }}
-              className={`px-3.5 py-2 font-mono text-xs uppercase tracking-wider font-semibold border-b-2 transition-all flex items-center gap-2 ${
+              className={`px-3.5 py-2 font-tech text-[11px] font-semibold tracking-tight border-b-2 transition-all flex items-center gap-2 ${
                 activeView === 'traceability'
                   ? 'border-accent text-accent bg-accent-dim/10 rounded-t'
                   : 'border-transparent text-text-muted hover:text-text hover:border-line-bright'
@@ -503,7 +507,7 @@ export function ResultsPage({ jobId, onReset }: Props) {
                 setActiveView('traceability')
                 setHasOpenedTraceability(true)
               }}
-              className="text-xs font-mono text-accent hover:underline flex items-center gap-1.5 transition-colors py-1"
+              className="text-xs font-tech text-accent hover:underline flex items-center gap-1.5 transition-colors py-1"
             >
               <span>View Full Traceability Graph</span>
               <span>→</span>
@@ -512,7 +516,7 @@ export function ResultsPage({ jobId, onReset }: Props) {
             <button
               id="back-to-report-link"
               onClick={() => setActiveView('report')}
-              className="text-xs font-mono text-text-muted hover:text-text flex items-center gap-1.5 transition-colors py-1"
+              className="text-xs font-tech text-text-muted hover:text-text flex items-center gap-1.5 transition-colors py-1"
             >
               <span>← Back to Report</span>
             </button>
@@ -530,12 +534,12 @@ export function ResultsPage({ jobId, onReset }: Props) {
 
         {/* 1. Overall Outcome Banner (Forensic Summary Hero) */}
         <div
-          className={`card p-5 sm:p-6 border transition-all ${
+          className={`card p-5 sm:p-6 border surface-card space-y-2 ${
             summary.failed_count > 0
-              ? 'bg-gradient-to-r from-rose-950/20 via-surface to-surface border-rose-500/30'
+              ? 'border-failed-border/50'
               : summary.unverified_count > 0
-              ? 'bg-gradient-to-r from-amber-950/20 via-surface to-surface border-amber-500/30'
-              : 'bg-gradient-to-r from-emerald-950/20 via-surface to-surface border-emerald-500/30'
+              ? 'border-unverified-border/50'
+              : 'border-verified-border/50'
           }`}
         >
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
@@ -558,9 +562,9 @@ export function ResultsPage({ jobId, onReset }: Props) {
                 </h1>
                 <p className="text-xs sm:text-sm text-text-dim leading-relaxed">
                   {summary.total_requirements} requirement{summary.total_requirements === 1 ? '' : 's'} evaluated —{' '}
-                  <span className="text-emerald-400 font-semibold">{summary.verified_count} Verified</span>,{' '}
-                  <span className="text-rose-400 font-semibold">{summary.failed_count} Failed</span>,{' '}
-                  <span className="text-amber-400 font-semibold">{summary.unverified_count} Unverified</span>.
+                  <span className="text-verified-soft font-semibold">{summary.verified_count} Verified</span>,{' '}
+                  <span className="text-failed-soft font-semibold">{summary.failed_count} Failed</span>,{' '}
+                  <span className="text-unverified-soft font-semibold">{summary.unverified_count} Unverified</span>.
                 </p>
               </div>
             </div>
@@ -574,35 +578,35 @@ export function ResultsPage({ jobId, onReset }: Props) {
         </div>
 
         {/* 2. Key Metrics Deck */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
           <MetricCard
             label="Verified"
             count={summary.verified_count}
             total={summary.total_requirements}
-            colorClass="text-emerald-400"
-            barColor="bg-emerald-500"
+            colorClass="text-verified-soft"
+            barColor="bg-verified"
           />
           <MetricCard
             label="Failed"
             count={summary.failed_count}
             total={summary.total_requirements}
-            colorClass="text-rose-400"
-            barColor="bg-rose-500"
+            colorClass="text-failed-soft"
+            barColor="bg-failed"
           />
           <MetricCard
             label="Unverified"
             count={summary.unverified_count}
             total={summary.total_requirements}
-            colorClass="text-amber-400"
-            barColor="bg-amber-500"
+            colorClass="text-unverified-soft"
+            barColor="bg-unverified"
           />
           <div className="card p-4 space-y-2 bg-surface-panel border-line">
             <p className="section-label">Pytest Suite</p>
             <p className="text-2xl sm:text-3xl font-display font-bold text-text">{summary.total_tests}</p>
             <p className="text-xs font-mono text-text-muted">
-              <span className="text-emerald-400 font-semibold">{summary.tests_passed} passed</span>
+              <span className="text-verified-soft font-semibold">{summary.tests_passed} passed</span>
               {summary.tests_failed > 0 && (
-                <span className="text-rose-400 font-semibold ml-2">{summary.tests_failed} failed</span>
+                <span className="text-failed-soft font-semibold ml-2">{summary.tests_failed} failed</span>
               )}
             </p>
           </div>
@@ -613,22 +617,22 @@ export function ResultsPage({ jobId, onReset }: Props) {
           </div>
         </div>
 
-        {/* 3. Important Failures Spotlight (Forensic Priority 1) */}
+          {/* 3. Important Failures Spotlight (Forensic Priority 1) */}
         {failedReqs.length > 0 && (
           <section className="space-y-3">
             <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-rose-400 animate-pulse" />
-              <p className="section-label text-rose-400">Critical Failure Analysis</p>
+              <span className="w-2 h-2 rounded-full bg-failed" />
+              <p className="section-label text-text font-semibold">Critical Failure Analysis</p>
             </div>
             <div className="space-y-3">
               {failedReqs.map((failed) => (
                 <div
                   key={failed.req_id}
-                  className="card p-5 bg-rose-950/15 border-rose-500/35 space-y-3"
+                  className="card p-5 border-failed-bg/20 bg-failed-bg/5 space-y-3"
                 >
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div className="flex items-center gap-2.5">
-                      <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/30">
+                      <span className="font-tech text-[11px] font-semibold px-2 py-0.5 rounded bg-failed-bg text-failed-soft/80 border border-failed-border">
                         {failed.req_id}
                       </span>
                       <h3 className="font-display font-bold text-sm sm:text-base text-text">
@@ -637,14 +641,14 @@ export function ResultsPage({ jobId, onReset }: Props) {
                     </div>
                     <button
                       onClick={() => setSelectedReq(failed)}
-                      className="btn-secondary text-xs font-mono py-1 px-3 self-start sm:self-auto"
+                      className="btn-secondary font-tech text-[11px] py-1 px-3 self-start sm:self-auto"
                     >
                       Inspect Assertion Proof →
                     </button>
                   </div>
 
                   {failed.suspected_issue && (
-                    <p className="p-3 rounded-lg bg-surface-panel border border-rose-500/30 font-mono text-xs text-rose-200">
+                    <p className="p-3 rounded-lg bg-surface-panel border border-line-subtle font-tech text-[11px] text-text-dim">
                       Suspected Defect: {failed.suspected_issue}
                     </p>
                   )}
@@ -706,9 +710,9 @@ export function ResultsPage({ jobId, onReset }: Props) {
                 <button
                   key={f}
                   onClick={() => setStatusFilter(f)}
-                  className={`text-xs font-mono px-3 py-1 rounded-md border transition-colors
+                  className={`font-tech text-[11px] px-3 py-1 rounded-md border transition-colors
                     ${statusFilter === f
-                      ? 'bg-surface-lift border-accent text-accent font-semibold shadow-sm'
+                      ? 'bg-surface-lift border-accent text-accent font-semibold shadow-soft'
                       : 'border-line text-text-muted hover:text-text hover:border-line-bright'}`}
                   aria-pressed={statusFilter === f}
                 >
@@ -726,7 +730,7 @@ export function ResultsPage({ jobId, onReset }: Props) {
             <div className="overflow-x-auto">
               <table className="w-full text-left" role="table" aria-label="Requirements verification results">
                 <thead>
-                  <tr className="border-b border-line bg-surface/50 text-[11px] font-mono text-text-muted uppercase">
+                  <tr className="border-b border-line bg-surface-panel text-[11px] font-tech text-text-muted">
                     <th scope="col" className="px-4 py-3">
                       <button
                         className="hover:text-text transition-colors flex items-center gap-1"
@@ -800,10 +804,10 @@ export function ResultsPage({ jobId, onReset }: Props) {
               ))}
             </div>
             {report.investigation_termination_reason && (
-              <div className="p-2.5 rounded-lg bg-surface border border-line-subtle font-mono text-xs text-text-muted flex items-center gap-2">
-                <span className="text-text-dim font-bold">Termination:</span>
-                <span className="text-accent">{report.investigation_termination_reason}</span>
-              </div>
+            <div className="p-2.5 rounded-lg bg-surface border border-line-subtle font-tech text-xs text-text-muted flex items-center gap-2">
+              <span className="text-text-dim font-semibold">Termination:</span>
+              <span className="text-accent">{report.investigation_termination_reason}</span>
+            </div>
             )}
           </section>
         )}
@@ -817,7 +821,7 @@ export function ResultsPage({ jobId, onReset }: Props) {
         {report.limitations.length > 0 && (
           <div className="card p-4 sm:p-5 bg-surface-panel border-line space-y-2">
             <p className="section-label">Sandbox Limitations</p>
-            <ul className="space-y-1.5 font-mono text-xs text-text-muted">
+            <ul className="space-y-1.5 font-tech text-xs text-text-muted">
               {report.limitations.map((lim, i) => (
                 <li key={i} className="flex items-start gap-2">
                   <span className="text-accent">·</span>
@@ -880,15 +884,15 @@ function TestResultsPanel({ testResults }: { testResults: TestResults }) {
   const outcomeBadge = (outcome: string) => {
     switch (outcome) {
       case 'passed':
-        return <span className="text-emerald-400 font-mono font-bold">PASSED</span>
+        return <span className="text-verified-soft font-tech font-bold">PASSED</span>
       case 'failed':
-        return <span className="text-rose-400 font-mono font-bold">FAILED</span>
+        return <span className="text-failed-soft font-tech font-bold">FAILED</span>
       case 'error':
-        return <span className="text-rose-400 font-mono font-bold">ERROR</span>
+        return <span className="text-failed-soft font-tech font-bold">ERROR</span>
       case 'skipped':
-        return <span className="text-text-muted font-mono font-medium">SKIPPED</span>
+        return <span className="text-text-muted font-tech font-medium">SKIPPED</span>
       default:
-        return <span className="text-amber-400 font-mono font-medium">{outcome.toUpperCase()}</span>
+        return <span className="text-text-muted font-tech font-medium">{outcome.toUpperCase()}</span>
     }
   }
 
@@ -902,29 +906,29 @@ function TestResultsPanel({ testResults }: { testResults: TestResults }) {
       >
         <div className="flex items-center gap-3">
           <p className="text-sm font-semibold text-text">Test Results</p>
-          <div className="flex items-center gap-2 text-xs font-mono">
-            <span className="text-emerald-400 font-semibold">{testResults.passed} passed</span>
-            {testResults.failed > 0 && <span className="text-rose-400 font-semibold">{testResults.failed} failed</span>}
-            {testResults.errors > 0 && <span className="text-rose-400 font-semibold">{testResults.errors} errors</span>}
+          <div className="flex items-center gap-2 text-xs font-tech">
+            <span className="text-verified-soft font-semibold">{testResults.passed} passed</span>
+            {testResults.failed > 0 && <span className="text-failed-soft font-semibold">{testResults.failed} failed</span>}
+            {testResults.errors > 0 && <span className="text-failed-soft font-semibold">{testResults.errors} errors</span>}
             {testResults.skipped > 0 && <span className="text-text-muted">{testResults.skipped} skipped</span>}
           </div>
         </div>
-        <span className="text-text-muted text-xs font-mono">{expanded ? '▲ Hide' : '▼ View Suite'}</span>
+        <span className="text-text-muted text-xs font-tech">{expanded ? '▲ Hide' : '▼ View Suite'}</span>
       </button>
 
       {expanded && (
         <div id="test-results-body" className="border-t border-line divide-y divide-line-subtle max-h-96 overflow-y-auto">
           {testResults.collection_errors.length > 0 && (
-            <div className="px-6 py-3 space-y-1 bg-rose-950/20 border-b border-rose-500/30">
-              <p className="section-label text-rose-400">Collection errors</p>
+            <div className="px-6 py-3 space-y-1 border-b border-line-subtle">
+              <p className="section-label">Collection errors</p>
               {testResults.collection_errors.map((e, i) => (
-                <pre key={i} className="text-xs text-rose-300 font-mono whitespace-pre-wrap">{e}</pre>
+                <pre key={i} className="text-xs text-text-dim font-tech whitespace-pre-wrap">{e}</pre>
               ))}
             </div>
           )}
 
           {testResults.items.map((item, i) => (
-            <div key={i} className="px-4 sm:px-6 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-xs font-mono hover:bg-surface-lift/50">
+            <div key={i} className="px-4 sm:px-6 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-xs font-tech hover:bg-surface-lift/50">
               <div className="flex items-center gap-3 min-w-0 flex-1">
                 <span className="w-16 flex-shrink-0">{outcomeBadge(item.outcome)}</span>
                 <span className="text-text-dim truncate font-medium" title={item.nodeid}>
@@ -934,7 +938,7 @@ function TestResultsPanel({ testResults }: { testResults: TestResults }) {
 
               <div className="flex items-center gap-3 flex-shrink-0 text-text-muted">
                 {item.is_assertion_failure && item.failing_line != null && (
-                  <span className="text-rose-400 font-semibold">
+                  <span className="text-failed-soft font-semibold">
                     Assertion at L{item.failing_line}
                   </span>
                 )}

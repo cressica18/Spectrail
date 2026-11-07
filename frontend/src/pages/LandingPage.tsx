@@ -138,33 +138,37 @@ export function LandingPage({ onJobCreated, onPrivacyPolicy, initialError }: Pro
 
   return (
     <main id="main-content" className="min-h-screen bg-ink flex flex-col relative text-text">
-      {/* Background CAD grid */}
-      <div className="tech-grid" aria-hidden="true" />
+      {/* Subtle topographic background motion */}
+      <div className="bg-motion" aria-hidden="true">
+        <div className="topo-motion" />
+      </div>
+      {/* Fine grain texture for surface depth */}
+      <div className="grain-overlay" aria-hidden="true" />
 
       {/* Engineering Navigation Bar */}
       <header className="border-b border-line bg-ink/90 backdrop-blur-md sticky top-0 z-30">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3.5 flex items-center justify-between">
           <div className="flex items-center gap-3">
             {/* Precision Logo Mark */}
-            <div className="w-8 h-8 rounded-lg bg-surface border border-line-bright flex items-center justify-center text-accent">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <div className="w-8 h-8 rounded-lg bg-surface border border-line flex items-center justify-center text-accent">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true" className="text-accent">
                 <rect x="3" y="3" width="18" height="18" rx="4" stroke="currentColor" strokeWidth="1.75" />
                 <path d="M7 8h10M7 12h6M7 16h8" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
-                <circle cx="16" cy="14" r="3" fill="#080b11" stroke="#34d399" strokeWidth="1.5" />
-                <path d="M15 14l1 1 2-2" stroke="#34d399" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round" />
+                <circle cx="16" cy="14" r="3" stroke="currentColor" strokeWidth="1.5" />
+                <path d="M15 14l1 1 2-2" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
             </div>
             <div>
               <span className="font-display font-bold text-base tracking-tight text-text">SpecTrail</span>
-              <span className="hidden sm:inline-block ml-2 text-[10px] font-mono uppercase px-2 py-0.5 rounded border border-line bg-surface text-text-muted">
+              <span className="hidden sm:inline-block ml-2 font-tech text-[10px] px-2 py-0.5 rounded border border-line-subtle bg-surface-lift text-text-muted">
                 Deterministic Verifier
               </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-4 text-xs font-mono">
+          <div className="flex items-center gap-4 text-xs font-tech">
             <span className="hidden md:flex items-center gap-1.5 text-text-muted">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+              <span className="w-1.5 h-1.5 rounded-full bg-text-faint" />
               <span>Analysis Ready</span>
             </span>
             <button
@@ -216,14 +220,14 @@ export function LandingPage({ onJobCreated, onPrivacyPolicy, initialError }: Pro
         </div>
 
         {/* Quickstart Hero Action Card: orders_api */}
-        <div className="card p-5 sm:p-6 bg-gradient-to-r from-surface via-surface to-surface-lift border-line-bright relative overflow-hidden">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5 relative z-10">
+        <div className="card p-5 sm:p-6 border-line surface-card-hover">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5">
             <div className="space-y-1.5 max-w-xl">
               <div className="flex items-center gap-2">
-                <span className="px-2 py-0.5 rounded text-[10px] font-mono font-semibold uppercase bg-accent-dim text-accent border border-accent-border">
+                <span className="px-2 py-0.5 rounded text-[10px] font-tech font-medium bg-surface-lift border border-line-subtle text-text-muted">
                   Quickstart Benchmark
                 </span>
-                <span className="text-xs font-mono text-text-muted">Python FastAPI Suite</span>
+                <span className="text-xs font-tech text-text-muted">Python FastAPI Suite</span>
               </div>
               <h2 className="text-lg font-display font-bold text-text">
                 Run bundled orders_api example
@@ -238,7 +242,7 @@ export function LandingPage({ onJobCreated, onPrivacyPolicy, initialError }: Pro
               type="button"
               onClick={handleExample}
               disabled={exampleLoading || uploading}
-              className="btn-primary flex-shrink-0 w-full sm:w-auto px-6 py-3 font-mono text-xs uppercase tracking-wide"
+              className="btn-primary flex-shrink-0 w-full sm:w-auto px-6 py-3 font-tech text-[11px] font-semibold tracking-tight"
               aria-busy={exampleLoading}
             >
               {exampleLoading ? (
@@ -268,7 +272,7 @@ export function LandingPage({ onJobCreated, onPrivacyPolicy, initialError }: Pro
               <p className="section-label">Architecture Visualization</p>
               <h2 className="text-xl font-display font-bold text-text">Evidence Investigation Map</h2>
             </div>
-            <span className="text-xs font-mono text-text-muted hidden sm:inline-block">
+            <span className="text-xs font-tech text-text-muted hidden sm:inline-block">
               Interactive Signal Traversal
             </span>
           </div>
@@ -285,15 +289,15 @@ export function LandingPage({ onJobCreated, onPrivacyPolicy, initialError }: Pro
             <h2 className="text-lg font-display font-bold text-text">Deterministic Verification Semantics</h2>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {/* Verified */}
-            <div className="card p-4 sm:p-5 bg-surface-panel border-line space-y-2">
+            <div className="card p-4 sm:p-5 border-line surface-card space-y-2">
               <div className="flex items-center justify-between">
-                <span className="font-mono text-xs font-bold text-emerald-400 uppercase tracking-wide flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                <span className="font-tech text-[11px] font-semibold text-verified-soft flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full" style={{ backgroundColor: '#78C8B0' }} />
                   Verified
                 </span>
-                <span className="text-[10px] font-mono text-emerald-400/80 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/25">
+                <span className="text-[11px] font-tech text-text-muted bg-surface-lift border border-line-subtle px-2 py-0.5 rounded">
                   Proof Verified
                 </span>
               </div>
@@ -303,13 +307,13 @@ export function LandingPage({ onJobCreated, onPrivacyPolicy, initialError }: Pro
             </div>
 
             {/* Failed */}
-            <div className="card p-4 sm:p-5 bg-surface-panel border-line space-y-2">
+            <div className="card p-4 sm:p-5 border-line surface-card space-y-2">
               <div className="flex items-center justify-between">
-                <span className="font-mono text-xs font-bold text-rose-400 uppercase tracking-wide flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-rose-400" />
+                <span className="font-tech text-[11px] font-semibold text-failed-soft flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full" style={{ backgroundColor: '#D991A5' }} />
                   Failed
                 </span>
-                <span className="text-[10px] font-mono text-rose-400/80 bg-rose-500/10 px-2 py-0.5 rounded border border-rose-500/25">
+                <span className="text-[11px] font-tech text-text-muted bg-surface-lift border border-line-subtle px-2 py-0.5 rounded">
                   Defect Detected
                 </span>
               </div>
@@ -319,13 +323,13 @@ export function LandingPage({ onJobCreated, onPrivacyPolicy, initialError }: Pro
             </div>
 
             {/* Unverified */}
-            <div className="card p-4 sm:p-5 bg-surface-panel border-line space-y-2">
+            <div className="card p-4 sm:p-5 border-line surface-card space-y-2">
               <div className="flex items-center justify-between">
-                <span className="font-mono text-xs font-bold text-amber-400 uppercase tracking-wide flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-amber-400" />
+                <span className="font-tech text-[11px] font-semibold text-unverified-soft flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full" style={{ backgroundColor: '#B4A5E8' }} />
                   Unverified
                 </span>
-                <span className="text-[10px] font-mono text-amber-400/80 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/25">
+                <span className="text-[11px] font-tech text-text-muted bg-surface-lift border border-line-subtle px-2 py-0.5 rounded">
                   Missing Proof
                 </span>
               </div>
@@ -351,10 +355,10 @@ export function LandingPage({ onJobCreated, onPrivacyPolicy, initialError }: Pro
           <form onSubmit={handleSubmit} className="space-y-6" noValidate aria-label="Submit project for verification">
             {/* Upload code input — only shown when server requires it */}
             {config?.upload_code_required && (
-              <div className="bg-surface-panel border border-amber-500/30 rounded-lg p-4 space-y-2">
+              <div className="surface-card p-4 space-y-2 border border-line-bright">
                 <label
                   htmlFor="upload-code-input"
-                  className="block text-xs font-mono font-semibold text-amber-400 uppercase tracking-wide"
+                  className="block text-xs font-tech font-semibold text-text"
                 >
                   Access Code Required
                 </label>
@@ -368,7 +372,7 @@ export function LandingPage({ onJobCreated, onPrivacyPolicy, initialError }: Pro
                   placeholder="Enter access code…"
                   value={uploadCode}
                   onChange={(e) => handleUploadCodeChange(e.target.value)}
-                  className="w-full bg-surface border border-line rounded px-3 py-2 text-sm font-mono text-text placeholder-text-muted focus:outline-none focus:border-amber-400 transition-colors"
+                  className="w-full bg-surface border border-line rounded px-3 py-2 text-sm font-tech text-text placeholder-text-muted focus:outline-none focus:border-accent transition-colors"
                 />
               </div>
             )}
@@ -431,7 +435,7 @@ export function LandingPage({ onJobCreated, onPrivacyPolicy, initialError }: Pro
                 id="verify-btn"
                 type="submit"
                 disabled={uploading || exampleLoading || !reqFile || !zipFile}
-                className="btn-primary w-full sm:w-auto px-7 py-3 font-mono text-xs uppercase tracking-wide"
+                className="btn-primary w-full sm:w-auto px-7 py-3 font-tech text-[11px] font-semibold tracking-tight"
                 aria-busy={uploading}
               >
                 {uploading ? `Uploading… ${uploadPct}%` : 'Start Forensic Verification →'}

@@ -34,36 +34,38 @@ export function ProgressPage({ jobId, onComplete, onFailed, onReset }: Props) {
   const hasPipelineError = status?.stage === 'failed' && Boolean(status?.error)
 
   return (
-    <main id="main-content" className="min-h-screen bg-ink flex flex-col relative text-text">
-      {/* Background CAD grid */}
-      <div className="tech-grid" aria-hidden="true" />
+    <main id="main-content" className="min-h-screen bg-ink flex flex-col relative text-text z-10">
+      {/* Subtle topographic background motion */}
+      <div className="bg-motion" aria-hidden="true">
+        <div className="topo-motion" />
+      </div>
 
       {/* Header */}
       <header className="border-b border-line bg-ink/90 backdrop-blur-md sticky top-0 z-30">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 py-3.5 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-surface border border-line-bright flex items-center justify-center text-accent">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <rect x="3" y="3" width="18" height="18" rx="4" stroke="currentColor" strokeWidth="1.75" />
-                <path d="M7 8h10M7 12h6M7 16h8" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
-                <circle cx="16" cy="14" r="3" fill="#080b11" stroke="#34d399" strokeWidth="1.5" />
-                <path d="M15 14l1 1 2-2" stroke="#34d399" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
+            <div className="flex items-center gap-3">
+              <div className="w-8 h-8 rounded-lg bg-surface border border-line flex items-center justify-center text-accent">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true" className="text-accent">
+                  <rect x="3" y="3" width="18" height="18" rx="4" stroke="currentColor" strokeWidth="1.75" />
+                  <path d="M7 8h10M7 12h6M7 16h8" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+                  <circle cx="16" cy="14" r="3" stroke="currentColor" strokeWidth="1.5" />
+                  <path d="M15 14l1 1 2-2" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </div>
+              <div>
+                <span className="font-display font-bold text-base tracking-tight text-text">SpecTrail</span>
+                <span className="hidden sm:inline-block ml-2 font-tech text-[10px] px-2 py-0.5 rounded border border-line-subtle bg-surface-lift text-text-muted">
+                  Active Job Run
+                </span>
+              </div>
             </div>
-            <div>
-              <span className="font-display font-bold text-base tracking-tight text-text">SpecTrail</span>
-              <span className="hidden sm:inline-block ml-2 text-[10px] font-mono uppercase px-2 py-0.5 rounded border border-line bg-surface text-text-muted">
-                Active Job Run
-              </span>
-            </div>
-          </div>
 
-          <button
-            onClick={onReset}
-            className="text-xs font-mono text-text-muted hover:text-text transition-colors py-1 px-2 rounded hover:bg-surface-lift"
-          >
-            ← New verification
-          </button>
+            <button
+              onClick={onReset}
+              className="text-xs font-tech text-text-muted hover:text-text transition-colors py-1 px-2 rounded hover:bg-surface-lift"
+            >
+              ← New verification
+            </button>
         </div>
       </header>
 
@@ -72,7 +74,7 @@ export function ProgressPage({ jobId, onComplete, onFailed, onReset }: Props) {
         <div className="w-full max-w-2xl space-y-8">
           {/* Workspace Title & Telemetry Header */}
           <div className="text-center space-y-2">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-line bg-surface-panel font-mono text-xs text-text-dim">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-line bg-surface-panel font-tech text-xs text-text-dim">
               <span className="w-2 h-2 rounded-full bg-accent animate-pulse" />
               <span>Job Execution: </span>
               <code className="text-accent font-semibold">{jobId.slice(0, 8)}…</code>
@@ -80,7 +82,7 @@ export function ProgressPage({ jobId, onComplete, onFailed, onReset }: Props) {
             <h1 className="text-2xl sm:text-3xl font-display font-bold text-text">
               Verifying requirements
             </h1>
-            <p className="text-xs font-mono text-text-muted">
+            <p className="text-xs font-tech text-text-muted">
               Deterministic AST traversal & isolated pytest test runner
             </p>
           </div>
@@ -94,33 +96,33 @@ export function ProgressPage({ jobId, onComplete, onFailed, onReset }: Props) {
           </div>
 
           {/* Pipeline Stage Card */}
-          <div className="card p-6 sm:p-7 bg-surface border-line space-y-6">
+          <div className="card p-6 sm:p-7 border-line surface-card-hover space-y-6">
             {/* Connection Error (Polling Failed) */}
             {error && !status ? (
               <div role="alert" className="space-y-4">
-                <div className="bg-rose-950/20 border border-rose-500/40 rounded-lg p-4 text-xs font-mono text-rose-300 space-y-1">
-                  <p className="font-bold text-rose-400">Connection error</p>
+                <div className="bg-failed-bg border border-failed-border rounded-lg p-4 text-xs font-tech text-failed-soft space-y-1">
+                  <p className="font-bold text-failed">Connection error</p>
                   <p>{error.detail ?? 'Network error'}</p>
                 </div>
-                <button
-                  onClick={onReset}
-                  className="btn-secondary w-full text-xs font-mono uppercase"
-                >
-                  Start over
-                </button>
+                    <button
+                      onClick={onReset}
+                      className="btn-secondary w-full font-tech text-[11px]"
+                    >
+                      Start over
+                    </button>
               </div>
             ) : status ? (
               <>
                 {/* Pipeline Execution Failure Alert */}
                 {hasPipelineError && (
                   <div role="alert" className="space-y-4 mb-4">
-                    <div className="bg-rose-950/20 border border-rose-500/50 rounded-lg p-4 text-xs font-mono text-rose-300 space-y-1">
-                      <p className="font-bold text-rose-400">Verification failed</p>
+                    <div className="bg-failed-bg border border-failed-border rounded-lg p-4 text-xs font-tech text-failed-soft space-y-1">
+                      <p className="font-bold text-failed">Verification failed</p>
                       <p>{status.error}</p>
                     </div>
                     <button
                       onClick={onReset}
-                      className="btn-secondary w-full text-xs font-mono uppercase"
+                      className="btn-secondary w-full font-tech text-[11px]"
                     >
                       Start over
                     </button>
@@ -135,7 +137,7 @@ export function ProgressPage({ jobId, onComplete, onFailed, onReset }: Props) {
                 />
               </>
             ) : (
-              <div className="flex items-center justify-center gap-3 py-10 text-text-muted text-xs font-mono animate-pulse">
+              <div className="flex items-center justify-center gap-3 py-10 text-text-muted text-xs font-tech animate-pulse">
                 <span className="w-2 h-2 rounded-full bg-accent animate-ping" />
                 <span>Connecting to verification service…</span>
               </div>
@@ -144,7 +146,7 @@ export function ProgressPage({ jobId, onComplete, onFailed, onReset }: Props) {
 
           {/* Polling Heartbeat Footer */}
           {isPolling && !isTerminal && (
-            <p className="text-center text-xs font-mono text-text-muted flex items-center justify-center gap-2">
+            <p className="text-center text-xs font-tech text-text-muted flex items-center justify-center gap-2">
               <span className="w-1.5 h-1.5 rounded-full bg-accent/60" />
               <span>Polling pipeline telemetry every 1.5s · Results persist on reload</span>
             </p>

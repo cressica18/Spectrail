@@ -24,25 +24,35 @@
 
     --accent: #38bdf8;
     --accent-hover: #7dd3fc;
-    --accent-dim: rgba(56, 189, 248, 0.12);
-    --accent-border: rgba(56, 189, 248, 0.3);
+    --accent-dim: rgba(56, 189, 248, 0.10);
+    --accent-border: rgba(56, 189, 248, 0.28);
 
-    --verified: #10b981;
-    --verified-light: #34d399;
-    --verified-bg: rgba(16, 185, 129, 0.1);
-    --verified-border: rgba(16, 185, 129, 0.28);
+    /* Muted status palette — sophisticated, desaturated, always distinguishable */
+    --verified: #78C8B0;
+    --verified-dim: #3E7A6A;
+    --verified-soft: #A8D8C8;
+    --verified-bg: rgba(120, 200, 176, 0.10);
+    --verified-border: rgba(120, 200, 176, 0.32);
 
-    --failed: #f43f5e;
-    --failed-light: #fb7185;
-    --failed-bg: rgba(244, 63, 94, 0.1);
-    --failed-border: rgba(244, 63, 94, 0.28);
+    --failed: #D991A5;
+    --failed-dim: #7A5260;
+    --failed-soft: #E9C2D0;
+    --failed-bg: rgba(217, 145, 165, 0.10);
+    --failed-border: rgba(217, 145, 165, 0.32);
 
-    --unverified: #f59e0b;
-    --unverified-light: #fbbf24;
-    --unverified-bg: rgba(245, 158, 11, 0.1);
-    --unverified-border: rgba(245, 158, 11, 0.28);
+    --unverified: #B4A5E8;
+    --unverified-dim: #5A4E90;
+    --unverified-soft: #D0C6F0;
+    --unverified-bg: rgba(180, 165, 232, 0.10);
+    --unverified-border: rgba(180, 165, 232, 0.32);
 
     --focus-ring: 0 0 0 2px #080b11, 0 0 0 4px #38bdf8;
+
+    /* Atmospheric background lighting */
+    --atmos-deep: rgba(8, 11, 17, 0.92);
+    --atmos-teal: rgba(56, 189, 248, 0.04);
+    --atmos-indigo: rgba(99, 102, 241, 0.03);
+    --atmos-graphite: rgba(74, 85, 104, 0.05);
   }
 
   html {
@@ -56,6 +66,12 @@
   body {
     @apply bg-ink text-text font-sans text-sm leading-relaxed min-h-screen selection:bg-accent/25 selection:text-white;
     font-feature-settings: "cv02" 1, "cv03" 1, "cv04" 1, "cv11" 1;
+    /* Atmospheric lighting — very subtle radial gradients for depth */
+    background-image:
+      radial-gradient(600px 400px at 15% -10%, var(--atmos-teal), transparent 50%),
+      radial-gradient(500px 300px at 85% 10%, var(--atmos-indigo), transparent 50%),
+      radial-gradient(700px 450px at 40% 110%, var(--atmos-graphite), transparent 50%);
+    background-attachment: fixed;
   }
 
   h1, h2, h3, h4 {
@@ -153,16 +169,46 @@
     @apply h-full rounded-full transition-all duration-500 ease-out bg-accent;
   }
 
-  /* Technical Blueprint Grid Texture */
-  .tech-grid {
-    @apply absolute inset-0 pointer-events-none opacity-[0.035];
-    background-image:
-      linear-gradient(to right, #38bdf8 1px, transparent 1px),
-      linear-gradient(to bottom, #38bdf8 1px, transparent 1px);
-    background-size: 40px 40px;
+  /* ───── Atmospheric Background Motion ───── */
+  /* Topographic contour lines — slow drift, no grids */
+  .bg-motion {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    opacity: 0.55;
+  }
+  .topo-motion {
+    position: absolute;
+    inset: -12% -12% -12% -12%;
+    opacity: 0.45;
+    background:
+      linear-gradient(var(--line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--line) 1px, transparent 1px);
+    background-size: 64px 64px;
+    mask-image:
+      radial-gradient(circle at 30% 30%, black 20%, transparent 60%),
+      radial-gradient(circle at 70% 70%, black 15%, transparent 65%);
+    -webkit-mask-image:
+      radial-gradient(circle at 30% 30%, black 20%, transparent 60%),
+      radial-gradient(circle at 70% 70%, black 15%, transparent 65%);
+    animation: topo-drift 28s linear infinite;
+  }
+  /* Fine grain/noise overlay for surface depth */
+  .grain-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    opacity: 0.06;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
+  }
+  @keyframes topo-drift {
+    from { transform: translate(0, 0); }
+    to { transform: translate(32px, 32px); }
   }
 
-  /* Technical Corner Crosshairs / Reticle */
+  /* ───── Technical Corner Crosshairs / Reticle ───── */
   .reticle-corner {
     position: relative;
   }
@@ -191,4 +237,163 @@
   .transition-opacity {
     transition-duration: 0ms !important;
   }
+
+  .topo-motion,
+  .bg-motion {
+    animation: none !important;
+  }
+}
+
+/* ───── Design Tokens (premium dark identity) ───── */
+:root {
+  /* Typography scale (rem) */
+  --text-scale-caption: 0.75rem;     /* 12px — metadata, timestamps */
+  --text-scale-small: 0.875rem;      /* 14px — labels, captions */
+  --text-scale-base: 1rem;           /* 16px — body */
+  --text-scale-lead: 1.125rem;       /* 18px — lead copy */
+  --text-scale-heading-sm: 1.25rem;  /* 20px */
+  --text-scale-heading: 1.5rem;      /* 24px */
+  --text-scale-heading-lg: 2rem;     /* 32px */
+  --text-scale-heading-xl: 2.75rem;  /* 44px */
+
+  /* Radii */
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+
+  /* Shadows */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.45);
+  --shadow-md: 0 4px 16px -4px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 24px 48px -12px rgba(0, 0, 0, 0.55);
+}
+
+/* ───── Typography ───── */
+.font-heading {
+  font-family: var(--font-heading);
+}
+.font-body {
+  font-family: var(--font-body);
+}
+.font-tech {
+  font-family: var(--font-mono);
+}
+
+h1, h2, h3, h4 {
+  font-family: var(--font-heading);
+  color: var(--text);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+h1 { font-size: var(--text-scale-heading-xl); font-weight: 700; margin-bottom: 1rem; }
+h2 { font-size: var(--text-scale-heading-lg); font-weight: 600; margin-bottom: 0.75rem; }
+h3 { font-size: var(--text-scale-heading); font-weight: 600; margin-bottom: 0.5rem; }
+h4 { font-size: var(--text-scale-heading-sm); font-weight: 600; margin-bottom: 0.5rem; }
+
+p, li, label {
+  font-family: var(--font-body);
+}
+
+/* Body copy scale */
+.text-body-sm { font-size: 0.875rem; line-height: 1.6; color: var(--text-dim); }
+.text-body-base { font-size: 1rem; line-height: 1.7; color: var(--text); }
+.text-body-lead { font-size: var(--text-scale-lead); line-height: 1.55; color: var(--text-dim); }
+
+/* Section labels: small, title-case, body font — never uppercase, never monospace */
+.section-label {
+  font-family: var(--font-body);
+  font-size: var(--text-scale-caption);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  text-transform: none;
+}
+
+/* Technical metadata (IDs, line refs, timestamps) — JetBrains Mono, small, muted */
+.text-tech {
+  font-family: var(--font-mono);
+  font-size: var(--text-scale-caption);
+  color: var(--text-dim);
+}
+
+/* ───── Surfaces & cards ───── */
+.surface-card {
+  background: var(--surface-panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+.surface-card-hover {
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+.surface-card-hover:hover {
+  border-color: var(--line-bright);
+  box-shadow: var(--shadow-md);
+  background-color: var(--surface);
+}
+
+/* Shadow utilities */
+.shadow-soft { box-shadow: var(--shadow-sm); }
+.shadow-panel { box-shadow: var(--shadow-md); }
+.shadow-deep { box-shadow: var(--shadow-lg); }
+
+/* ───── Status semantics ───── */
+.status-verified {
+  --status-bg: var(--verified-bg);
+  --status-text: var(--verified-soft);
+  --status-border: var(--verified-border);
+}
+.status-failed {
+  --status-bg: var(--failed-bg);
+  --status-text: var(--failed-soft);
+  --status-border: var(--failed-border);
+}
+.status-unverified {
+  --status-bg: var(--unverified-bg);
+  --status-text: var(--unverified-soft);
+  --status-border: var(--unverified-border);
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0.75rem;
+  border-radius: 9999px;
+  border: 1px solid var(--status-border);
+  background: var(--status-bg);
+  color: var(--status-text);
+  font-size: 0.75rem;
+  font-weight: 600;
+  font-family: var(--font-mono);
+  letter-spacing: 0.02em;
+}
+
+/* StatusBadge shape distinction (color alone is not used) */
+.verified-shape { border-radius: 9999px; }
+.failed-shape { border-radius: 4px; }
+.unverified-shape { border-radius: 4px; }
+
+/* ───── Background motion ───── */
+.bg-motion {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+}
+.topo-motion {
+  position: absolute;
+  inset: -10% -10% -10% -10%;
+  background: var(--color-surface);
+  opacity: 0.55;
+  background-image:
+    linear-gradient(var(--color-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--color-line) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(60% 50% at 50% 50%, black 30%, transparent 80%);
+  animation: topo-drift 24s linear infinite;
+}
+@keyframes topo-drift {
+  from { transform: translate(0, 0); }
+  to { transform: translate(24px, 24px); }
 }

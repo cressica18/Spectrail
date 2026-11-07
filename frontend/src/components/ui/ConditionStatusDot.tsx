@@ -12,24 +12,24 @@ interface Props {
 
 const statusConfig: Record<ConditionStatus, { dot: string; text: string; border: string }> = {
   PASSED: {
-    dot: 'bg-emerald-400',
-    text: 'text-emerald-400',
-    border: 'border-emerald-500/40',
+    dot: 'bg-[var(--verified)] text-[var(--text-inverse)] border-[var(--verified)]',
+    text: 'text-[var(--verified-soft)]',
+    border: 'border-[var(--verified-border)]',
   },
   FAILED: {
-    dot: 'bg-rose-400',
-    text: 'text-rose-400',
-    border: 'border-rose-500/40',
+    dot: 'bg-[var(--failed)] text-[var(--text-inverse)] border-[var(--failed)]',
+    text: 'text-[var(--failed-soft)]',
+    border: 'border-[var(--failed-border)]',
   },
   CONFLICT: {
-    dot: 'bg-orange-400',
-    text: 'text-orange-400',
-    border: 'border-orange-500/40',
+    dot: 'bg-[var(--unverified)] text-[var(--text-inverse)] border-[var(--unverified)]',
+    text: 'text-[var(--unverified-soft)]',
+    border: 'border-[var(--unverified-border)]',
   },
   UNRESOLVED: {
-    dot: 'bg-amber-400',
-    text: 'text-amber-400',
-    border: 'border-amber-500/40',
+    dot: 'bg-[var(--unverified)] text-[var(--text-inverse)] border-[var(--unverified)]',
+    text: 'text-[var(--unverified-soft)]',
+    border: 'border-[var(--unverified-border)]',
   },
 }
 

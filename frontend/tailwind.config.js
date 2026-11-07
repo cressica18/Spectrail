@@ -27,25 +27,28 @@ export default {
           dim: 'rgba(56, 189, 248, 0.12)',
           border: 'rgba(56, 189, 248, 0.3)',
         },
-        // Strict semantic statuses
-        verified: {
-          DEFAULT: '#10b981',
-          light: '#34d399',
-          bg: 'rgba(16, 185, 129, 0.1)',
-          border: 'rgba(16, 185, 129, 0.28)',
-        },
-        failed: {
-          DEFAULT: '#f43f5e',
-          light: '#fb7185',
-          bg: 'rgba(244, 63, 94, 0.1)',
-          border: 'rgba(244, 63, 94, 0.28)',
-        },
-        unverified: {
-          DEFAULT: '#f59e0b',
-          light: '#fbbf24',
-          bg: 'rgba(245, 158, 11, 0.1)',
-          border: 'rgba(245, 158, 11, 0.28)',
-        },
+      // Strict semantic statuses — muted, sophisticated palette
+      verified: {
+        DEFAULT: '#78C8B0',
+        light: '#A8D8C8',
+        bg: 'rgba(120, 200, 176, 0.1)',
+        border: 'rgba(120, 200, 176, 0.32)',
+        dim: '#3E7A6A',
+      },
+      failed: {
+        DEFAULT: '#D991A5',
+        light: '#E9C2D0',
+        bg: 'rgba(217, 145, 165, 0.1)',
+        border: 'rgba(217, 145, 165, 0.32)',
+        dim: '#7A5260',
+      },
+      unverified: {
+        DEFAULT: '#B4A5E8',
+        light: '#D0C6F0',
+        bg: 'rgba(180, 165, 232, 0.1)',
+        border: 'rgba(180, 165, 232, 0.32)',
+        dim: '#5A4E90',
+      },
       },
       fontFamily: {
         display: ['"Space Grotesk"', 'Inter', 'sans-serif'],

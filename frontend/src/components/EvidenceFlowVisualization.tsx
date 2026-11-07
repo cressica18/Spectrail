@@ -425,31 +425,31 @@ export function EvidenceFlowVisualization({
   const getStatusColor = (status: RequirementStatus) => {
     switch (status) {
       case 'Verified':
-        return '#10b981' // emerald-500
+        return '#78C8B0'
       case 'Failed':
-        return '#f43f5e' // rose-500
+        return '#D991A5'
       case 'Unverified':
-        return '#f59e0b' // amber-500
+        return '#B4A5E8'
     }
   }
 
   return (
     <div
-      className={`card relative overflow-hidden bg-surface-panel/95 border-line shadow-2xl ${className}`}
+      className={`surface-card relative overflow-hidden ${className}`}
       role="region"
       aria-label={ariaLabel}
     >
-      {/* CAD Coordinate Background Grid */}
-      <div className="tech-grid" aria-hidden="true" />
+      {/* Fine grain texture for surface depth */}
+      <div className="grain-overlay" aria-hidden="true" />
 
       {/* Control Bar */}
       <div className="flex items-center justify-between px-4 sm:px-6 py-3 border-b border-line bg-surface/80 backdrop-blur-sm flex-wrap gap-2 z-10 relative">
         <div className="flex items-center gap-2.5">
           <span className="w-2 h-2 rounded-full bg-accent animate-pulse" />
-          <span className="font-mono text-xs font-semibold tracking-wide text-text uppercase">
+          <span className="font-tech text-[10px] font-semibold text-text">
             {isRealData ? 'Live Evidence Investigation Map' : 'Illustrative Forensic Investigation Map'}
           </span>
-          <span className="hidden sm:inline-block text-[10px] font-mono px-2 py-0.5 rounded border border-line bg-surface-lift text-text-dim">
+          <span className="hidden sm:inline-block font-tech text-[10px] px-2 py-0.5 rounded border border-line-subtle bg-surface-lift text-text-dim">
             {isRealData ? `Job ${report?.job_id.slice(0, 8)}` : 'orders_api Golden Baseline'}
           </span>
         </div>
@@ -460,10 +460,10 @@ export function EvidenceFlowVisualization({
             <button
               type="button"
               onClick={() => handleSelectReq('all')}
-              className={`px-2 py-0.5 rounded text-[11px] font-mono transition-colors
-                ${selectedReqFilter === 'all'
-                  ? 'bg-accent/20 text-accent font-semibold border border-accent/40'
-                  : 'text-text-muted hover:text-text'}`}
+                className={`px-2 py-0.5 rounded font-tech text-[11px] transition-colors
+                  ${selectedReqFilter === 'all'
+                    ? 'bg-accent/20 text-accent font-semibold border border-accent/40'
+                    : 'text-text-muted hover:text-text'}`}
               aria-pressed={selectedReqFilter === 'all'}
             >
               All Routes
@@ -473,7 +473,7 @@ export function EvidenceFlowVisualization({
                 key={opt.id}
                 type="button"
                 onClick={() => handleSelectReq(opt.id)}
-                className={`px-2 py-0.5 rounded text-[11px] font-mono transition-colors flex items-center gap-1
+                className={`px-2 py-0.5 rounded font-tech text-[11px] transition-colors flex items-center gap-1
                   ${selectedReqFilter === opt.id
                     ? 'bg-surface-lift text-text font-semibold border border-line-bright'
                     : 'text-text-muted hover:text-text'}`}
@@ -525,23 +525,16 @@ export function EvidenceFlowVisualization({
           aria-hidden="true"
         >
           <defs>
-            {/* Soft glow filter */}
-            <filter id="signal-glow" x="-30%" y="-30%" width="160%" height="160%">
-              <feGaussianBlur stdDeviation="3.5" result="blur" />
-              <feMerge>
-                <feMergeNode in="blur" />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
+            {/* Subtle particle pulse (no glow) */}
           </defs>
 
           {/* Column Header Titles */}
-          <g className="font-mono text-[10px] uppercase font-semibold fill-slate-500 tracking-wider">
-            <text x={COL_X[0]} y={38}>01 · SPECIFICATION</text>
-            <text x={COL_X[1]} y={38}>02 · SOURCE CODE AST</text>
-            <text x={COL_X[2]} y={38}>03 · TEST ASSERTIONS</text>
-            <text x={COL_X[3]} y={38}>04 · EVIDENCE PROOF</text>
-            <text x={COL_X[4]} y={38}>05 · VERDICT</text>
+          <g className="font-tech text-[10px] font-semibold fill-text-muted tracking-tight">
+            <text x={COL_X[0]} y={38}>01 · Specification</text>
+            <text x={COL_X[1]} y={38}>02 · Source Code AST</text>
+            <text x={COL_X[2]} y={38}>03 · Test Assertions</text>
+            <text x={COL_X[3]} y={38}>04 · Evidence Proof</text>
+            <text x={COL_X[4]} y={38}>05 · Verdict</text>
           </g>
 
           {/* Column Dividers */}
@@ -552,7 +545,7 @@ export function EvidenceFlowVisualization({
               y1={24}
               x2={x - 22}
               y2={385}
-              stroke="#1b2538"
+              stroke="var(--line-subtle)"
               strokeWidth="1"
               strokeDasharray="2 4"
             />
@@ -563,7 +556,7 @@ export function EvidenceFlowVisualization({
             {paths.map((path) => {
               const { d } = getPathCoords(path)
               const isSelected = selectedReqFilter === 'all' || selectedReqFilter === path.reqId
-              const strokeColor = isSelected ? getStatusColor(path.status) : '#222f46'
+              const strokeColor = isSelected ? getStatusColor(path.status) : 'var(--line-subtle)'
               const strokeOpacity = isSelected ? 0.85 : 0.2
               const strokeWidth = isSelected ? 2 : 1.25
 
@@ -603,8 +596,7 @@ export function EvidenceFlowVisualization({
                     cy={pos.y}
                     r={5}
                     fill={color}
-                    opacity={0.35}
-                    filter="url(#signal-glow)"
+                    opacity={0.25}
                   />
                   {/* Core packet */}
                   <circle
@@ -647,8 +639,8 @@ export function EvidenceFlowVisualization({
                     width={width}
                     height={34}
                     rx={6}
-                    fill="#0a0e18"
-                    stroke={isSelected ? statusColor : '#25344d'}
+                    fill="var(--surface-panel)"
+                    stroke={isSelected ? statusColor : 'var(--line-subtle)'}
                     strokeWidth={isSelected ? 1.5 : 1}
                   />
                   <circle
@@ -688,8 +680,9 @@ export function EvidenceFlowVisualization({
                   width={width}
                   height={NODE_HEIGHT}
                   rx={8}
-                  fill="#0c121d"
-                  stroke={isSelected ? '#334668' : '#1b2538'}
+                  ry={8}
+                  fill="var(--surface-panel)"
+                  stroke={isSelected ? 'var(--line-bright)' : 'var(--line-subtle)'}
                   strokeWidth={1}
                 />
 
@@ -712,8 +705,8 @@ export function EvidenceFlowVisualization({
                   width={node.col === 0 ? 56 : 38}
                   height={15}
                   rx={3}
-                  fill="#141c2c"
-                  stroke="#223048"
+                  fill="var(--surface)"
+                  stroke="var(--line)"
                   strokeWidth="0.5"
                 />
                 <text
@@ -722,7 +715,7 @@ export function EvidenceFlowVisualization({
                   fontFamily="ui-monospace, monospace"
                   fontSize="9"
                   fontWeight="600"
-                  fill="#94a3b8"
+                  fill="var(--text-muted)"
                 >
                   {node.tag}
                 </text>
@@ -734,7 +727,7 @@ export function EvidenceFlowVisualization({
                   fontFamily="'Space Grotesk', 'Inter', sans-serif"
                   fontSize="11"
                   fontWeight="600"
-                  fill="#f1f5f9"
+                  fill="var(--text)"
                 >
                   {node.title.length > 18 ? node.title.slice(0, 17) + '…' : node.title}
                 </text>
@@ -746,7 +739,7 @@ export function EvidenceFlowVisualization({
                     y={y + 42}
                     fontFamily="ui-monospace, monospace"
                     fontSize="9.5"
-                    fill="#64748b"
+                    fill="var(--text-muted)"
                   >
                     {node.sub.length > 25 ? node.sub.slice(0, 24) + '…' : node.sub}
                   </text>
@@ -758,19 +751,19 @@ export function EvidenceFlowVisualization({
       </div>
 
       {/* Footer Legend Bar */}
-      <div className="flex items-center justify-between px-4 sm:px-6 py-2.5 bg-surface-panel border-t border-line text-xs font-mono text-text-muted flex-wrap gap-2">
+      <div className="flex items-center justify-between px-4 sm:px-6 py-2.5 border-t border-line font-tech text-[11px] text-text-muted flex-wrap gap-2">
         <div className="flex items-center gap-4">
           <span className="flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-emerald-400" />
-            <span className="text-emerald-300 font-medium">Verified: Validated assertion proof + passing pytest</span>
+            <span className="w-2 h-2 rounded-full" style={{ backgroundColor: '#78C8B0' }} />
+            <span className="text-verified-soft font-medium">Verified: Validated assertion proof + passing pytest</span>
           </span>
           <span className="flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-rose-400" />
-            <span className="text-rose-300 font-medium">Failed: Defect assertion mismatch</span>
+            <span className="w-2 h-2 rounded-full" style={{ backgroundColor: '#D991A5' }} />
+            <span className="text-failed-soft font-medium">Failed: Defect assertion mismatch</span>
           </span>
           <span className="flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-amber-400" />
-            <span className="text-amber-300 font-medium">Unverified: Missing or ambiguous proof</span>
+            <span className="w-2 h-2 rounded-full" style={{ backgroundColor: '#B4A5E8' }} />
+            <span className="text-unverified-soft font-medium">Unverified: Missing or ambiguous proof</span>
           </span>
         </div>
 

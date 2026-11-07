@@ -59,9 +59,9 @@ export function StageProgress({ stage, progress, error }: Props) {
             stepNumberClass = 'text-rose-400 font-bold'
             labelClass = 'text-rose-300 font-semibold'
           } else if (isPast || isComplete) {
-            stepBoxClass = 'border-emerald-500/40 bg-emerald-950/20 text-emerald-400'
-            stepNumberClass = 'text-emerald-400 font-medium'
-            labelClass = 'text-text-dim'
+            stepBoxClass = 'border-line bg-surface-panel text-text-dim'
+            stepNumberClass = 'text-text font-medium'
+            labelClass = 'text-text-muted'
           } else if (isCurrent) {
             stepBoxClass = 'border-accent bg-accent-dim/20 text-accent ring-2 ring-accent/30'
             stepNumberClass = 'text-accent font-bold'
@@ -76,14 +76,14 @@ export function StageProgress({ stage, progress, error }: Props) {
               {i < STAGES.length - 1 && (
                 <div
                   className={`absolute left-1/2 top-3 h-[2px] w-full z-0 transition-colors duration-500
-                    ${(isPast || isComplete) && !isFailed ? 'bg-emerald-500/50' : 'bg-line'}`}
+                    ${(isPast || isComplete) && !isFailed ? 'bg-line-bright/40' : 'bg-line'}`}
                   aria-hidden="true"
                 />
               )}
 
               {/* Node Indicator */}
               <div
-                className={`relative z-10 w-6 h-6 rounded-md flex items-center justify-center font-mono text-[10px] transition-all
+                className={`relative z-10 w-6 h-6 rounded-md flex items-center justify-center font-tech text-[10px] transition-all
                   ${stepBoxClass}`}
                 aria-current={isCurrent ? 'step' : undefined}
               >
@@ -97,7 +97,7 @@ export function StageProgress({ stage, progress, error }: Props) {
               </div>
 
               {/* Label */}
-              <span className={`text-[11px] font-mono mt-2 truncate w-full ${labelClass}`} aria-hidden="true">
+              <span className={`text-[11px] font-tech mt-2 truncate w-full ${labelClass}`} aria-hidden="true">
                 {stageLabel(s)}
               </span>
             </li>
@@ -107,7 +107,7 @@ export function StageProgress({ stage, progress, error }: Props) {
 
       {/* Active Phase Card */}
       <div className="bg-surface-panel border border-line rounded-lg p-3.5 space-y-2">
-        <div className="flex items-center justify-between text-xs font-mono">
+        <div className="flex items-center justify-between text-xs font-tech">
           <span className="text-text font-medium flex items-center gap-2">
             {!isFailed && !isComplete && (
               <span className="w-2 h-2 rounded-full bg-accent animate-pulse" />
@@ -118,21 +118,21 @@ export function StageProgress({ stage, progress, error }: Props) {
               ? 'Verification complete'
               : `${stageLabel(stage)}…`}
           </span>
-          <span className="text-text-muted font-mono">{progressPct}%</span>
+          <span className="text-text-muted font-tech">{progressPct}%</span>
         </div>
 
         {/* Progress Track */}
-        <div
-          className="progress-track h-2"
-          role="progressbar"
-          aria-valuenow={progressPct}
-          aria-valuemin={0}
-          aria-valuemax={100}
-        >
-          <div
-            className={`progress-fill ${isFailed ? 'bg-rose-500' : isComplete ? 'bg-emerald-500' : 'bg-accent'}`}
-            style={{ width: `${progressPct}%` }}
-          />
+            <div
+              className="progress-track h-2"
+              role="progressbar"
+              aria-valuenow={progressPct}
+              aria-valuemin={0}
+              aria-valuemax={100}
+            >
+              <div
+                className={`progress-fill ${isFailed ? 'bg-failed' : isComplete ? 'bg-verified' : 'bg-accent'}`}
+                style={{ width: `${progressPct}%` }}
+              />
         </div>
 
         <p className="text-[11px] text-text-muted leading-relaxed">
@@ -142,14 +142,14 @@ export function StageProgress({ stage, progress, error }: Props) {
 
       {/* Error alert */}
       {error && (
-        <div role="alert" className="bg-rose-950/20 border border-rose-500/50 rounded-lg p-4 text-xs font-mono text-rose-300 space-y-1">
-          <div className="flex items-center gap-2 font-bold text-rose-400">
+        <div role="alert" className="bg-failed-bg border border-failed-border rounded-lg p-4 text-xs font-tech text-failed-soft space-y-1">
+          <div className="flex items-center gap-2 font-bold text-failed">
             <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
               <path d="M8 2L1 14h14L8 2zM8 6v4M8 12v.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
             </svg>
             <span>Pipeline Execution Failure</span>
           </div>
-          <p className="text-rose-200/90">{error}</p>
+          <p className="text-failed-soft">{error}</p>
         </div>
       )}
     </div>

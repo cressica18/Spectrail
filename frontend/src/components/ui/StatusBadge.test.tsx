@@ -8,7 +8,7 @@ describe('StatusBadge', () => {
     const badge = screen.getByRole('status')
     expect(badge).toHaveTextContent('Verified')
     expect(badge).toHaveAttribute('aria-label', 'Status: Verified')
-    expect(badge.className).toContain('emerald')
+    expect(badge.className).toContain('verified')
   })
 
   it('renders Failed status with correct accessibility role and label', () => {
@@ -16,7 +16,7 @@ describe('StatusBadge', () => {
     const badge = screen.getByRole('status')
     expect(badge).toHaveTextContent('Failed')
     expect(badge).toHaveAttribute('aria-label', 'Status: Failed')
-    expect(badge.className).toContain('red')
+    expect(badge.className).toContain('failed')
   })
 
   it('renders Unverified status with correct accessibility role and label', () => {
@@ -24,7 +24,7 @@ describe('StatusBadge', () => {
     const badge = screen.getByRole('status')
     expect(badge).toHaveTextContent('Unverified')
     expect(badge).toHaveAttribute('aria-label', 'Status: Unverified')
-    expect(badge.className).toContain('amber')
+    expect(badge.className).toContain('unverified')
   })
 
   it('renders small size when specified', () => {

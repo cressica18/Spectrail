@@ -46,9 +46,9 @@ export function StatusBadge({ status, size = 'md' }: Props) {
     : 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-mono font-semibold tracking-tight border'
 
   const colorClass = {
-    Verified: 'bg-emerald-950/40 text-emerald-300 border-emerald-500/30',
-    Failed: 'bg-red-950/40 text-red-300 border-red-500/30',
-    Unverified: 'bg-amber-950/40 text-amber-300 border-amber-500/30',
+    Verified: 'bg-surface border-verified text-verified-soft border verified-shape',
+    Failed: 'bg-surface border-failed text-failed-soft border failed-shape',
+    Unverified: 'bg-surface border-unverified text-unverified-soft border unverified-shape',
   }[status]
 
   const icon = {

@@ -59,13 +59,13 @@ interface NodeTypeConfig {
 }
 
 const NODE_TYPE_CONFIG: Record<TraceNodeType, NodeTypeConfig> = {
-  requirement:   { fill: '#0a0e18', stroke: '#acde82', shape: 'rect' },
-  condition:     { fill: '#0a0e18', stroke: '#22d3ee', shape: 'rect' },
-  evidence:      { fill: '#0a0e18', stroke: '#a78bfa', shape: 'ellipse' },
-  test:          { fill: '#0a0e18', stroke: '#f472b6', shape: 'rect' },
-  assertion:     { fill: '#0a0e18', stroke: '#fbbf24', shape: 'hexagon' },
-  test_result:   { fill: '#0a0e18', stroke: '#818cf8', shape: 'rect' },
-  verdict:       { fill: '#0a0e18', stroke: '#a3e635', shape: 'diamond' },
+  requirement:   { fill: 'var(--surface-panel)', stroke: 'var(--line-subtle)', shape: 'rect' },
+  condition:     { fill: 'var(--surface-panel)', stroke: 'var(--line-subtle)', shape: 'rect' },
+  evidence:      { fill: 'var(--surface-panel)', stroke: 'var(--line-subtle)', shape: 'ellipse' },
+  test:          { fill: 'var(--surface-panel)', stroke: 'var(--line-subtle)', shape: 'rect' },
+  assertion:     { fill: 'var(--surface-panel)', stroke: 'var(--line-subtle)', shape: 'hexagon' },
+  test_result:   { fill: 'var(--surface-panel)', stroke: 'var(--line-subtle)', shape: 'rect' },
+  verdict:       { fill: 'var(--surface-panel)', stroke: 'var(--line-subtle)', shape: 'diamond' },
 }
 
 const TYPE_LABEL: Record<TraceNodeType, string> = {
@@ -93,60 +93,60 @@ interface StatusColorConfig {
 
 const STATUS_COLOR_CONFIG: Record<string, StatusColorConfig> = {
   Verified: {
-    svgFill: '#064e3b',
-    svgStroke: '#10b981',
-    svgText: '#6ee7b7',
-    badgeFill: 'bg-emerald-950/40',
-    badgeText: 'text-emerald-300',
-    badgeBorder: 'border-emerald-500/30',
+    svgFill: '#3E7A6A',
+    svgStroke: '#78C8B0',
+    svgText: '#A8D8C8',
+    badgeFill: 'bg-verified-bg',
+    badgeText: 'text-verified-soft',
+    badgeBorder: 'border-verified-border',
   },
   PASSED: {
-    svgFill: '#064e3b',
-    svgStroke: '#10b981',
-    svgText: '#6ee7b7',
-    badgeFill: 'bg-emerald-950/40',
-    badgeText: 'text-emerald-300',
-    badgeBorder: 'border-emerald-500/30',
+    svgFill: '#3E7A6A',
+    svgStroke: '#78C8B0',
+    svgText: '#A8D8C8',
+    badgeFill: 'bg-verified-bg',
+    badgeText: 'text-verified-soft',
+    badgeBorder: 'border-verified-border',
   },
   Failed: {
-    svgFill: '#4c0519',
-    svgStroke: '#f43f5e',
-    svgText: '#fda4af',
-    badgeFill: 'bg-red-950/40',
-    badgeText: 'text-red-300',
-    badgeBorder: 'border-red-500/30',
+    svgFill: '#7A5260',
+    svgStroke: '#D991A5',
+    svgText: '#E9C2D0',
+    badgeFill: 'bg-failed-bg',
+    badgeText: 'text-failed-soft',
+    badgeBorder: 'border-failed-border',
   },
   FAILED: {
-    svgFill: '#4c0519',
-    svgStroke: '#f43f5e',
-    svgText: '#fda4af',
-    badgeFill: 'bg-red-950/40',
-    badgeText: 'text-red-300',
-    badgeBorder: 'border-red-500/30',
+    svgFill: '#7A5260',
+    svgStroke: '#D991A5',
+    svgText: '#E9C2D0',
+    badgeFill: 'bg-failed-bg',
+    badgeText: 'text-failed-soft',
+    badgeBorder: 'border-failed-border',
   },
   Unverified: {
-    svgFill: '#451a03',
-    svgStroke: '#f59e0b',
-    svgText: '#fcd34d',
-    badgeFill: 'bg-amber-950/40',
-    badgeText: 'text-amber-300',
-    badgeBorder: 'border-amber-500/30',
+    svgFill: '#5A4E90',
+    svgStroke: '#B4A5E8',
+    svgText: '#D0C6F0',
+    badgeFill: 'bg-unverified-bg',
+    badgeText: 'text-unverified-soft',
+    badgeBorder: 'border-unverified-border',
   },
   CONFLICT: {
-    svgFill: '#431407',
-    svgStroke: '#ea580c',
-    svgText: '#fdba74',
-    badgeFill: 'bg-orange-950/40',
-    badgeText: 'text-orange-300',
-    badgeBorder: 'border-orange-500/30',
+    svgFill: '#5A4E90',
+    svgStroke: '#B4A5E8',
+    svgText: '#D0C6F0',
+    badgeFill: 'bg-unverified-bg',
+    badgeText: 'text-unverified-soft',
+    badgeBorder: 'border-unverified-border',
   },
   UNRESOLVED: {
-    svgFill: '#451a03',
-    svgStroke: '#f59e0b',
-    svgText: '#fcd34d',
-    badgeFill: 'bg-amber-950/40',
-    badgeText: 'text-amber-300',
-    badgeBorder: 'border-amber-500/30',
+    svgFill: '#5A4E90',
+    svgStroke: '#B4A5E8',
+    svgText: '#D0C6F0',
+    badgeFill: 'bg-unverified-bg',
+    badgeText: 'text-unverified-soft',
+    badgeBorder: 'border-unverified-border',
   },
 }
 
@@ -165,27 +165,27 @@ function getStatusConfig(status: string | null): StatusColorConfig {
 }
 
 const EDGE_CONFIG: Record<RelationshipType, { stroke: string; width: number; dash?: string }> = {
-  contains:             { stroke: '#64748b', width: 1.5 },
-  asserts:              { stroke: '#22d3ee', width: 2 },
-  context:              { stroke: '#a78bfa', width: 1.5, dash: '4,4' },
-  candidate:            { stroke: '#94a3b8', width: 1.5, dash: '2,4' },
-  structural:           { stroke: '#a78bfa', width: 1.5, dash: '6,4' },
-  contains_assertion:   { stroke: '#fbbf24', width: 1.5 },
-  execution_result:     { stroke: '#818cf8', width: 1.5 },
-  contributes_to_verdict: { stroke: '#a3e635', width: 2 },
-  rejected:             { stroke: '#f87171', width: 1.5, dash: '3,3' },
+  contains:             { stroke: 'var(--line-subtle)', width: 1.5 },
+  asserts:              { stroke: 'var(--accent)', width: 2 },
+  context:              { stroke: 'var(--line-subtle)', width: 1.5, dash: '4,4' },
+  candidate:            { stroke: 'var(--line-subtle)', width: 1.5, dash: '2,4' },
+  structural:           { stroke: 'var(--line-subtle)', width: 1.5, dash: '6,4' },
+  contains_assertion:   { stroke: 'var(--line-bright)', width: 1.5 },
+  execution_result:     { stroke: 'var(--line-subtle)', width: 1.5 },
+  contributes_to_verdict: { stroke: 'var(--accent)', width: 2 },
+  rejected:             { stroke: 'var(--failed)', width: 1.5, dash: '3,3' },
 }
 
-// PROVENANCE_COLORS: used to tint edges by provenance when selected.
+// PROVENANCE_COLORS: tint applied to selected edges — kept deliberately muted.
 const PROVENANCE_COLORS: Record<ProvenanceType, string> = {
-  validated_link:      '#22d3ee',
-  candidate_set:       '#94a3b8',
-  rejected_claim:      '#f87171',
-  structural_link:     '#a78bfa',
-  test_execution:      '#818cf8',
-  assertion_extraction:'#fbbf24',
-  deterministic_verdict:'#a3e635',
-  best_effort:         '#f43f5e',
+  validated_link:      'var(--line-subtle)',
+  candidate_set:       'var(--line-subtle)',
+  rejected_claim:      'var(--line-subtle)',
+  structural_link:     'var(--line-subtle)',
+  test_execution:      'var(--line-subtle)',
+  assertion_extraction:'var(--line-subtle)',
+  deterministic_verdict:'var(--line-subtle)',
+  best_effort:         'var(--line-subtle)',
 }
 
 function shortLabel(text: string, maxLen: number): string {
@@ -469,7 +469,7 @@ export function TraceabilityGraph({ jobId }: Props) {
           textAnchor="middle"
           fontSize={8}
           fontFamily="monospace"
-          fill={isSelected ? stroke : '#64748b'}
+          fill={isSelected ? stroke : 'var(--text-muted)'}
           opacity={isSelected ? 1 : 0.65}
         >
           {edgeLabelText}
@@ -537,7 +537,7 @@ export function TraceabilityGraph({ jobId }: Props) {
             rx={4}
             ry={4}
             fill={config.fill}
-            stroke={isSelected ? config.stroke : config.stroke}
+            stroke={isSelected ? 'var(--accent)' : config.stroke}
             strokeWidth={isSelected ? 2 : 1.5}
             opacity={isSelected ? 1 : 0.9}
           />
@@ -549,7 +549,7 @@ export function TraceabilityGraph({ jobId }: Props) {
           fontSize={10}
           fontFamily="monospace"
           fontWeight="500"
-          fill={statusCfg.svgText || config.stroke}
+          fill="var(--text-dim)"
           pointerEvents="none"
         >
           {label}
@@ -574,7 +574,7 @@ export function TraceabilityGraph({ jobId }: Props) {
             cy={10}
             r={4}
             fill={statusCfg.svgStroke || config.stroke}
-            stroke="#0a0e18"
+            stroke="var(--ink)"
             strokeWidth={1}
             opacity={0.9}
           />
@@ -587,20 +587,20 @@ export function TraceabilityGraph({ jobId }: Props) {
     <div className="flex flex-col h-full min-h-[640px] bg-surface">
       {/* Toolbar */}
       <div className="flex items-center justify-between px-4 py-2 bg-surface-panel border-b border-line z-10">
-        <div className="flex items-center gap-3 text-xs font-mono text-text">
-          <span className="font-semibold text-text-accent">Traceability Graph</span>
+        <div className="flex items-center gap-3 font-tech text-[11px] text-text">
+          <span className="font-semibold text-accent">Traceability Graph</span>
           <span className="text-text-muted">Job {jobId.slice(0, 8)}…</span>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
           {/* Verdict filter */}
           <div className="flex items-center gap-1">
-            <span className="text-[10px] font-mono text-text-muted">Verdict:</span>
+            <span className="text-[10px] font-tech text-text-muted">Verdict:</span>
             {(['all', 'Verified', 'Failed', 'Unverified'] as const).map((v) => (
               <button
                 key={v}
                 onClick={() => handleFilterVerdict(v)}
-                className={`px-1.5 py-0.5 rounded text-[10px] font-mono transition-colors
+                className={`px-1.5 py-0.5 rounded font-tech text-[10px] transition-colors
                   ${filterVerdict === v
                     ? 'bg-surface-lift border-accent text-accent'
                     : 'border-line text-text-muted hover:text-text'}`}
@@ -612,12 +612,12 @@ export function TraceabilityGraph({ jobId }: Props) {
 
           {/* Node type filter */}
           <div className="flex items-center gap-1">
-            <span className="text-[10px] font-mono text-text-muted">Type:</span>
+            <span className="text-[10px] font-tech text-text-muted">Type:</span>
             {(['all', 'requirement', 'condition', 'evidence', 'test', 'assertion', 'test_result', 'verdict'] as const).map((t) => (
               <button
                 key={t}
                 onClick={() => handleFilterType(t)}
-                className={`px-1.5 py-0.5 rounded text-[10px] font-mono transition-colors
+                className={`px-1.5 py-0.5 rounded font-tech text-[10px] transition-colors
                   ${filterType === t
                     ? 'bg-surface-lift border-accent text-accent'
                     : 'border-line text-text-muted hover:text-text'}`}
@@ -631,14 +631,14 @@ export function TraceabilityGraph({ jobId }: Props) {
           <div className="flex items-center gap-1">
             <button
               onClick={() => handleZoom(-0.1)}
-              className="px-1.5 py-0.5 rounded text-[10px] font-mono border border-line text-text hover:bg-surface-lift"
+              className="px-1.5 py-0.5 rounded font-tech text-[10px] border border-line text-text hover:bg-surface-lift"
             >
               −
             </button>
-            <span className="text-[10px] font-mono text-text-muted">{Math.round(zoom * 100)}%</span>
+            <span className="font-tech text-[10px] text-text-muted">{Math.round(zoom * 100)}%</span>
             <button
               onClick={() => handleZoom(0.1)}
-              className="px-1.5 py-0.5 rounded text-[10px] font-mono border border-line text-text hover:bg-surface-lift"
+              className="px-1.5 py-0.5 rounded font-tech text-[10px] border border-line text-text hover:bg-surface-lift"
             >
               +
             </button>
@@ -677,7 +677,7 @@ export function TraceabilityGraph({ jobId }: Props) {
             {/* Background grid & directional markers */}
             <defs>
               <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
-                <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1f2937" strokeWidth="0.5" />
+                <path d="M 40 0 L 0 0 0 40" fill="none" stroke="var(--line-subtle)" strokeWidth="0.5" />
               </pattern>
               <marker
                 id="arrow-default"
@@ -688,7 +688,7 @@ export function TraceabilityGraph({ jobId }: Props) {
                 markerHeight="5"
                 orient="auto-start-reverse"
               >
-                <path d="M 0 1 L 8 5 L 0 9 z" fill="#64748b" />
+                <path d="M 0 1 L 8 5 L 0 9 z" fill="var(--text-muted)" />
               </marker>
               <marker
                 id="arrow-selected"
@@ -699,7 +699,7 @@ export function TraceabilityGraph({ jobId }: Props) {
                 markerHeight="6"
                 orient="auto-start-reverse"
               >
-                <path d="M 0 1 L 8 5 L 0 9 z" fill="#acde82" />
+                <path d="M 0 1 L 8 5 L 0 9 z" fill="var(--accent)" />
               </marker>
             </defs>
             <rect width="100%" height="100%" fill="url(#grid)" />
@@ -748,10 +748,10 @@ function NodeDetailPanel({ node, graph, onClose }: NodeDetailPanelProps) {
     >
       <div className="px-4 py-3 border-b border-line flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <span className="text-[10px] font-mono font-semibold text-accent uppercase tracking-tight">
+          <span className="font-tech text-[10px] font-semibold tracking-tight text-text">
             {TYPE_LABEL[node.type]}
           </span>
-          <span className="text-[10px] font-mono text-text-muted">{node.id}</span>
+          <span className="font-tech text-[10px] text-text-muted">{node.id}</span>
         </div>
         <button
           onClick={onClose}
@@ -798,17 +798,17 @@ function NodeDetailPanel({ node, graph, onClose }: NodeDetailPanelProps) {
 
         {connectedEdges.length > 0 && (
           <div className="border-t border-line pt-3 space-y-2">
-            <span className="text-[10px] font-mono text-text-muted uppercase tracking-tight">Connections ({connectedEdges.length})</span>
+            <span className="font-tech text-[10px] text-text-muted">Connections ({connectedEdges.length})</span>
             {connectedEdges.map((edge) => {
               const isApproximate = edge.provenance === 'best_effort'
               const peer = edge.source === node.id ? edge.target : edge.source
               const direction = edge.source === node.id ? '→' : '←'
               return (
-                <div key={edge.id} className="flex items-start gap-2 text-[10px]">
+                <div key={edge.id} className="flex items-start gap-2 font-tech text-[10px]">
                   <span className="text-text-muted">{direction}</span>
                   <div className="flex-1 min-w-0">
-                    <span className="font-mono text-text truncate block">{peer}</span>
-                    <span className="font-mono text-text-muted">{edge.relationship}</span>
+                    <span className="font-semibold text-text truncate block">{peer}</span>
+                    <span className="text-text-muted">{edge.relationship}</span>
                     {isApproximate && (
                       <span className="ml-1 text-amber-400 italic">~approximate</span>
                     )}

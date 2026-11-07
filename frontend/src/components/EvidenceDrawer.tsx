@@ -54,17 +54,17 @@ function EvidenceItemCard({
       >
         <div className="flex items-center gap-2.5 min-w-0 flex-1">
           <span
-            className={`text-[10px] px-1.5 py-0.5 rounded font-mono font-semibold uppercase flex-shrink-0
+            className={`text-[10px] px-1.5 py-0.5 rounded font-tech font-medium flex-shrink-0
               ${item.kind === 'test'
-                ? 'bg-blue-950/60 text-blue-300 border border-blue-800/40'
+                ? 'bg-surface-lift text-text-muted border border-line-subtle'
                 : item.kind === 'symbol'
-                ? 'bg-purple-950/60 text-purple-300 border border-purple-800/40'
+                ? 'bg-surface-lift text-text-muted border border-line-subtle'
                 : 'bg-surface-lift text-text-muted border border-line'}`}
           >
             {evidenceKindLabel(item.kind)}
           </span>
 
-          <span className="font-mono text-xs text-text truncate font-medium" title={item.id}>
+          <span className="font-tech text-[11px] text-text-dim truncate font-medium" title={item.id}>
             {item.qualname ?? item.path}
             {item.start_line != null && (
               <span className="text-text-muted ml-1 font-normal">
@@ -77,10 +77,10 @@ function EvidenceItemCard({
         <div className="flex items-center gap-2 flex-shrink-0">
           {link && (
             <span
-              className={`text-[11px] font-mono font-semibold px-2 py-0.5 rounded ${
+              className={`text-[11px] font-tech font-semibold px-2 py-0.5 rounded ${
                 isContext
                   ? 'bg-surface text-text-muted border border-line-subtle'
-                  : 'bg-emerald-950/50 text-emerald-400 border border-emerald-800/40'
+                  : 'bg-verified-bg text-verified-soft border border-verified-border'
               }`}
               title={isContext ? 'Contextual reference — not a covering assertion' : 'Assertion validated by the pipeline'}
             >
@@ -95,13 +95,13 @@ function EvidenceItemCard({
       {expanded && (
         <div className="border-t border-line p-4 space-y-3 bg-surface">
           {link?.assertion_quote && !isContext && (
-            <div className="rounded-lg bg-emerald-950/30 border border-emerald-500/30 p-3 space-y-1.5">
-              <p className="section-label text-emerald-400">Validated assertion quote</p>
-              <pre className="text-xs font-mono text-emerald-200 whitespace-pre-wrap break-words leading-relaxed">
+            <div className="rounded-lg bg-surface border border-line p-3 space-y-1.5">
+              <p className="section-label">Validated assertion quote</p>
+              <pre className="text-xs font-tech text-text-dim whitespace-pre-wrap break-words leading-relaxed">
                 {link.assertion_quote}
               </pre>
               {link.line_range && (
-                <p className="text-[11px] font-mono text-emerald-400/80">
+                <p className="text-[11px] font-tech text-text-muted">
                   Lines {link.line_range[0]}–{link.line_range[1]}
                 </p>
               )}
@@ -131,7 +131,7 @@ function EvidenceItemCard({
           {item.docstring && (
             <div>
               <p className="section-label mb-1">Docstring</p>
-              <pre className="text-xs text-text-dim font-mono whitespace-pre-wrap bg-surface-panel p-3 rounded-lg border border-line leading-relaxed">
+              <pre className="text-xs text-text-dim font-tech whitespace-pre-wrap bg-surface-panel p-3 rounded-lg border border-line leading-relaxed">
                 {item.docstring}
               </pre>
             </div>
@@ -144,10 +144,10 @@ function EvidenceItemCard({
 
 function RejectedClaimRow({ claim }: { claim: RejectedClaim }) {
   return (
-    <div className="flex items-start gap-3 text-xs bg-rose-950/20 border border-rose-500/30 rounded-lg p-3">
+    <div className="flex items-start gap-3 text-xs font-tech bg-failed-bg border border-failed-border rounded-lg p-3">
       <div className="flex-1 min-w-0 space-y-0.5">
-        <span className="font-mono text-text-dim truncate block text-[11px] font-semibold">{claim.evidence_id}</span>
-        <span className="text-rose-400 block font-mono text-xs">
+        <span className="font-tech text-[11px] font-semibold text-text-dim truncate block">{claim.evidence_id}</span>
+        <span className="text-failed-soft block font-tech text-xs">
           {claim.reason_code}: {claim.detail}
         </span>
       </div>
@@ -162,13 +162,13 @@ interface StatusConfig {
 }
 
 const STATUS_CONFIG: Record<string, StatusConfig> = {
-  Verified:   { fill: 'bg-emerald-950/40', text: 'text-emerald-300', border: 'border-emerald-500/30' },
-  Failed:     { fill: 'bg-red-950/40', text: 'text-red-300', border: 'border-red-500/30' },
-  Unverified: { fill: 'bg-amber-950/40', text: 'text-amber-300', border: 'border-amber-500/30' },
-  PASSED:     { fill: 'bg-emerald-950/40', text: 'text-emerald-300', border: 'border-emerald-500/30' },
-  FAILED:     { fill: 'bg-red-950/40', text: 'text-red-300', border: 'border-red-500/30' },
-  CONFLICT:   { fill: 'bg-orange-950/40', text: 'text-orange-300', border: 'border-orange-500/30' },
-  UNRESOLVED: { fill: 'bg-amber-950/40', text: 'text-amber-300', border: 'border-amber-500/30' },
+  Verified:   { fill: 'bg-verified-bg', text: 'text-verified-soft', border: 'border-verified-border' },
+  Failed:     { fill: 'bg-failed-bg', text: 'text-failed-soft', border: 'border-failed-border' },
+  Unverified: { fill: 'bg-unverified-bg', text: 'text-unverified-soft', border: 'border-unverified-border' },
+  PASSED:     { fill: 'bg-verified-bg', text: 'text-verified-soft', border: 'border-verified-border' },
+  FAILED:     { fill: 'bg-failed-bg', text: 'text-failed-soft', border: 'border-failed-border' },
+  CONFLICT:   { fill: 'bg-unverified-bg', text: 'text-unverified-soft', border: 'border-unverified-border' },
+  UNRESOLVED: { fill: 'bg-unverified-bg', text: 'text-unverified-soft', border: 'border-unverified-border' },
 }
 
 function getStatusConfig(status: string | null): StatusConfig {
@@ -261,10 +261,10 @@ function renderNodeDetail(node: TraceNode, onClose: () => void): JSX.Element {
         <div className="flex items-center justify-between gap-3 px-6 py-4 border-b border-line bg-surface-panel/80 flex-shrink-0">
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 mb-1">
-              <span className="text-xs font-mono font-bold text-accent">{node.id}</span>
+              <span className="font-tech text-[11px] font-semibold text-accent">{node.id}</span>
               {node.status && (
                 <span
-                  className={`px-1.5 py-0.5 rounded text-[10px] font-mono ${getStatusConfig(node.status).fill} ${getStatusConfig(node.status).text} ${getStatusConfig(node.status).border}`}
+                  className={`px-1.5 py-0.5 rounded text-[10px] font-tech ${getStatusConfig(node.status).fill} ${getStatusConfig(node.status).text} ${getStatusConfig(node.status).border}`}
                   title={`Status: ${node.status}`}
                 >
                   {node.status}
@@ -284,23 +284,23 @@ function renderNodeDetail(node: TraceNode, onClose: () => void): JSX.Element {
           </button>
         </div>
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
-          <div className="bg-surface-panel rounded-xl border border-line p-4 space-y-2.5">
+            <div className="bg-surface-panel rounded-xl border border-line p-4 space-y-2.5">
             <div className="flex items-center justify-between">
               <p className="section-label">Node Details</p>
-              <span className="text-[10px] font-mono text-text-muted">{node.type}</span>
+              <span className="text-[10px] font-tech text-text-muted">{node.type}</span>
             </div>
             <div className="space-y-2">
               <div className="flex items-start gap-2">
-                <span className="text-[10px] font-mono text-text-muted">ID:</span>
-                <span className="text-[11px] font-mono text-text truncate block max-w-full">{node.id}</span>
+                <span className="text-[10px] font-tech text-text-muted">ID:</span>
+                <span className="text-[11px] font-tech text-text truncate block max-w-full">{node.id}</span>
               </div>
               <div className="flex items-start gap-2">
-                <span className="text-[10px] font-mono text-text-muted">Label:</span>
-                <span className="text-[11px] font-mono text-text">{node.label}</span>
+                <span className="text-[10px] font-tech text-text-muted">Label:</span>
+                <span className="text-[11px] font-tech text-text">{node.label}</span>
               </div>
               <div className="flex items-start gap-2">
-                <span className="text-[10px] font-mono text-text-muted">Status:</span>
-                <span className="text-[11px] font-mono text-text">{node.status ?? '—'}</span>
+                <span className="text-[10px] font-tech text-text-muted">Status:</span>
+                <span className="text-[11px] font-tech text-text">{node.status ?? '—'}</span>
               </div>
             </div>
 
@@ -319,8 +319,8 @@ function renderNodeDetail(node: TraceNode, onClose: () => void): JSX.Element {
                     }
                     return (
                       <div key={key} className="flex items-start gap-2">
-                        <span className="text-[10px] font-mono text-text-muted flex-shrink-0">{displayKey}:</span>
-                        <span className="text-[11px] font-mono text-text break-all">{displayValue}</span>
+                        <span className="text-[10px] font-tech text-text-muted flex-shrink-0">{displayKey}:</span>
+                        <span className="text-[11px] font-tech text-text break-all">{displayValue}</span>
                       </div>
                     )
                   })}
@@ -369,7 +369,7 @@ function renderRequirementView({
         <div className="flex items-center justify-between gap-3 px-6 py-4 border-b border-line bg-surface-panel/80 flex-shrink-0">
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 mb-1">
-              <span className="text-xs font-mono font-bold text-accent">{req.req_id}</span>
+              <span className="font-tech text-[11px] font-semibold text-accent">{req.req_id}</span>
               <StatusBadge status={req.status} size="sm" />
             </div>
             <h2 className="text-base font-semibold text-text truncate">{req.title}</h2>
@@ -392,13 +392,13 @@ function renderRequirementView({
             </div>
 
             {req.reason_code && (
-              <p className="text-xs font-mono text-amber-400 font-semibold">{reasonLabel(req.reason_code)}</p>
+              <p className="text-xs font-tech font-semibold text-text-dim">{reasonLabel(req.reason_code)}</p>
             )}
             {req.explanation && (
               <p className="text-xs text-text-dim leading-relaxed">{req.explanation}</p>
             )}
             {req.suspected_issue && (
-              <p className="text-xs text-rose-400 italic mt-1 font-mono">{req.suspected_issue}</p>
+              <p className="text-xs text-text-dim italic font-tech mt-1">{req.suspected_issue}</p>
             )}
           </div>
 
@@ -414,7 +414,7 @@ function renderRequirementView({
                   <div className="flex items-start gap-2.5">
                     <ConditionStatusDot status={cond.status} />
                     <div className="flex-1 min-w-0">
-                      <span className="text-xs font-mono font-semibold text-accent">{cond.condition_id}</span>
+                      <span className="font-tech text-[11px] font-semibold text-accent">{cond.condition_id}</span>
                       {cond.explanation && (
                         <p className="text-xs text-text-dim mt-0.5 leading-relaxed">{cond.explanation}</p>
                       )}
@@ -423,12 +423,12 @@ function renderRequirementView({
 
                   {assertLinks.length > 0 && (
                     <div className="space-y-2 mt-2">
-                      <p className="section-label text-emerald-400">Covering assertions</p>
+                      <p className="section-label">Covering assertions</p>
                       {assertLinks.map((link) => {
                         const item = evidenceMap.get(link.evidence_id)
                         if (!item) {
                           return (
-                            <p key={link.evidence_id} className="text-xs text-text-muted font-mono">
+                            <p key={link.evidence_id} className="text-xs text-text-muted font-tech">
                               Evidence item {link.evidence_id} not in report.
                             </p>
                           )
@@ -456,7 +456,7 @@ function renderRequirementView({
                   {links.length === 0 && cond.candidate_evidence_ids.length > 0 && (
                     <div className="mt-2">
                       <p className="section-label mb-1">Candidates retrieved (no validated link)</p>
-                      <ul className="space-y-1 font-mono text-[11px] text-text-muted">
+                      <ul className="space-y-1 font-tech text-[11px] text-text-muted">
                         {cond.candidate_evidence_ids.slice(0, 5).map((id) => (
                           <li key={id} className="truncate">
                             · {id}
@@ -471,7 +471,7 @@ function renderRequirementView({
                   )}
 
                   {cond.reason_code && (
-                    <p className="text-[11px] font-mono text-amber-400 font-medium">
+                    <p className="text-[11px] font-tech text-text-dim">
                       Reason: {reasonLabel(cond.reason_code)}
                     </p>
                   )}
@@ -482,7 +482,7 @@ function renderRequirementView({
 
           {rejectedForReq.length > 0 && (
             <div className="space-y-2.5">
-              <p className="section-label text-rose-400">Rejected model-proposed links</p>
+              <p className="section-label">Rejected model-proposed links</p>
               <p className="text-xs text-text-muted leading-relaxed">
                 These candidate links were proposed by the model but failed deterministic validation (invalid IDs, quote not found, or constraint mismatch).
               </p>
