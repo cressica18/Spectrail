@@ -20,6 +20,7 @@ import type {
   JobStatusResponse,
   Report,
   TraceResponse,
+  TraceabilityGraph,
 } from '../types/api'
 
 const BASE = ''  // Same-origin; Vite proxies /api → http://localhost:8000
@@ -259,6 +260,13 @@ export async function getJobTrace(
   signal?: AbortSignal,
 ): Promise<TraceResponse> {
   return apiFetch(`/api/jobs/${encodeURIComponent(jobId)}/trace`, {}, signal, uploadCodeHeader())
+}
+
+export async function getJobTraceability(
+  jobId: string,
+  signal?: AbortSignal,
+): Promise<TraceabilityGraph> {
+  return apiFetch(`/api/jobs/${encodeURIComponent(jobId)}/traceability`, {}, signal, uploadCodeHeader())
 }
 
 // ---------------------------------------------------------------------------

@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { EvidenceDrawer } from './EvidenceDrawer'
-import type { Report, RequirementVerification } from '../types/api'
+import type { Report, RequirementVerification, TraceNode } from '../types/api'
 
 describe('EvidenceDrawer', () => {
   const sampleReport: Report = {
@@ -190,5 +190,142 @@ describe('EvidenceDrawer', () => {
     const closeBtn = screen.getByRole('button', { name: /Close evidence panel/i })
     await user.click(closeBtn)
     expect(onClose).toHaveBeenCalledTimes(1)
+  })
+})
+
+// ---------------------------------------------------------------------------
+// EvidenceDrawer — node selection mode (Phase 3: graph node display)
+// ---------------------------------------------------------------------------
+
+describe('EvidenceDrawer — graph node display mode', () => {
+  const minimalReport: Report = {
+    job_id: 'test-job-uuid-1234',
+    created_at: '2026-10-22T20:35:09Z',
+    exec_mode: 'docker',
+    summary: {
+      total_requirements: 0,
+      verified_count: 0,
+      failed_count: 0,
+      unverified_count: 0,
+      total_tests: 0,
+      tests_passed: 0,
+      tests_failed: 0,
+    },
+    requirements: [],
+    test_results: {
+      executed: false,
+      exec_mode: 'static',
+      total: 0,
+      passed: 0,
+      failed: 0,
+      errors: 0,
+      skipped: 0,
+      items: [],
+      collection_errors: [],
+      raw_error: null,
+    },
+    evidence_items: [],
+    candidate_sets: {},
+    validated_links: [],
+    rejected_claims: [],
+    limitations: [],
+    investigation_termination_reason: null,
+    investigation_iterations: 0,
+    investigation_requests_accepted: 0,
+    investigation_requests_duplicate: 0,
+    investigation_requests_invalid: 0,
+    symbol_to_test_links: {},
+    test_to_symbol_links: {},
+  }
+
+  const sampleNode: TraceNode = {
+    id: 'cond::REQ-001.C1',
+    type: 'condition',
+    label: 'REQ-001.C1: Order must return 201',
+    status: 'PASSED',
+    metadata: {
+      condition_text: 'HTTP status 201 on creation',
+      parent_req_id: 'req::REQ-001',
+    },
+  }
+
+  it('renders node id and label in the header', () => {
+    const onClose = vi.fn()
+    render(<EvidenceDrawer report={minimalReport} node={sampleNode} onClose={onClose} />)
+    // ID appears in header and details; check at least one occurrence
+    const idElements = screen.getAllByText('cond::REQ-001.C1')
+    expect(idElements.length).toBeGreaterThanOrEqual(1)
+    // Label appears in header h2 and in details row
+    const labelElements = screen.getAllByText('REQ-001.C1: Order must return 201')
+    expect(labelElements.length).toBeGreaterThanOrEqual(1)
+  })
+
+  it('renders node type badge in the details section', () => {
+    const onClose = vi.fn()
+    render(<EvidenceDrawer report={minimalReport} node={sampleNode} onClose={onClose} />)
+    // Type is shown as "condition"
+    expect(screen.getByText('condition')).toBeInTheDocument()
+  })
+
+  it('renders node status', () => {
+    const onClose = vi.fn()
+    render(<EvidenceDrawer report={minimalReport} node={sampleNode} onClose={onClose} />)
+    // Status appears at least once (header badge + details row)
+    const statusElements = screen.getAllByText('PASSED')
+    expect(statusElements.length).toBeGreaterThan(0)
+  })
+
+  it('renders metadata key-value pairs', () => {
+    const onClose = vi.fn()
+    render(<EvidenceDrawer report={minimalReport} node={sampleNode} onClose={onClose} />)
+    expect(screen.getByText('Condition Text:')).toBeInTheDocument()
+    expect(screen.getByText('HTTP status 201 on creation')).toBeInTheDocument()
+  })
+
+  it('renders dialog with accessible label', () => {
+    const onClose = vi.fn()
+    render(<EvidenceDrawer report={minimalReport} node={sampleNode} onClose={onClose} />)
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(screen.getByRole('dialog')).toHaveAttribute('aria-label', expect.stringContaining('cond::REQ-001.C1'))
+  })
+
+  it('calls onClose when close button is clicked in node mode', async () => {
+    const user = userEvent.setup()
+    const onClose = vi.fn()
+    render(<EvidenceDrawer report={minimalReport} node={sampleNode} onClose={onClose} />)
+    const closeBtn = screen.getByRole('button', { name: /Close evidence panel/i })
+    await user.click(closeBtn)
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('handles node with null status without crashing', () => {
+    const onClose = vi.fn()
+    const nullStatusNode: TraceNode = { ...sampleNode, status: null, metadata: {} }
+    render(<EvidenceDrawer report={minimalReport} node={nullStatusNode} onClose={onClose} />)
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(screen.getByText('—')).toBeInTheDocument()
+  })
+
+  it('handles node with empty metadata without crashing', () => {
+    const onClose = vi.fn()
+    const emptyMetaNode: TraceNode = { ...sampleNode, metadata: {} }
+    render(<EvidenceDrawer report={minimalReport} node={emptyMetaNode} onClose={onClose} />)
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('renders verdict node correctly', () => {
+    const onClose = vi.fn()
+    const verdictNode: TraceNode = {
+      id: 'verdict::REQ-001',
+      type: 'verdict',
+      label: 'Verified',
+      status: 'Verified',
+      metadata: { requirement_id: 'REQ-001' },
+    }
+    render(<EvidenceDrawer report={minimalReport} node={verdictNode} onClose={onClose} />)
+    // ID appears in header and details; check at least one occurrence
+    const idElements = screen.getAllByText('verdict::REQ-001')
+    expect(idElements.length).toBeGreaterThanOrEqual(1)
+    expect(screen.getByText('verdict')).toBeInTheDocument()
   })
 })

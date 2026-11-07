@@ -1,14 +1,16 @@
 /**
  * EvidenceDrawer — Forensic Requirement Evidence Inspector Panel.
  *
- * Shows:
- * - Requirement definition & acceptance conditions
- * - Validated covering assertions (with exact code quote & line ranges)
- * - Contextual evidence references
- * - Deterministically rejected model claims with reason codes
- * - Safe preformatted source code excerpts (never innerHTML)
+ * Shows requirement definition & acceptance conditions, validated covering
+ * assertions (with exact code quote & line ranges), contextual evidence
+ * references, deterministically rejected model claims with reason codes,
+ * and safe preformatted source code excerpts (never innerHTML).
  *
  * Focus-trapped & ESC key accessible.
+ *
+ * Supports both requirement-level display (existing behavior) and graph node
+ * selection display (new: conditions, evidence items, tests, assertions,
+ * test results, verdicts).
  */
 
 import { useState, useEffect, useRef } from 'react'
@@ -17,6 +19,7 @@ import type {
   RejectedClaim,
   Report,
   RequirementVerification,
+  TraceNode,
   ValidatedLink,
 } from '../types/api'
 import { ConditionStatusDot } from './ui/ConditionStatusDot'
@@ -25,8 +28,9 @@ import { StatusBadge } from './ui/StatusBadge'
 import { evidenceKindLabel, lineRangeText, reasonLabel } from '../utils/format'
 
 interface Props {
-  req: RequirementVerification
+  req?: RequirementVerification
   report: Report
+  node?: TraceNode
   onClose: () => void
 }
 
@@ -49,7 +53,6 @@ function EvidenceItemCard({
         aria-expanded={expanded}
       >
         <div className="flex items-center gap-2.5 min-w-0 flex-1">
-          {/* Kind badge */}
           <span
             className={`text-[10px] px-1.5 py-0.5 rounded font-mono font-semibold uppercase flex-shrink-0
               ${item.kind === 'test'
@@ -72,7 +75,6 @@ function EvidenceItemCard({
         </div>
 
         <div className="flex items-center gap-2 flex-shrink-0">
-          {/* Relation label */}
           {link && (
             <span
               className={`text-[11px] font-mono font-semibold px-2 py-0.5 rounded ${
@@ -92,7 +94,6 @@ function EvidenceItemCard({
 
       {expanded && (
         <div className="border-t border-line p-4 space-y-3 bg-surface">
-          {/* Validated assertion quote */}
           {link?.assertion_quote && !isContext && (
             <div className="rounded-lg bg-emerald-950/30 border border-emerald-500/30 p-3 space-y-1.5">
               <p className="section-label text-emerald-400">Validated assertion quote</p>
@@ -107,7 +108,6 @@ function EvidenceItemCard({
             </div>
           )}
 
-          {/* Contextual notice */}
           {isContext && (
             <p className="text-xs text-text-muted italic bg-surface-panel p-2.5 rounded-lg border border-line-subtle">
               This item provides contextual evidence (implementation or documentation) — it is{' '}
@@ -115,7 +115,6 @@ function EvidenceItemCard({
             </p>
           )}
 
-          {/* Source excerpt */}
           {item.content ? (
             <SourceExcerpt
               path={item.path}
@@ -129,7 +128,6 @@ function EvidenceItemCard({
             <p className="text-xs text-text-muted">Source content not available.</p>
           )}
 
-          {/* Docstring if present */}
           {item.docstring && (
             <div>
               <p className="section-label mb-1">Docstring</p>
@@ -157,12 +155,28 @@ function RejectedClaimRow({ claim }: { claim: RejectedClaim }) {
   )
 }
 
-export function EvidenceDrawer({ req, report, onClose }: Props) {
-  const evidenceMap = new Map<string, EvidenceItem>(
-    report.evidence_items.map((e) => [e.id, e]),
-  )
+interface StatusConfig {
+  fill: string
+  text: string
+  border: string
+}
 
-  // Build link lookup: condition_id → links
+const STATUS_CONFIG: Record<string, StatusConfig> = {
+  Verified:   { fill: 'bg-emerald-950/40', text: 'text-emerald-300', border: 'border-emerald-500/30' },
+  Failed:     { fill: 'bg-red-950/40', text: 'text-red-300', border: 'border-red-500/30' },
+  Unverified: { fill: 'bg-amber-950/40', text: 'text-amber-300', border: 'border-amber-500/30' },
+  PASSED:     { fill: 'bg-emerald-950/40', text: 'text-emerald-300', border: 'border-emerald-500/30' },
+  FAILED:     { fill: 'bg-red-950/40', text: 'text-red-300', border: 'border-red-500/30' },
+  CONFLICT:   { fill: 'bg-orange-950/40', text: 'text-orange-300', border: 'border-orange-500/30' },
+  UNRESOLVED: { fill: 'bg-amber-950/40', text: 'text-amber-300', border: 'border-amber-500/30' },
+}
+
+function getStatusConfig(status: string | null): StatusConfig {
+  if (!status) return { fill: 'bg-surface-panel', text: 'text-text-muted', border: 'border-line' }
+  return STATUS_CONFIG[status] ?? { fill: 'bg-surface-panel', text: 'text-text-muted', border: 'border-line' }
+}
+
+export function EvidenceDrawer({ req, report, node, onClose }: Props) {
   const linksByCondition = new Map<string, ValidatedLink[]>()
   for (const link of report.validated_links) {
     if (!linksByCondition.has(link.condition_id)) {
@@ -171,13 +185,11 @@ export function EvidenceDrawer({ req, report, onClose }: Props) {
     linksByCondition.get(link.condition_id)!.push(link)
   }
 
-  // Rejected claims for this requirement's conditions
-  const conditionIds = new Set(req.conditions.map((c) => c.condition_id))
+  const conditionIds = new Set(req?.conditions.map((c) => c.condition_id) ?? [])
   const rejectedForReq = report.rejected_claims.filter((r) =>
     conditionIds.has(r.condition_id),
   )
 
-  // Focus trap for accessibility
   const panelRef = useRef<HTMLDivElement>(null)
   const previousActiveElement = useRef<HTMLElement | null>(null)
 
@@ -218,6 +230,129 @@ export function EvidenceDrawer({ req, report, onClose }: Props) {
     }
   }, [onClose])
 
+  if (node) {
+    return renderNodeDetail(node, onClose)
+  }
+
+  return renderRequirementView({
+    req: req!,
+    report,
+    linksByCondition,
+    rejectedForReq,
+    panelRef,
+    onClose,
+  })
+}
+
+function renderNodeDetail(node: TraceNode, onClose: () => void): JSX.Element {
+  const meta = node.metadata
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Evidence for ${node.id}`}
+      className="fixed inset-0 z-50 flex"
+    >
+      <div className="absolute inset-0 bg-ink/80 backdrop-blur-sm transition-opacity" />
+      <div
+        className="relative ml-auto w-full max-w-2xl bg-surface border-l border-line flex flex-col h-full shadow-2xl z-10"
+      >
+        <div className="flex items-center justify-between gap-3 px-6 py-4 border-b border-line bg-surface-panel/80 flex-shrink-0">
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-2 mb-1">
+              <span className="text-xs font-mono font-bold text-accent">{node.id}</span>
+              {node.status && (
+                <span
+                  className={`px-1.5 py-0.5 rounded text-[10px] font-mono ${getStatusConfig(node.status).fill} ${getStatusConfig(node.status).text} ${getStatusConfig(node.status).border}`}
+                  title={`Status: ${node.status}`}
+                >
+                  {node.status}
+                </span>
+              )}
+            </div>
+            <h2 className="text-base font-semibold text-text truncate">{node.label}</h2>
+          </div>
+          <button
+            onClick={onClose}
+            className="p-2 rounded-lg text-text-muted hover:text-text hover:bg-surface-lift transition-colors flex-shrink-0"
+            aria-label="Close evidence panel"
+          >
+            <svg width="18" height="18" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M3 3l10 10M13 3L3 13" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+            </svg>
+          </button>
+        </div>
+        <div className="flex-1 overflow-y-auto p-6 space-y-6">
+          <div className="bg-surface-panel rounded-xl border border-line p-4 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <p className="section-label">Node Details</p>
+              <span className="text-[10px] font-mono text-text-muted">{node.type}</span>
+            </div>
+            <div className="space-y-2">
+              <div className="flex items-start gap-2">
+                <span className="text-[10px] font-mono text-text-muted">ID:</span>
+                <span className="text-[11px] font-mono text-text truncate block max-w-full">{node.id}</span>
+              </div>
+              <div className="flex items-start gap-2">
+                <span className="text-[10px] font-mono text-text-muted">Label:</span>
+                <span className="text-[11px] font-mono text-text">{node.label}</span>
+              </div>
+              <div className="flex items-start gap-2">
+                <span className="text-[10px] font-mono text-text-muted">Status:</span>
+                <span className="text-[11px] font-mono text-text">{node.status ?? '—'}</span>
+              </div>
+            </div>
+
+            {Object.entries(meta).length > 0 && (
+              <div className="mt-3 border-t border-line pt-3">
+                <div className="space-y-1">
+                  {Object.entries(meta).map(([key, value]) => {
+                    const displayKey = key.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+                    let displayValue: string = ''
+                    if (Array.isArray(value)) {
+                      displayValue = value.join(', ')
+                    } else if (value === null || value === undefined) {
+                      displayValue = '—'
+                    } else {
+                      displayValue = String(value)
+                    }
+                    return (
+                      <div key={key} className="flex items-start gap-2">
+                        <span className="text-[10px] font-mono text-text-muted flex-shrink-0">{displayKey}:</span>
+                        <span className="text-[11px] font-mono text-text break-all">{displayValue}</span>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function renderRequirementView({
+  req,
+  report,
+  linksByCondition,
+  rejectedForReq,
+  panelRef,
+  onClose,
+}: {
+  req: RequirementVerification
+  report: Report
+  linksByCondition: Map<string, ValidatedLink[]>
+  rejectedForReq: RejectedClaim[]
+  panelRef: React.RefObject<HTMLDivElement>
+  onClose: () => void
+}) {
+  const evidenceMap = new Map<string, EvidenceItem>(
+    report.evidence_items.map((e) => [e.id, e]),
+  )
+
   return (
     <div
       role="dialog"
@@ -225,20 +360,12 @@ export function EvidenceDrawer({ req, report, onClose }: Props) {
       aria-label={`Evidence for ${req.req_id}: ${req.title}`}
       className="fixed inset-0 z-50 flex"
     >
-      {/* Dark backdrop */}
-      <div
-        className="absolute inset-0 bg-ink/80 backdrop-blur-sm transition-opacity"
-        onClick={onClose}
-        aria-hidden="true"
-      />
-
-      {/* Forensic Panel */}
+      <div className="absolute inset-0 bg-ink/80 backdrop-blur-sm transition-opacity" />
       <div
         ref={panelRef}
         tabIndex={-1}
         className="relative ml-auto w-full max-w-2xl bg-surface border-l border-line flex flex-col h-full shadow-2xl z-10"
       >
-        {/* Header */}
         <div className="flex items-center justify-between gap-3 px-6 py-4 border-b border-line bg-surface-panel/80 flex-shrink-0">
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 mb-1">
@@ -257,10 +384,7 @@ export function EvidenceDrawer({ req, report, onClose }: Props) {
             </svg>
           </button>
         </div>
-
-        {/* Scrollable Body */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
-          {/* Status Explanation Card */}
           <div className="bg-surface-panel rounded-xl border border-line p-4 space-y-2.5">
             <div className="flex items-center justify-between">
               <p className="section-label">Verification Result</p>
@@ -278,9 +402,8 @@ export function EvidenceDrawer({ req, report, onClose }: Props) {
             )}
           </div>
 
-          {/* Conditions List */}
           <div className="space-y-4">
-            <p className="section-label">Acceptance Conditions & Proof</p>
+            <p className="section-label">Acceptance Conditions &amp; Proof</p>
             {req.conditions.map((cond) => {
               const links = linksByCondition.get(cond.condition_id) ?? []
               const assertLinks = links.filter((l) => l.relation === 'asserts')
@@ -288,7 +411,6 @@ export function EvidenceDrawer({ req, report, onClose }: Props) {
 
               return (
                 <div key={cond.condition_id} className="card p-4 space-y-3 bg-surface-panel">
-                  {/* Condition Header */}
                   <div className="flex items-start gap-2.5">
                     <ConditionStatusDot status={cond.status} />
                     <div className="flex-1 min-w-0">
@@ -299,7 +421,6 @@ export function EvidenceDrawer({ req, report, onClose }: Props) {
                     </div>
                   </div>
 
-                  {/* Covering Assertions */}
                   {assertLinks.length > 0 && (
                     <div className="space-y-2 mt-2">
                       <p className="section-label text-emerald-400">Covering assertions</p>
@@ -313,18 +434,12 @@ export function EvidenceDrawer({ req, report, onClose }: Props) {
                           )
                         }
                         return (
-                          <EvidenceItemCard
-                            key={link.evidence_id}
-                            item={item}
-                            link={link}
-                            isContext={false}
-                          />
+                          <EvidenceItemCard key={link.evidence_id} item={item} link={link} isContext={false} />
                         )
                       })}
                     </div>
                   )}
 
-                  {/* Context Evidence */}
                   {contextLinks.length > 0 && (
                     <div className="space-y-2 mt-2">
                       <p className="section-label">Context evidence</p>
@@ -332,18 +447,12 @@ export function EvidenceDrawer({ req, report, onClose }: Props) {
                         const item = evidenceMap.get(link.evidence_id)
                         if (!item) return null
                         return (
-                          <EvidenceItemCard
-                            key={link.evidence_id}
-                            item={item}
-                            link={link}
-                            isContext
-                          />
+                          <EvidenceItemCard key={link.evidence_id} item={item} link={link} isContext />
                         )
                       })}
                     </div>
                   )}
 
-                  {/* Candidate IDs */}
                   {links.length === 0 && cond.candidate_evidence_ids.length > 0 && (
                     <div className="mt-2">
                       <p className="section-label mb-1">Candidates retrieved (no validated link)</p>
@@ -361,7 +470,6 @@ export function EvidenceDrawer({ req, report, onClose }: Props) {
                     <p className="text-xs text-text-muted italic">No evidence retrieved for this condition.</p>
                   )}
 
-                  {/* Reason code */}
                   {cond.reason_code && (
                     <p className="text-[11px] font-mono text-amber-400 font-medium">
                       Reason: {reasonLabel(cond.reason_code)}
@@ -372,7 +480,6 @@ export function EvidenceDrawer({ req, report, onClose }: Props) {
             })}
           </div>
 
-          {/* Rejected Claims */}
           {rejectedForReq.length > 0 && (
             <div className="space-y-2.5">
               <p className="section-label text-rose-400">Rejected model-proposed links</p>

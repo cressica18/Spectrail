@@ -202,6 +202,60 @@ export interface Report {
   test_to_symbol_links: Record<string, string[]>
 }
 
+// ---------------------------------------------------------------------------
+// Requirement Traceability Graph
+// ---------------------------------------------------------------------------
+
+export type TraceNodeType = 'requirement' | 'condition' | 'evidence' | 'test' | 'assertion' | 'test_result' | 'verdict'
+
+export type RelationshipType =
+  | 'contains'
+  | 'asserts'
+  | 'context'
+  | 'candidate'
+  | 'structural'
+  | 'contains_assertion'
+  | 'execution_result'
+  | 'contributes_to_verdict'
+  | 'rejected'
+
+export type ProvenanceType =
+  | 'validated_link'
+  | 'candidate_set'
+  | 'rejected_claim'
+  | 'structural_link'
+  | 'test_execution'
+  | 'assertion_extraction'
+  | 'deterministic_verdict'
+  | 'best_effort'
+
+export interface TraceNode {
+  id: string
+  type: TraceNodeType
+  label: string
+  status: string | null
+  metadata: Record<string, unknown>
+}
+
+export interface TraceEdge {
+  id: string
+  source: string
+  target: string
+  relationship: RelationshipType
+  provenance: ProvenanceType
+  status: string | null
+  metadata: Record<string, unknown>
+}
+
+export interface TraceabilityGraph {
+  job_id: string
+  nodes: TraceNode[]
+  edges: TraceEdge[]
+  node_count: number
+  edge_count: number
+  generated_at: string
+}
+
 export interface ExecutionSummary {
   mode: string
   source: string
