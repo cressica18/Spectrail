@@ -293,6 +293,9 @@ class Report(BaseModel):
     # test_to_symbol_links: test_id -> list of symbol_ids it calls/references.
     symbol_to_test_links: dict[str, list[str]] = Field(default_factory=dict, description="Structural links from symbol IDs to referencing test IDs")
     test_to_symbol_links: dict[str, list[str]] = Field(default_factory=dict, description="Structural links from test IDs to referenced symbol IDs")
+    # Phase 7: Mutation testing results (separate from verdict engine — never
+    # modifies Verified/Failed/Unverified statuses).
+    mutation_testing: dict[str, Any] | None = Field(default=None, description="Mutation testing results: per-file MutationResult dicts and aggregate MutationRunSummary")
 
 
 # ---------------------------------------------------------------------------

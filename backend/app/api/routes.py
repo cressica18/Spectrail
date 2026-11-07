@@ -54,6 +54,7 @@ from backend.app.schemas import (
     TraceNode,
 )
 from backend.app.trace.writer import TraceWriter
+from backend.app.mutation import run_mutation_testing, MutationRunnerError
 
 api_router = APIRouter(prefix="/api")
 
