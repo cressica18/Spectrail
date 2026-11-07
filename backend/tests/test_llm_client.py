@@ -297,6 +297,43 @@ def test_complete_json_raises_response_error_if_repair_fails() -> None:
         )
 
 
+def test_complete_json_repair_counts_both_calls() -> None:
+    """A successful repair increments budget.calls twice (main + repair) and records both token totals."""
+    good_repair = {
+        **GOOD_COMPLETION,
+        "choices": [
+            {"index": 0, "message": {"role": "assistant", "content": '{"repaired": true}'}, "finish_reason": "stop"}
+        ],
+        "usage": {"prompt_tokens": 30, "completion_tokens": 10, "total_tokens": 40},
+    }
+    responses = [
+        _json_response(200, MALFORMED_JSON_RESPONSE),
+        _json_response(200, good_repair),
+    ]
+    http = httpx.Client(transport=SequentialTransport(responses))
+    client = OpenAI(
+        api_key="fake-key-32chars-xxxxxxxxxxx",
+        base_url="https://fake.nebius.test/v1/",
+        http_client=http,
+        max_retries=0,
+    )
+    budget = Budget(max_calls=30)
+    result = complete_json(
+        system="sys",
+        user="user",
+        prompt_version="test-v1",
+        model_id="test-model",
+        client=client,
+        budget=budget,
+        bypass_cache=True,
+    )
+    assert result == {"repaired": True}
+    # Main call + repair call
+    assert budget.calls == 2
+    assert budget.tokens_in == 50 + 30  # main prompt_tokens + repair prompt_tokens
+    assert budget.tokens_out == 20 + 10  # main completion_tokens + repair completion_tokens
+
+
 # ---------------------------------------------------------------------------
 # complete_json: error mapping
 # ---------------------------------------------------------------------------

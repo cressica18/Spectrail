@@ -52,12 +52,34 @@ def build_ai_usage_summary(
     investigation_configured = bool(groq_key and groq_model)
     llm_configured = extraction_configured or investigation_configured
 
-    model_id = gemini_model
-    provider = "Google Gemini + Groq"
-    if extraction_configured and not investigation_configured:
-        provider = "Google Gemini"
-    elif investigation_configured and not extraction_configured:
-        provider = "Groq"
+    # Determine actual providers/models used from trace events (truthful telemetry).
+    # Fall back to env-based determination when no call traces carry provider info
+    # (e.g. tests that mock complete_json and append their own events).
+    _PROVIDER_DISPLAY = {
+        "gemini": "Google Gemini",
+        "groq": "Groq",
+    }
+    used_providers: set[str] = set()
+    used_models: set[str] = set()
+    for ev in trace_events:
+        if ev.get("type") == "llm_call" and not ev.get("cache_hit"):
+            p = ev.get("provider")
+            m = ev.get("model")
+            if p:
+                used_providers.add(p)
+            if m:
+                used_models.add(m)
+
+    if used_providers:
+        provider = ", ".join(_PROVIDER_DISPLAY.get(p, p) for p in sorted(used_providers))
+        model_id = next(iter(used_models)) if used_models else gemini_model
+    else:
+        model_id = gemini_model
+        provider = "Google Gemini + Groq"
+        if extraction_configured and not investigation_configured:
+            provider = "Google Gemini"
+        elif investigation_configured and not extraction_configured:
+            provider = "Groq"
 
     live_calls = budget.calls if budget else 0
     cache_hits = budget.cache_hits if budget else 0

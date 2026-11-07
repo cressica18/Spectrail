@@ -369,3 +369,142 @@ def test_smoke_live_requires_confirm_live_flag():
     combined = proc.stdout + proc.stderr
     assert "--confirm-live" in combined
     assert "REFUSED" in combined
+
+
+# ---------------------------------------------------------------------------
+# 9. Telemetry accuracy: provider/model reflect actual usage, not env presence
+# ---------------------------------------------------------------------------
+
+def _trace_event(provider: str, model: str, cache_hit: bool = False, tokens_in: int = 100, tokens_out: int = 40) -> dict:
+    return {
+        "type": "llm_call",
+        "stage": "extract_requirements",
+        "cache_hit": cache_hit,
+        "provider": provider,
+        "model": model,
+        "tokens_in": tokens_in,
+        "tokens_out": tokens_out,
+    }
+
+
+def test_ai_usage_provider_reflects_actual_usage_single(tmp_path: Path):
+    """When both keys are configured but only Gemini was called, provider is 'Google Gemini'."""
+    req_text = "## REQ-001: Addition\n- REQ-001.C1: add(1, 2) returns 3\n"
+    zip_bytes = _make_dummy_zip()
+    mock_response = {
+        "requirements": [{
+            "id": "REQ-001", "title": "Addition", "text": "add(1, 2) returns 3",
+            "conditions": [{"description": "add(1, 2) returns 3", "source_phrase": "add(1, 2) returns 3", "non_verifiable": False}],
+        }]
+    }
+
+    with patch.dict(os.environ, {
+        "GEMINI_API_KEY": "gemini-key",
+        "GEMINI_MODEL": "gemini-3.5-flash",
+        "GROQ_API_KEY": "groq-key",
+        "GROQ_MODEL": "openai/gpt-oss-120b",
+    }):
+        with patch("backend.app.graph.nodes.extract.complete_json", return_value=mock_response) as mock_complete:
+            def side_effect(*args, **kwargs):
+                budget = kwargs.get("budget")
+                if budget:
+                    budget.record_call(tokens_in=100, tokens_out=40, cache_hit=False)
+                te = kwargs.get("trace_events")
+                if te is not None:
+                    te.append(_trace_event("gemini", "gemini-3.5-flash"))
+                return mock_response
+            mock_complete.side_effect = side_effect
+            report = run_verification_pipeline(
+                requirements_text=req_text, zip_bytes=zip_bytes, data_dir=tmp_path / "data",
+                job_source=JobSource.USER_UPLOAD,
+            )
+
+    ai = report.ai_usage
+    assert ai.llm_configured is True
+    assert ai.live_calls >= 1
+    # Provider must reflect actual usage (only Gemini called), not that both keys exist
+    assert ai.provider == "Google Gemini", f"unexpected provider: {ai.provider!r}"
+    assert ai.model_id == "gemini-3.5-flash"
+    assert ai.extraction_source == "llm_live"
+    assert ai.fallback_used is False
+
+
+def test_ai_usage_provider_reflects_actual_usage_both(tmp_path: Path):
+    """When both Gemini and Groq calls are traced, provider lists both."""
+    req_text = "## REQ-001: Addition\n- REQ-001.C1: add(1, 2) returns 3\n"
+    zip_bytes = _make_dummy_zip()
+    mock_response = {
+        "requirements": [{
+            "id": "REQ-001", "title": "Addition", "text": "add(1, 2) returns 3",
+            "conditions": [{"description": "add(1, 2) returns 3", "source_phrase": "add(1, 2) returns 3", "non_verifiable": False}],
+        }]
+    }
+
+    with patch.dict(os.environ, {
+        "GEMINI_API_KEY": "gemini-key",
+        "GEMINI_MODEL": "gemini-3.5-flash",
+        "GROQ_API_KEY": "groq-key",
+        "GROQ_MODEL": "openai/gpt-oss-120b",
+    }):
+        with patch("backend.app.graph.nodes.extract.complete_json", return_value=mock_response) as mock_complete:
+            def side_effect(*args, **kwargs):
+                budget = kwargs.get("budget")
+                if budget:
+                    budget.record_call(tokens_in=100, tokens_out=40, cache_hit=False)
+                te = kwargs.get("trace_events")
+                if te is not None:
+                    te.append(_trace_event("gemini", "gemini-3.5-flash"))
+                    te.append(_trace_event("groq", "openai/gpt-oss-120b"))
+                return mock_response
+            mock_complete.side_effect = side_effect
+            report = run_verification_pipeline(
+                requirements_text=req_text, zip_bytes=zip_bytes, data_dir=tmp_path / "data",
+                job_source=JobSource.USER_UPLOAD,
+            )
+
+    ai = report.ai_usage
+    assert ai.live_calls >= 2
+    assert ai.provider == "Google Gemini, Groq", f"unexpected provider: {ai.provider!r}"
+    assert ai.extraction_source == "llm_live"
+
+
+# ---------------------------------------------------------------------------
+# 10. Telemetry: cache hits are not counted as live calls
+# ---------------------------------------------------------------------------
+
+def test_ai_usage_cache_hits_not_live_calls(tmp_path: Path):
+    """Cache-hit calls increment cache_hits, not live_calls or tokens."""
+    req_text = "## REQ-001: Addition\n- REQ-001.C1: add(1, 2) returns 3\n"
+    zip_bytes = _make_dummy_zip()
+    mock_response = {
+        "requirements": [{
+            "id": "REQ-001", "title": "Addition", "text": "add(1, 2) returns 3",
+            "conditions": [{"description": "add(1, 2) returns 3", "source_phrase": "add(1, 2) returns 3", "non_verifiable": False}],
+        }]
+    }
+
+    with patch.dict(os.environ, {
+        "GEMINI_API_KEY": "gemini-key",
+        "GEMINI_MODEL": "gemini-3.5-flash",
+    }):
+        with patch("backend.app.graph.nodes.extract.complete_json", return_value=mock_response) as mock_complete:
+            def side_effect(*args, **kwargs):
+                budget = kwargs.get("budget")
+                if budget:
+                    budget.record_call(cache_hit=True)
+                te = kwargs.get("trace_events")
+                if te is not None:
+                    te.append(_trace_event("gemini", "gemini-3.5-flash", cache_hit=True))
+                return mock_response
+            mock_complete.side_effect = side_effect
+            report = run_verification_pipeline(
+                requirements_text=req_text, zip_bytes=zip_bytes, data_dir=tmp_path / "data",
+                job_source=JobSource.USER_UPLOAD,
+            )
+
+    ai = report.ai_usage
+    assert ai.cache_hits >= 1
+    assert ai.live_calls == 0
+    assert ai.tokens_in == 0
+    assert ai.tokens_out == 0
+    assert ai.extraction_source == "llm_cache"

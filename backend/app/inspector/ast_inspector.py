@@ -33,6 +33,82 @@ def normalize_quote(s: str) -> str:
     return re.sub(r"\s+", " ", s).strip()
 
 
+# ---------------------------------------------------------------------------
+# Call graph / CFG / data-flow helpers
+# ---------------------------------------------------------------------------
+
+def _unparse_expr(expr: ast.AST) -> str:
+    """Best-effort source text for an AST expression."""
+    try:
+        return ast.unparse(expr)
+    except Exception:
+        return ""
+
+
+def _is_self_or_cls_attr(func: ast.Attribute) -> bool:
+    """True if an attribute access is on self/cls (e.g. self.method, cls.method)."""
+    return isinstance(func.value, ast.Name) and func.value.id in ("self", "cls")
+
+
+class CallEdge:
+    """A single call edge from a caller to a callee within one function body."""
+
+    def __init__(self, callee_name: str, callee_expr: str, line: int, is_attribute: bool = False) -> None:
+        self.callee_name = callee_name
+        self.callee_expr = callee_expr
+        self.line = line
+        self.is_attribute = is_attribute
+
+
+def _collect_call_edges(node: ast.AST) -> list[CallEdge]:
+    """Walk an AST subtree and collect all call edges with line numbers."""
+    edges: list[CallEdge] = []
+    for child in ast.walk(node):
+        if isinstance(child, ast.Call):
+            callee = child.func
+            line = getattr(child, "lineno", 0)
+            if isinstance(callee, ast.Name):
+                edges.append(CallEdge(callee.id, callee.id, line, is_attribute=False))
+            elif isinstance(callee, ast.Attribute):
+                name = callee.attr
+                expr = _unparse_expr(callee)
+                edges.append(CallEdge(name, expr, line, is_attribute=True))
+    return edges
+
+
+class CFGNode:
+    """A basic block in a control-flow graph."""
+
+    def __init__(self, block_id: str, statements: list[dict[str, Any]], kind: str = "block") -> None:
+        self.block_id = block_id
+        self.statements = statements
+        self.kind = kind  # "entry", "exit", "branch", "loop", "try", "return", "block"
+
+
+class CFGEdge:
+    """A directed edge in a control-flow graph."""
+
+    def __init__(self, source: str, target: str, edge_type: str, condition: str | None = None) -> None:
+        self.source = source
+        self.target = target
+        self.edge_type = edge_type  # "fallthrough", "true", "false", "loop_back", "exit", "exception", "finally"
+        self.condition = condition
+
+
+class DataFlowInfo:
+    """Data-flow summary for a single function/method."""
+
+    def __init__(self) -> None:
+        self.parameters: list[str] = []
+        self.parameter_defaults: dict[str, str] = {}
+        self.assignments: list[dict[str, Any]] = []  # {var, line, kind}
+        self.returns: list[dict[str, Any]] = []  # {expr, line, is_none}
+        self.yields: list[dict[str, Any]] = []
+        self.raises: list[dict[str, Any]] = []
+        self.var_defs: dict[str, list[int]] = {}  # var -> lines where defined
+        self.param_to_return: list[dict[str, Any]] = []  # {param, return_line, via_var}
+
+
 class CodeVisitor(ast.NodeVisitor):
     """AST Visitor that extracts functions, classes, and assertion statements."""
 
@@ -43,12 +119,25 @@ class CodeVisitor(ast.NodeVisitor):
         self.scope: list[str] = []
         self.items: list[EvidenceItem] = []
         self.module_imports: list[str] = []
+        # Import alias resolution: local_name -> (module, imported_name)
+        self.import_aliases: dict[str, tuple[str, str]] = {}
+        # Per-function call edges collected during traversal
+        self._current_call_edges: list[CallEdge] = []
+        # Per-function CFG / data-flow
+        self._current_cfg_nodes: list[dict[str, Any]] = []
+        self._current_cfg_edges: list[dict[str, Any]] = []
+        self._current_data_flow: DataFlowInfo | None = None
 
     def visit_Import(self, node: ast.Import) -> None:
         for alias in node.names:
             self.module_imports.append(alias.name)
             if alias.asname:
+                self.import_aliases[alias.asname] = (alias.name, alias.name)
                 self.module_imports.append(alias.asname)
+            else:
+                # Record top-level module name as alias too (e.g. `import app` -> app)
+                top = alias.name.split(".")[0]
+                self.import_aliases[top] = (alias.name, top)
         self.generic_visit(node)
 
     def visit_ImportFrom(self, node: ast.ImportFrom) -> None:
@@ -57,6 +146,8 @@ class CodeVisitor(ast.NodeVisitor):
             self.module_imports.append(alias.name)
             if mod:
                 self.module_imports.append(f"{mod}.{alias.name}")
+            local = alias.asname or alias.name
+            self.import_aliases[local] = (mod, alias.name)
             if alias.asname:
                 self.module_imports.append(alias.asname)
         self.generic_visit(node)

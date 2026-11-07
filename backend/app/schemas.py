@@ -151,6 +151,15 @@ class EvidenceItem(BaseModel):
     http_status_codes: list[int] = Field(default_factory=list)
     imports: list[str] = Field(default_factory=list, description="Imported modules and symbol names in file/scope")
     routes: list[dict[str, Any]] = Field(default_factory=list, description="Structured HTTP routes discovered via framework decorators")
+    # --- Phase 6: Interprocedural code intelligence ---
+    # Call graph edges originating from this symbol: list of (callee_qualname, callee_file, resolved_symbol_id)
+    call_graph_edges: list[dict[str, Any]] = Field(default_factory=list, description="Outgoing call edges from this symbol to other symbols (caller -> callee)")
+    call_graph_incoming: list[str] = Field(default_factory=list, description="Symbol IDs that call this symbol (reverse call graph edges)")
+    # Control-flow graph: basic blocks and edges within this symbol
+    cfg_nodes: list[dict[str, Any]] = Field(default_factory=list, description="CFG basic block nodes for this symbol")
+    cfg_edges: list[dict[str, Any]] = Field(default_factory=list, description="CFG edges between basic blocks (branch/conditional/loop/return/exception)")
+    # Data-flow: variable assignments and parameter-to-return propagation
+    data_flow: dict[str, Any] = Field(default_factory=dict, description="Data-flow summary: parameters, assignments, returns, variable definitions")
 
 
 
