@@ -14,7 +14,7 @@
  */
 
 import { useCallback, useEffect, useState } from 'react'
-import { getJobReport, getJobTrace } from '../api/client'
+import { getJobReport, getJobTrace, getMutationResults, runMutationTesting } from '../api/client'
 import { EvidenceDrawer } from '../components/EvidenceDrawer'
 import { TraceViewer } from '../components/TraceViewer'
 import { EvidenceFlowVisualization } from '../components/EvidenceFlowVisualization'
@@ -28,6 +28,8 @@ import type {
   RequirementVerification,
   TestResults,
   TraceEvent,
+  MutationRunSummary,
+  MutantRecord,
 } from '../types/api'
 import { formatDate, reasonLabel } from '../utils/format'
 
@@ -173,6 +175,10 @@ export function ResultsPage({ jobId, onReset }: Props) {
   const [sortKey, setSortKey] = useState<SortKey>('status')
   const [sortDir, setSortDir] = useState<SortDir>('asc')
   const [statusFilter, setStatusFilter] = useState<RequirementStatus | 'all'>('all')
+  const [mutationData, setMutationData] = useState<MutationRunSummary | null>(null)
+  const [mutationLoading, setMutationLoading] = useState(false)
+  const [mutationError, setMutationError] = useState<string | null>(null)
+  const [mutationExpanded, setMutationExpanded] = useState(false)
   const [retryCount, setRetryCount] = useState(0)
   const [activeView, setActiveView] = useState<'report' | 'traceability'>('report')
   const [hasOpenedTraceability, setHasOpenedTraceability] = useState(false)
@@ -182,6 +188,30 @@ export function ResultsPage({ jobId, onReset }: Props) {
     setHasOpenedTraceability(false)
     setSelectedReq(null)
   }, [jobId])
+
+  useEffect(() => {
+    if (!jobId) return
+    getMutationResults(jobId)
+      .then(setMutationData)
+      .catch(() => {
+        // Mutation results may not exist yet
+      })
+  }, [jobId])
+
+  const handleRunMutation = useCallback(async () => {
+    if (!jobId || mutationLoading) return
+    setMutationLoading(true)
+    setMutationError(null)
+    try {
+      const result = await runMutationTesting(jobId)
+      setMutationData(result)
+    } catch (err) {
+      const e = err as ApiError
+      setMutationError(e.detail || 'Mutation testing failed')
+    } finally {
+      setMutationLoading(false)
+    }
+  }, [jobId, mutationLoading])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -814,7 +844,29 @@ export function ResultsPage({ jobId, onReset }: Props) {
 
         {/* 7. Test Results Suite */}
         {test_results.items.length > 0 && (
-          <TestResultsPanel testResults={test_results} />
+          <>
+            <TestResultsPanel testResults={test_results} />
+            <MutationTestingPanel
+              mutationData={mutationData}
+              mutationLoading={mutationLoading}
+              mutationError={mutationError}
+              onRun={handleRunMutation}
+              expanded={mutationExpanded}
+              onToggle={() => setMutationExpanded((v) => !v)}
+            />
+          </>
+        )}
+
+        {/* Mutation Testing (shown even if no test results) */}
+        {test_results.items.length === 0 && (
+          <MutationTestingPanel
+            mutationData={mutationData}
+            mutationLoading={mutationLoading}
+            mutationError={mutationError}
+            onRun={handleRunMutation}
+            expanded={mutationExpanded}
+            onToggle={() => setMutationExpanded((v) => !v)}
+          />
         )}
 
         {/* 8. Known Limitations */}
@@ -948,6 +1000,124 @@ function TestResultsPanel({ testResults }: { testResults: TestResults }) {
               </div>
             </div>
           ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function MutationTestingPanel({
+  mutationData,
+  mutationLoading,
+  mutationError,
+  onRun,
+  expanded,
+  onToggle,
+}: {
+  mutationData: MutationRunSummary | null
+  mutationLoading: boolean
+  mutationError: string | null
+  onRun: () => void
+  expanded: boolean
+  onToggle: () => void
+}) {
+  const outcomeBadge = (outcome: string) => {
+    switch (outcome) {
+      case 'killed':
+        return <span className="text-verified-soft font-tech font-bold">KILLED</span>
+      case 'survived':
+        return <span className="text-failed-soft font-tech font-bold">SURVIVED</span>
+      case 'timeout':
+        return <span className="text-warning font-tech font-bold">TIMEOUT</span>
+      case 'error':
+        return <span className="text-text-muted font-tech font-bold">ERROR</span>
+      case 'invalid':
+        return <span className="text-text-muted font-tech font-medium">INVALID</span>
+      default:
+        return <span className="text-text-muted font-tech font-medium">{outcome.toUpperCase()}</span>
+    }
+  }
+
+  return (
+    <div className="card overflow-hidden bg-surface-panel border-line">
+      <button
+        className="w-full flex items-center justify-between px-4 sm:px-6 py-4 hover:bg-surface-lift transition-colors"
+        onClick={onToggle}
+        aria-expanded={expanded}
+        aria-controls="mutation-results-body"
+      >
+        <div className="flex items-center gap-3">
+          <p className="text-sm font-semibold text-text">Mutation Testing</p>
+          {mutationData && (
+            <div className="flex items-center gap-2 text-xs font-tech">
+              <span className="text-text">Score: {mutationData.mutation_score.toFixed(1)}%</span>
+              <span className="text-verified-soft font-semibold">{mutationData.killed_count} killed</span>
+              {mutationData.survived_count > 0 && <span className="text-failed-soft font-semibold">{mutationData.survived_count} survived</span>}
+              {mutationData.timeout_count > 0 && <span className="text-warning">{mutationData.timeout_count} timeout</span>}
+              {mutationData.error_count > 0 && <span className="text-text-muted">{mutationData.error_count} error</span>}
+              {mutationData.invalid_count > 0 && <span className="text-text-muted">{mutationData.invalid_count} invalid</span>}
+            </div>
+          )}
+        </div>
+        <span className="text-text-muted text-xs font-tech">{expanded ? '▲ Hide' : '▼ View'}</span>
+      </button>
+
+      {expanded && (
+        <div id="mutation-results-body" className="border-t border-line">
+          <div className="px-4 sm:px-6 py-4 flex items-center justify-between">
+            <p className="text-xs text-text-dim">AST-based mutation testing • Docker-isolated sandbox • Separate from requirement verdicts</p>
+            <button
+              className="btn btn-secondary text-xs px-3 py-1.5"
+              onClick={onRun}
+              disabled={mutationLoading}
+            >
+              {mutationLoading ? 'Running...' : mutationData ? 'Re-run Mutation Testing' : 'Run Mutation Testing'}
+            </button>
+          </div>
+
+          {mutationError && (
+            <div className="px-4 sm:px-6 pb-4">
+              <p className="text-xs text-failed-soft font-tech">{mutationError}</p>
+            </div>
+          )}
+
+          {mutationData && (
+            <div className="border-t border-line divide-y divide-line-subtle max-h-96 overflow-y-auto">
+              <div className="px-4 sm:px-6 py-3 flex items-center justify-between text-xs font-tech bg-surface-lift/30">
+                <span className="text-text">Total: {mutationData.total_mutants} mutants across {mutationData.files_analyzed} files</span>
+                <span className="text-text">Mode: {mutationData.execution_mode}</span>
+              </div>
+              {Object.entries(mutationData.by_file).map(([filePath, fileResult]) => (
+                <div key={filePath}>
+                  <div className="px-4 sm:px-6 py-2 bg-surface-lift/20 border-b border-line-subtle">
+                    <p className="text-xs font-tech text-text-dim">{filePath} — {fileResult.total_mutants} mutants, score {fileResult.mutation_score.toFixed(1)}%</p>
+                  </div>
+                  {fileResult.mutants.map((record: MutantRecord, i: number) => (
+                    <div key={i} className="px-4 sm:px-6 py-2 flex flex-col gap-1 text-xs font-tech hover:bg-surface-lift/50">
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0 flex-1">
+                          <span className="w-16 flex-shrink-0">{outcomeBadge(record.outcome)}</span>
+                          <span className="text-text-dim truncate">{record.mutant.operator.replace(/_/g, ' ')}</span>
+                          <span className="text-text-muted">L{record.mutant.start_line}</span>
+                        </div>
+                        <span className="text-text-muted flex-shrink-0">{record.mutant.original_code} → {record.mutant.mutated_code}</span>
+                      </div>
+                      {record.killing_tests.length > 0 && (
+                        <div className="pl-19 text-text-muted">
+                          Killed by: {record.killing_tests.join(', ')}
+                        </div>
+                      )}
+                      {record.raw_error && (
+                        <div className="pl-19 text-text-muted truncate" title={record.raw_error}>
+                          {record.error_code}: {record.raw_error}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>

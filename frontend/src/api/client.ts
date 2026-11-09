@@ -21,6 +21,7 @@ import type {
   Report,
   TraceResponse,
   TraceabilityGraph,
+  MutationRunSummary,
 } from '../types/api'
 
 const BASE = ''  // Same-origin; Vite proxies /api → http://localhost:8000
@@ -277,4 +278,22 @@ export async function getLatestEvaluation(
   signal?: AbortSignal,
 ): Promise<Record<string, unknown>> {
   return apiFetch('/api/evaluation/latest', {}, signal)
+}
+
+// ---------------------------------------------------------------------------
+// Phase 7: Mutation Testing
+// ---------------------------------------------------------------------------
+
+export async function runMutationTesting(
+  jobId: string,
+  signal?: AbortSignal,
+): Promise<MutationRunSummary> {
+  return apiFetch(`/api/jobs/${encodeURIComponent(jobId)}/mutations/run`, { method: 'POST' }, signal, uploadCodeHeader())
+}
+
+export async function getMutationResults(
+  jobId: string,
+  signal?: AbortSignal,
+): Promise<MutationRunSummary> {
+  return apiFetch(`/api/jobs/${encodeURIComponent(jobId)}/mutations`, {}, signal, uploadCodeHeader())
 }
