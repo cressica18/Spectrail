@@ -13,7 +13,7 @@
  * 9. JSON Report Export
  */
 
-import { useCallback, useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useState } from 'react'
 import { getJobReport, getJobTrace, getMutationResults, runMutationTesting } from '../api/client'
 import { EvidenceDrawer } from '../components/EvidenceDrawer'
 import { TraceViewer } from '../components/TraceViewer'
@@ -82,13 +82,72 @@ function MetricCard({
   )
 }
 
+function getRequirementTraceabilityChain(req: RequirementVerification, report: Report) {
+  const conditionIds = new Set(req.conditions.map((c) => c.condition_id))
+
+  const validated = (report.validated_links ?? []).filter((l) => conditionIds.has(l.condition_id))
+  const validatedEvidenceIds = new Set(validated.map((l) => l.evidence_id))
+
+  for (const c of req.conditions) {
+    for (const eid of c.evidence_ids ?? []) {
+      validatedEvidenceIds.add(eid)
+    }
+  }
+
+  const symbols: { name: string; path?: string; line?: number }[] = []
+  const tests: { name: string; path?: string; line?: number }[] = []
+  const quotes: string[] = []
+
+  for (const item of report.evidence_items ?? []) {
+    if (validatedEvidenceIds.has(item.id)) {
+      if (item.kind === 'symbol') {
+        symbols.push({
+          name: item.qualname || item.id,
+          path: item.path,
+          line: item.start_line ?? undefined,
+        })
+      } else if (item.kind === 'test') {
+        tests.push({
+          name: item.qualname || item.id,
+          path: item.path,
+          line: item.start_line ?? undefined,
+        })
+      }
+      for (const a of item.assertions ?? []) {
+        if (a.quote && !quotes.includes(a.quote)) quotes.push(a.quote)
+      }
+    }
+  }
+
+  for (const vl of validated) {
+    if (vl.assertion_quote && !quotes.includes(vl.assertion_quote)) {
+      quotes.push(vl.assertion_quote)
+    }
+  }
+
+  if (symbols.length === 0 && tests.length === 0) {
+    for (const [sym, tList] of Object.entries(report.symbol_to_test_links ?? {})) {
+      symbols.push({ name: sym })
+      for (const t of tList) {
+        if (!tests.some((existing) => existing.name === t)) {
+          tests.push({ name: t })
+        }
+      }
+    }
+  }
+
+  return { symbols, tests, quotes }
+}
+
 function RequirementRow({
   req,
   onClick,
+  onToggleExpand,
   isExpanded,
 }: {
   req: RequirementVerification
   onClick: () => void
+  onToggleExpand: () => void
   isExpanded?: boolean
 }) {
   const isFailed = req.status === 'Failed'
@@ -109,10 +168,25 @@ function RequirementRow({
       tabIndex={0}
       role="button"
       aria-expanded={isExpanded}
-      aria-label={`${isExpanded ? 'Collapse' : 'Expand'} details for ${req.req_id}: ${req.title}`}
+      aria-label={`Open evidence for ${req.req_id}: ${req.title}`}
     >
       <td className="px-4 py-3.5 text-xs font-tech font-bold text-accent whitespace-nowrap">
-        {req.req_id}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation()
+              onToggleExpand()
+            }}
+            aria-label={`${isExpanded ? 'Collapse' : 'Expand'} details for ${req.req_id}`}
+            aria-expanded={isExpanded}
+            className="p-1 -ml-1 rounded text-text-muted hover:text-accent hover:bg-surface-lift transition-colors"
+            title={isExpanded ? 'Collapse traceability chain' : 'Expand traceability chain'}
+          >
+            <span className="font-mono text-xs">{isExpanded ? '▾' : '▸'}</span>
+          </button>
+          <span>{req.req_id}</span>
+        </div>
       </td>
       <td className="px-4 py-3.5 text-xs sm:text-sm text-text font-medium max-w-xs sm:max-w-md truncate">
         {req.title}
@@ -136,7 +210,17 @@ function RequirementRow({
         {reasonLabel(req.reason_code) || req.explanation.slice(0, 60) || '—'}
       </td>
       <td className="px-4 py-3.5 text-text-muted text-xs font-mono text-right" aria-hidden="true">
-        {isExpanded ? '▾' : '›'}
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation()
+            onToggleExpand()
+          }}
+          className="text-text-muted hover:text-accent transition-colors text-xs font-mono"
+          title="Toggle inline traceability chain"
+        >
+          {isExpanded ? '▴' : '▾'}
+        </button>
       </td>
     </tr>
   )
@@ -847,72 +931,146 @@ export function ResultsPage({ jobId, onReset }: Props) {
                 <tbody className="divide-y divide-line-subtle">
                   {displayedReqs.map((req) => {
                     const isExpanded = expandedReqId === req.req_id
-                    const linkedTests = Object.values(report.symbol_to_test_links ?? {}).flat()
+                    const chain = getRequirementTraceabilityChain(req, report)
                     return (
-                      <>
+                      <React.Fragment key={req.req_id}>
                         <RequirementRow
-                          key={req.req_id}
                           req={req}
-                          onClick={() => {
-                            setExpandedReqId(isExpanded ? null : req.req_id)
-                          }}
+                          onClick={() => setSelectedReq(req)}
+                          onToggleExpand={() => setExpandedReqId(isExpanded ? null : req.req_id)}
                           isExpanded={isExpanded}
                         />
                         {isExpanded && (
-                          <tr key={`${req.req_id}-detail`} className="bg-surface-panel border-b border-line">
+                          <tr key={`${req.req_id}-detail`} className="bg-surface-panel/95 border-b border-line shadow-inner">
                             <td colSpan={6} className="px-5 py-4 space-y-4">
-                              {/* Chain */}
-                              <div className="flex items-center gap-2 flex-wrap font-tech text-[11px] text-text-muted">
-                                <span className="font-semibold text-accent">{req.req_id}</span>
-                                {linkedTests.length > 0 && (
-                                  <>
-                                    <span>→</span>
-                                    <span className="flex items-center gap-1 flex-wrap">
-                                      {linkedTests.slice(0, 6).map((t, i) => (
-                                        <span key={i} className="px-1.5 py-0.5 rounded bg-surface border border-line-subtle text-text-dim">{t}</span>
-                                      ))}
-                                      {linkedTests.length > 6 && <span className="text-text-muted">+{linkedTests.length - 6} more</span>}
-                                    </span>
-                                  </>
-                                )}
-                                <span>→</span>
-                                <span className={`font-semibold ${req.status === 'Verified' ? 'text-verified-soft' : req.status === 'Failed' ? 'text-failed-soft' : 'text-unverified-soft'}`}>
-                                  Verdict: {req.status}
-                                </span>
+                              {/* Visual Traceability Chain */}
+                              <div className="p-3.5 rounded-lg border border-line bg-surface/60 space-y-2.5">
+                                <div className="text-[10px] font-mono text-text-muted uppercase tracking-wider font-semibold">
+                                  Verification Traceability Path
+                                </div>
+                                <div className="flex items-center gap-2 flex-wrap font-mono text-xs">
+                                  {/* 1. Requirement */}
+                                  <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-accent/30 bg-accent/10 text-accent font-semibold">
+                                    <span>{req.req_id}</span>
+                                    <span className="text-[10px] text-text-muted truncate max-w-[120px] font-normal">({req.title})</span>
+                                  </div>
+
+                                  <span className="text-text-muted font-bold">──▶</span>
+
+                                  {/* 2. Source Symbols */}
+                                  <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-cyan-500/30 bg-cyan-950/30 text-cyan-300">
+                                    <span className="text-text-muted text-[10px]">Symbol:</span>
+                                    {chain.symbols.length > 0 ? (
+                                      <span className="font-semibold">{chain.symbols[0].name}</span>
+                                    ) : (
+                                      <span className="text-text-muted italic">AST unlinked</span>
+                                    )}
+                                    {chain.symbols[0]?.path && (
+                                      <span className="text-[10px] text-text-muted">({chain.symbols[0].path}{chain.symbols[0].line ? `:${chain.symbols[0].line}` : ''})</span>
+                                    )}
+                                  </div>
+
+                                  <span className="text-text-muted font-bold">──▶</span>
+
+                                  {/* 3. Tests */}
+                                  <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-indigo-500/30 bg-indigo-950/30 text-indigo-300">
+                                    <span className="text-text-muted text-[10px]">Pytest:</span>
+                                    {chain.tests.length > 0 ? (
+                                      <span className="font-semibold">{chain.tests[0].name}</span>
+                                    ) : (
+                                      <span className="text-text-muted italic">no test</span>
+                                    )}
+                                  </div>
+
+                                  <span className="text-text-muted font-bold">──▶</span>
+
+                                  {/* 4. Evidence / Assertion */}
+                                  <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-teal-500/30 bg-teal-950/30 text-teal-300">
+                                    <span className="text-text-muted text-[10px]">Proof:</span>
+                                    {chain.quotes.length > 0 ? (
+                                      <code className="text-[11px] truncate max-w-[200px]">{chain.quotes[0]}</code>
+                                    ) : (
+                                      <span className="text-text-muted italic">no assertion quote</span>
+                                    )}
+                                  </div>
+
+                                  <span className="text-text-muted font-bold">──▶</span>
+
+                                  {/* 5. Verdict */}
+                                  <div className={`px-2.5 py-1 rounded-md font-semibold text-xs border ${
+                                    req.status === 'Verified'
+                                      ? 'bg-emerald-950/40 border-emerald-500/40 text-emerald-400'
+                                      : req.status === 'Failed'
+                                      ? 'bg-rose-950/40 border-rose-500/40 text-rose-400'
+                                      : 'bg-purple-950/40 border-purple-500/40 text-purple-400'
+                                  }`}>
+                                    Verdict: {req.status}
+                                  </div>
+                                </div>
                               </div>
 
                               {/* Explanation */}
-                              <p className="text-xs text-text-dim leading-relaxed">{req.explanation}</p>
+                              <div className="space-y-1">
+                                <div className="text-[10px] font-mono text-text-muted uppercase tracking-wider font-semibold">
+                                  Forensic Analysis
+                                </div>
+                                <p className="text-xs text-text-dim leading-relaxed">{req.explanation}</p>
+                              </div>
 
                               {/* Conditions */}
                               {req.conditions.length > 0 && (
                                 <div className="space-y-1.5">
-                                  <p className="text-[11px] font-tech font-semibold text-text-muted uppercase tracking-wide">Conditions</p>
-                                  <div className="flex flex-wrap gap-2">
+                                  <p className="text-[10px] font-mono text-text-muted uppercase tracking-wider font-semibold">
+                                    Acceptance Conditions ({req.conditions.length})
+                                  </p>
+                                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                     {req.conditions.map((c) => (
-                                      <div key={c.condition_id} className="flex items-center gap-1.5 text-[11px] font-mono text-text-dim">
-                                        <ConditionStatusDot status={c.status} showLabel={false} />
-                                        <span className="font-semibold text-text-muted">{c.condition_id}</span>
-                                        {c.explanation && <span className="text-text-dim truncate max-w-[200px]" title={c.explanation}>{c.explanation}</span>}
+                                      <div key={c.condition_id} className="p-2.5 rounded bg-surface/40 border border-line flex items-center justify-between gap-2 text-xs font-mono">
+                                        <div className="flex items-center gap-2 min-w-0">
+                                          <ConditionStatusDot status={c.status} showLabel={false} />
+                                          <span className="font-semibold text-accent">{c.condition_id}</span>
+                                          {c.explanation && (
+                                            <span className="text-text-muted truncate text-[11px] font-sans" title={c.explanation}>
+                                              {c.explanation}
+                                            </span>
+                                          )}
+                                        </div>
+                                        <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
+                                          c.status === 'PASSED'
+                                            ? 'text-emerald-400 bg-emerald-950/60'
+                                            : c.status === 'FAILED'
+                                            ? 'text-rose-400 bg-rose-950/60'
+                                            : 'text-purple-400 bg-purple-950/60'
+                                        }`}>
+                                          {c.status}
+                                        </span>
                                       </div>
                                     ))}
                                   </div>
                                 </div>
                               )}
 
-                              {/* View Full Evidence button */}
-                              <div>
+                              {/* Action to open full drawer */}
+                              <div className="flex items-center justify-between pt-1">
                                 <button
+                                  type="button"
                                   onClick={() => setSelectedReq(req)}
-                                  className="btn-secondary font-tech text-[11px] py-1.5 px-4 flex items-center gap-1.5"
+                                  className="btn-primary font-mono text-[11px] py-1.5 px-4 flex items-center gap-1.5 shadow-sm"
                                 >
-                                  View Full Evidence →
+                                  Open Full Forensic Dossier →
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setExpandedReqId(null)}
+                                  className="text-text-muted hover:text-text text-xs font-mono"
+                                >
+                                  Collapse ▲
                                 </button>
                               </div>
                             </td>
                           </tr>
                         )}
-                      </>
+                      </React.Fragment>
                     )
                   })}
                 </tbody>

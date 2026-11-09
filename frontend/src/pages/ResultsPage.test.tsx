@@ -485,4 +485,36 @@ describe('ResultsPage', () => {
     })
     expect(traceSpy).toHaveBeenCalledWith('job-second-2222', expect.any(AbortSignal))
   })
+
+  it('filters requirements when typing in the search input', async () => {
+    const user = userEvent.setup()
+    render(<ResultsPage jobId="job-98765432-1234" onReset={vi.fn()} />)
+
+    await waitFor(() => {
+      expect(screen.getByText('User checkout flow')).toBeInTheDocument()
+    })
+
+    const searchInput = screen.getByLabelText(/Search requirements/i)
+    await user.type(searchInput, 'checkout')
+
+    expect(screen.getByText('User checkout flow')).toBeInTheDocument()
+    expect(screen.queryByText('Auth token generation')).not.toBeInTheDocument()
+    expect(screen.queryByText('Legacy export format')).not.toBeInTheDocument()
+  })
+
+  it('expands inline traceability chain when expand button is clicked', async () => {
+    const user = userEvent.setup()
+    render(<ResultsPage jobId="job-98765432-1234" onReset={vi.fn()} />)
+
+    await waitFor(() => {
+      expect(screen.getByText('User checkout flow')).toBeInTheDocument()
+    })
+
+    const expandBtn = screen.getByRole('button', { name: /Expand details for REQ-002/i })
+    await user.click(expandBtn)
+
+    expect(screen.getByText('Verification Traceability Path')).toBeInTheDocument()
+    expect(screen.getByText('Verdict: Failed')).toBeInTheDocument()
+    expect(screen.getByText('Open Full Forensic Dossier →')).toBeInTheDocument()
+  })
 })
