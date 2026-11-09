@@ -15,7 +15,14 @@
 
 import { useState } from 'react'
 
-export function PrivacyPolicyPage({ onClose }: { onClose: () => void }) {
+export function PrivacyPolicyPage({ onClose }: { onClose?: () => void }) {
+  const handleClose = onClose ?? (() => {
+    if (typeof window !== 'undefined' && window.history.length > 1) {
+      window.history.back()
+    } else if (typeof window !== 'undefined') {
+      window.location.href = '/'
+    }
+  })
   const [expanded, setExpanded] = useState<Record<string, boolean>>({
     collection: true,
     processing: false,
@@ -356,7 +363,7 @@ export function PrivacyPolicyPage({ onClose }: { onClose: () => void }) {
             <span className="font-semibold text-lg text-text tracking-tight">SpecTrail</span>
           </div>
           <button
-            onClick={onClose}
+            onClick={handleClose}
             className="text-xs font-tech text-text-muted hover:text-text transition-colors"
           >
             ← Back to SpecTrail

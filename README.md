@@ -124,7 +124,7 @@ Spectrail/
 │   └── src/
 │       ├── api/          # Typed API client
 │       ├── components/   # EvidenceDrawer, TraceViewer, EvidenceFlowVisualization
-│       ├── pages/        # LandingPage, ProgressPage, ResultsPage
+│       ├── pages/        # HomePage, ExploreDemoPage, VerifyPage, DocsPage, ResultsPage
 │       └── types/        # TypeScript schemas mirroring backend
 ├── scripts/              # Developer utilities (LLM smoke test, extract CLI, live smoke)
 ├── deploy/               # Self-hosted deployment files (systemd, Caddy, Docker Compose)
