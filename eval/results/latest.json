@@ -1,5 +1,5 @@
 {
-  "timestamp": "20261026_172208",
+  "timestamp": "20261109_010355",
   "mode": "mock",
   "variant": "baseline",
   "case_selection": "all",
@@ -15,10 +15,10 @@
     "false_verified_rate": 0.0,
     "total_false_failed": 0,
     "false_failed_rate": 0.0,
-    "mean_retrieval_recall@5": 0.933,
-    "mean_retrieval_recall@8": 0.9821,
-    "mean_retrieval_precision@5": 0.2863,
-    "mean_retrieval_mrr": 0.8123,
+    "mean_retrieval_recall@5": 0.9509,
+    "mean_retrieval_recall@8": 1.0,
+    "mean_retrieval_precision@5": 0.2899,
+    "mean_retrieval_mrr": 0.819,
     "mean_linking_f1": 0.9886
   },
   "case_summaries": [
@@ -123,7 +123,7 @@
       "false_verified": 0,
       "false_failed": 0,
       "linking_f1": 1.0,
-      "retrieval_mrr": 0.6095,
+      "retrieval_mrr": 0.6633,
       "per_requirement": [
         {
           "req_id": "REQ-001",

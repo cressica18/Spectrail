@@ -30,6 +30,7 @@ if str(repo_root) not in sys.path:
     sys.path.insert(0, str(repo_root))
 
 from eval.metrics import evaluate_all_cases, evaluate_case, evaluate_case_retrieval
+from eval.report import load_baseline, save_baseline, save_comprehensive_report, compare_with_baseline
 from backend.app.sandbox.modes import ExecutionMode
 
 
@@ -41,6 +42,8 @@ def run_evaluation(
     repeat: int = 1,
     max_cost: float | None = None,
     no_cache: bool = False,
+    save_baseline_flag: bool = False,
+    compare_baseline: bool = True,
 ) -> dict[str, Any]:
     """Execute evaluation harness runs and compile structured benchmark reports."""
     repo_root = Path(__file__).resolve().parents[1]
@@ -198,6 +201,33 @@ def run_evaluation(
     with open(out_md_path, "w", encoding="utf-8") as f:
         f.write(md_content)
 
+    # Save comprehensive reports
+    baseline_data = load_baseline(output_dir) if compare_baseline else None
+    try:
+        json_path, md_path = save_comprehensive_report(report_payload, output_dir, baseline_data)
+        print(f"Comprehensive report saved to {json_path.name} and {md_path.name}", file=sys.stderr)
+    except Exception as e:
+        print(f"Warning: Failed to save comprehensive report: {e}", file=sys.stderr)
+    
+    # Save as baseline if requested
+    if save_baseline_flag:
+        try:
+            baseline_path = save_baseline(output_dir, report_payload)
+            print(f"Saved as baseline: {baseline_path.name}", file=sys.stderr)
+        except Exception as e:
+            print(f"Warning: Failed to save baseline: {e}", file=sys.stderr)
+    
+    # Show comparison if baseline exists
+    if baseline_data and compare_baseline:
+        try:
+            comparison = compare_with_baseline(report_payload, baseline_data)
+            if comparison['regressions']:
+                print(f"\n⚠️  {len(comparison['regressions'])} regression(s) detected vs baseline!", file=sys.stderr)
+            if comparison['improvements']:
+                print(f"✅ {len(comparison['improvements'])} improvement(s) detected vs baseline!", file=sys.stderr)
+        except Exception as e:
+            print(f"Warning: Failed to compare with baseline: {e}", file=sys.stderr)
+
     return report_payload
 
 
@@ -212,6 +242,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--max-cost", type=float, default=None, help="Cost limit cap in USD for live runs")
     parser.add_argument("--no-cache", action="store_true", help="Bypass LLM cache during live runs")
     parser.add_argument("--yes", action="store_true", help="Skip confirmation prompt")
+    parser.add_argument("--save-baseline", action="store_true", help="Save results as baseline for future comparisons")
+    parser.add_argument("--no-compare", action="store_true", help="Skip baseline comparison")
     args = parser.parse_args(argv)
 
     out_dir = Path(args.output_dir) if args.output_dir else None
@@ -225,6 +257,8 @@ def main(argv: list[str] | None = None) -> int:
             repeat=args.repeat,
             max_cost=args.max_cost,
             no_cache=args.no_cache,
+            save_baseline_flag=args.save_baseline,
+            compare_baseline=not args.no_compare,
         )
     except Exception as exc:
         print(f"Evaluation error: {exc}", file=sys.stderr)
