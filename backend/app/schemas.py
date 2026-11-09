@@ -376,6 +376,16 @@ class CreateJobResponse(BaseModel):
     message: str
 
 
+class JobHistoryItem(BaseModel):
+    job_id: str
+    created_at: str
+    job_source: str = "user_upload"
+    exec_mode: str = "docker"
+    summary: ReportSummary | None = None
+    duration: float | None = None
+    status: str = "completed"
+
+
 class ConfigResponse(BaseModel):
     exec_mode: str
     limits: JobLimits

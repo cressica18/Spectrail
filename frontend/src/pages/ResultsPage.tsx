@@ -21,6 +21,7 @@ import { EvidenceFlowVisualization } from '../components/EvidenceFlowVisualizati
 import { TraceabilityGraph } from '../components/TraceabilityGraph'
 import { ConditionStatusDot } from '../components/ui/ConditionStatusDot'
 import { StatusBadge } from '../components/ui/StatusBadge'
+import { SkeletonCard } from '../components/ui/Skeleton'
 import type {
   ApiError,
   Report,
@@ -84,9 +85,11 @@ function MetricCard({
 function RequirementRow({
   req,
   onClick,
+  isExpanded,
 }: {
   req: RequirementVerification
   onClick: () => void
+  isExpanded?: boolean
 }) {
   const isFailed = req.status === 'Failed'
   const isUnverified = req.status === 'Unverified'
@@ -94,7 +97,8 @@ function RequirementRow({
   return (
     <tr
       className={`border-b border-line hover:bg-surface-lift cursor-pointer transition-colors outline-none
-        ${isFailed ? 'bg-failed-bg hover:bg-failed' : isUnverified ? 'bg-unverified-bg hover:bg-unverified' : ''}`}
+        ${isFailed ? 'bg-failed-bg hover:bg-failed' : isUnverified ? 'bg-unverified-bg hover:bg-unverified' : ''}
+        ${isExpanded ? 'border-b-0' : ''}`}
       onClick={onClick}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
@@ -104,7 +108,8 @@ function RequirementRow({
       }}
       tabIndex={0}
       role="button"
-      aria-label={`Open evidence for ${req.req_id}: ${req.title}`}
+      aria-expanded={isExpanded}
+      aria-label={`${isExpanded ? 'Collapse' : 'Expand'} details for ${req.req_id}: ${req.title}`}
     >
       <td className="px-4 py-3.5 text-xs font-tech font-bold text-accent whitespace-nowrap">
         {req.req_id}
@@ -131,7 +136,7 @@ function RequirementRow({
         {reasonLabel(req.reason_code) || req.explanation.slice(0, 60) || '—'}
       </td>
       <td className="px-4 py-3.5 text-text-muted text-xs font-mono text-right" aria-hidden="true">
-        ›
+        {isExpanded ? '▾' : '›'}
       </td>
     </tr>
   )
@@ -182,6 +187,8 @@ export function ResultsPage({ jobId, onReset }: Props) {
   const [retryCount, setRetryCount] = useState(0)
   const [activeView, setActiveView] = useState<'report' | 'traceability'>('report')
   const [hasOpenedTraceability, setHasOpenedTraceability] = useState(false)
+  const [searchQuery, setSearchQuery] = useState('')
+  const [expandedReqId, setExpandedReqId] = useState<string | null>(null)
 
   useEffect(() => {
     setActiveView('report')
@@ -338,17 +345,27 @@ export function ResultsPage({ jobId, onReset }: Props) {
 
   if (!report) {
     return (
-      <main className="min-h-screen bg-ink flex items-center justify-center" aria-live="polite" aria-label="Loading verification report">
-        <div className="flex items-center gap-3 text-text-muted font-mono text-xs animate-pulse">
-          <span className="w-2 h-2 rounded-full bg-accent animate-ping" />
-          <span>Assembling forensic evidence report…</span>
+      <main className="min-h-screen bg-ink" aria-live="polite" aria-label="Loading verification report">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-16 grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <SkeletonCard />
+          <SkeletonCard />
+          <SkeletonCard />
+          <SkeletonCard />
         </div>
       </main>
     )
   }
 
   const { summary, test_results } = report
-  const displayedReqs = sortedRequirements()
+  const displayedReqs = sortedRequirements().filter((r) => {
+    if (!searchQuery.trim()) return true
+    const q = searchQuery.toLowerCase()
+    return (
+      r.req_id.toLowerCase().includes(q) ||
+      r.title.toLowerCase().includes(q) ||
+      r.explanation.toLowerCase().includes(q)
+    )
+  })
   const failedReqs = report.requirements.filter((r) => r.status === 'Failed')
 
   const hasInvestigation =
@@ -734,27 +751,52 @@ export function ResultsPage({ jobId, onReset }: Props) {
               <h2 className="text-base font-display font-bold text-text">Evaluated Specifications</h2>
             </div>
 
-            {/* Filter Buttons */}
-            <div className="flex items-center gap-1.5 flex-wrap">
-              {(['all', 'Verified', 'Failed', 'Unverified'] as const).map((f) => (
-                <button
-                  key={f}
-                  onClick={() => setStatusFilter(f)}
-                  className={`font-tech text-[11px] px-3 py-1 rounded-md border transition-colors
-                    ${statusFilter === f
-                      ? 'bg-surface-lift border-accent text-accent font-semibold shadow-soft'
-                      : 'border-line text-text-muted hover:text-text hover:border-line-bright'}`}
-                  aria-pressed={statusFilter === f}
+            {/* Search + Filter row */}
+            <div className="flex items-center gap-3 flex-wrap flex-1 justify-end">
+              {/* Search bar */}
+              <div className="relative">
+                <svg
+                  className="absolute left-2.5 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none"
+                  width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+                  aria-hidden="true"
                 >
-                  {f === 'all' ? `All (${report.requirements.length})` : f}
-                </button>
-              ))}
+                  <circle cx="11" cy="11" r="8" />
+                  <path d="M21 21l-4.35-4.35" strokeLinecap="round" />
+                </svg>
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search requirements..."
+                  className="pl-8 pr-3 py-1.5 text-xs font-mono bg-surface border border-line rounded-md text-text placeholder:text-text-muted focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent/30 w-52 transition-colors"
+                  aria-label="Search requirements"
+                />
+              </div>
+
+              {/* Filter Buttons */}
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {(['all', 'Verified', 'Failed', 'Unverified'] as const).map((f) => (
+                  <button
+                    key={f}
+                    onClick={() => setStatusFilter(f)}
+                    className={`font-tech text-[11px] px-3 py-1 rounded-md border transition-colors
+                      ${statusFilter === f
+                        ? 'bg-surface-lift border-accent text-accent font-semibold shadow-soft'
+                        : 'border-line text-text-muted hover:text-text hover:border-line-bright'}`}
+                    aria-pressed={statusFilter === f}
+                  >
+                    {f === 'all' ? `All (${report.requirements.length})` : f}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
           {displayedReqs.length === 0 ? (
             <div className="px-6 py-12 text-center text-text-muted font-mono text-xs">
-              No requirements match the selected status filter.
+              {searchQuery.trim()
+                ? 'No requirements match your search query.'
+                : 'No requirements match the selected status filter.'}
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -803,13 +845,76 @@ export function ResultsPage({ jobId, onReset }: Props) {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line-subtle">
-                  {displayedReqs.map((req) => (
-                    <RequirementRow
-                      key={req.req_id}
-                      req={req}
-                      onClick={() => setSelectedReq(req)}
-                    />
-                  ))}
+                  {displayedReqs.map((req) => {
+                    const isExpanded = expandedReqId === req.req_id
+                    const linkedTests = Object.values(report.symbol_to_test_links ?? {}).flat()
+                    return (
+                      <>
+                        <RequirementRow
+                          key={req.req_id}
+                          req={req}
+                          onClick={() => {
+                            setExpandedReqId(isExpanded ? null : req.req_id)
+                          }}
+                          isExpanded={isExpanded}
+                        />
+                        {isExpanded && (
+                          <tr key={`${req.req_id}-detail`} className="bg-surface-panel border-b border-line">
+                            <td colSpan={6} className="px-5 py-4 space-y-4">
+                              {/* Chain */}
+                              <div className="flex items-center gap-2 flex-wrap font-tech text-[11px] text-text-muted">
+                                <span className="font-semibold text-accent">{req.req_id}</span>
+                                {linkedTests.length > 0 && (
+                                  <>
+                                    <span>→</span>
+                                    <span className="flex items-center gap-1 flex-wrap">
+                                      {linkedTests.slice(0, 6).map((t, i) => (
+                                        <span key={i} className="px-1.5 py-0.5 rounded bg-surface border border-line-subtle text-text-dim">{t}</span>
+                                      ))}
+                                      {linkedTests.length > 6 && <span className="text-text-muted">+{linkedTests.length - 6} more</span>}
+                                    </span>
+                                  </>
+                                )}
+                                <span>→</span>
+                                <span className={`font-semibold ${req.status === 'Verified' ? 'text-verified-soft' : req.status === 'Failed' ? 'text-failed-soft' : 'text-unverified-soft'}`}>
+                                  Verdict: {req.status}
+                                </span>
+                              </div>
+
+                              {/* Explanation */}
+                              <p className="text-xs text-text-dim leading-relaxed">{req.explanation}</p>
+
+                              {/* Conditions */}
+                              {req.conditions.length > 0 && (
+                                <div className="space-y-1.5">
+                                  <p className="text-[11px] font-tech font-semibold text-text-muted uppercase tracking-wide">Conditions</p>
+                                  <div className="flex flex-wrap gap-2">
+                                    {req.conditions.map((c) => (
+                                      <div key={c.condition_id} className="flex items-center gap-1.5 text-[11px] font-mono text-text-dim">
+                                        <ConditionStatusDot status={c.status} showLabel={false} />
+                                        <span className="font-semibold text-text-muted">{c.condition_id}</span>
+                                        {c.explanation && <span className="text-text-dim truncate max-w-[200px]" title={c.explanation}>{c.explanation}</span>}
+                                      </div>
+                                    ))}
+                                  </div>
+                                </div>
+                              )}
+
+                              {/* View Full Evidence button */}
+                              <div>
+                                <button
+                                  onClick={() => setSelectedReq(req)}
+                                  className="btn-secondary font-tech text-[11px] py-1.5 px-4 flex items-center gap-1.5"
+                                >
+                                  View Full Evidence →
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        )}
+                      </>
+                    )
+                  })}
                 </tbody>
               </table>
             </div>

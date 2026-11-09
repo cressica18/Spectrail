@@ -11,6 +11,7 @@ const NAV_ITEMS: NavItem[] = [
   { name: 'Home', href: '/' },
   { name: 'Explore Demo', href: '/demo', badge: 'orders_api' },
   { name: 'Verify Repository', href: '/verify' },
+  { name: 'History', href: '/history' },
   { name: 'Documentation', href: '/docs' },
 ]
 

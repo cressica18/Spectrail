@@ -15,6 +15,7 @@ describe('Navbar', () => {
     expect(screen.getByRole('link', { name: /^Home$/i })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /^Explore Demo/i })).toBeInTheDocument()
     expect(screen.getAllByRole('link', { name: /Verify Repository/i }).length).toBeGreaterThan(0)
+    expect(screen.getByRole('link', { name: /^History$/i })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /^Documentation$/i })).toBeInTheDocument()
   })
 

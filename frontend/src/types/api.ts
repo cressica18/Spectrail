@@ -427,6 +427,16 @@ export interface TraceResponse {
   events: TraceEvent[]
 }
 
+export interface JobHistoryItem {
+  job_id: string
+  created_at: string
+  job_source: string
+  exec_mode: string
+  summary: ReportSummary | null
+  duration: number | null
+  status: string
+}
+
 // ---------------------------------------------------------------------------
 // API error shape
 // ---------------------------------------------------------------------------

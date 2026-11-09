@@ -134,6 +134,7 @@ export function ProgressPage({ jobId, onComplete, onFailed, onReset }: Props) {
                   stage={status.stage}
                   progress={status.progress}
                   error={status.error}
+                  onCancel={onReset}
                 />
               </>
             ) : (

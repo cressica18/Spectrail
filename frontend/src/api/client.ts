@@ -17,6 +17,7 @@ import type {
   ApiError,
   ConfigResponse,
   CreateJobResponse,
+  JobHistoryItem,
   JobStatusResponse,
   Report,
   TraceResponse,
@@ -239,8 +240,15 @@ export async function createJob(
 }
 
 // ---------------------------------------------------------------------------
-// Job status, report, and trace
+// Job status, report, trace, and history
 // ---------------------------------------------------------------------------
+
+export async function listJobs(
+  limit = 50,
+  signal?: AbortSignal,
+): Promise<JobHistoryItem[]> {
+  return apiFetch(`/api/jobs?limit=${limit}`, {}, signal, uploadCodeHeader())
+}
 
 export async function getJobStatus(
   jobId: string,

@@ -15,10 +15,12 @@ import { AppLayout } from './components/layout/AppLayout'
 import { HomePage } from './pages/HomePage'
 import { ExploreDemoPage } from './pages/ExploreDemoPage'
 import { VerifyPage } from './pages/VerifyPage'
+import { HistoryPage } from './pages/HistoryPage'
 import { DocsPage } from './pages/DocsPage'
 import { ResultsPageWrapper } from './pages/ResultsPageWrapper'
 import { PrivacyPolicyPage } from './pages/PrivacyPolicyPage'
 import { ProgressPage } from './pages/ProgressPage'
+import { ToastProvider } from './components/ui/Toast'
 
 function RouteContent() {
   const { pathname } = useLocation()
@@ -39,22 +41,27 @@ function RouteContent() {
     return <VerifyPage />
   }
 
-  // 4. Documentation
+  // 4. Verification History
+  if (pathname === '/history') {
+    return <HistoryPage />
+  }
+
+  // 5. Documentation
   if (pathname === '/docs' || pathname.startsWith('/docs/')) {
     return <DocsPage />
   }
 
-  // 5. Results
+  // 6. Results
   if (pathname.startsWith('/results')) {
     return <ResultsPageWrapper />
   }
 
-  // 6. Privacy Policy
+  // 7. Privacy Policy
   if (pathname === '/privacy') {
     return <PrivacyPolicyPage onClose={() => navigate('/')} />
   }
 
-  // 7. Explicit Progress Route: /progress/:jobId
+  // 8. Explicit Progress Route: /progress/:jobId
   const progressMatch = matchPath('/progress/:jobId', pathname)
   if (progressMatch.matched && progressMatch.params.jobId) {
     const pJobId = progressMatch.params.jobId
@@ -96,9 +103,11 @@ function RouteContent() {
 export default function App() {
   return (
     <RouterProvider>
-      <AppLayout>
-        <RouteContent />
-      </AppLayout>
+      <ToastProvider>
+        <AppLayout>
+          <RouteContent />
+        </AppLayout>
+      </ToastProvider>
     </RouterProvider>
   )
 }

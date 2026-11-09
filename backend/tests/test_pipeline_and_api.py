@@ -182,6 +182,31 @@ def test_api_jobs_example_and_report() -> None:
     assert len(trace_resp.json()["events"]) >= 3
 
 
+def test_api_list_jobs() -> None:
+    # 1. Create example job
+    create_resp = client.post("/api/jobs/example")
+    assert create_resp.status_code == 201
+    job_id = create_resp.json()["job_id"]
+
+    # 2. List jobs
+    list_resp = client.get("/api/jobs")
+    assert list_resp.status_code == 200
+    jobs = list_resp.json()
+    assert isinstance(jobs, list)
+    assert len(jobs) >= 1
+
+    # 3. Find our created job
+    matching = [j for j in jobs if j["job_id"] == job_id]
+    assert len(matching) == 1
+    item = matching[0]
+    assert item["job_id"] == job_id
+    assert item["status"] == "completed"
+    assert item["summary"]["total_requirements"] == 6
+    assert item["summary"]["verified_count"] == 3
+    assert item["summary"]["failed_count"] == 1
+    assert item["summary"]["unverified_count"] == 2
+
+
 def test_api_jobs_upload_valid_zip() -> None:
     # Create simple in-memory project zip
     zip_buf = io.BytesIO()

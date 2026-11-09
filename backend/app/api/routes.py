@@ -42,6 +42,7 @@ from backend.app.sandbox.policy import get_deployment_profile
 from backend.app.schemas import (
     ConfigResponse,
     CreateJobResponse,
+    JobHistoryItem,
     JobSource,
     JobStage,
     JobStatusResponse,
@@ -49,6 +50,7 @@ from backend.app.schemas import (
     ProvenanceType,
     RelationshipType,
     Report,
+    ReportSummary,
     TraceabilityGraph,
     TraceEdge,
     TraceNode,
@@ -695,6 +697,129 @@ async def create_job(
 # ---------------------------------------------------------------------------
 # Job status, report, and trace
 # ---------------------------------------------------------------------------
+
+@api_router.get("/jobs", response_model=list[JobHistoryItem])
+def list_jobs(request: Request, limit: int = 50) -> list[JobHistoryItem]:
+    """List historical and active verification jobs with summaries.
+    
+    Respects job ownership when upload authentication is enabled.
+    Returns real persisted job records sorted chronologically descending.
+    """
+    results: list[JobHistoryItem] = []
+    seen_ids: set[str] = set()
+
+    # 1. In-memory jobs from JOBS_STORE (most current / in-progress)
+    for job_id, job in list(JOBS_STORE.items()):
+        try:
+            _verify_job_ownership(request, job, job_id=job_id)
+        except HTTPException:
+            continue
+
+        seen_ids.add(job_id)
+        report = job.get("report")
+        summary = report.summary if report else None
+        exec_mode = report.exec_mode if report else get_configured_exec_mode().value
+        duration = None
+        if report and getattr(report, "test_results", None):
+            duration = getattr(report.test_results, "duration", None)
+
+        created_at = ""
+        if report and getattr(report, "created_at", None):
+            created_at = report.created_at
+        else:
+            created_at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(job.get("created_at", time.time())))
+
+        stage_val = job.get("stage")
+        status_str = stage_val.value if hasattr(stage_val, "value") else str(stage_val or "completed")
+
+        job_src = job.get("job_source")
+        job_src_str = job_src.value if hasattr(job_src, "value") else str(job_src or "user_upload")
+
+        results.append(
+            JobHistoryItem(
+                job_id=job_id,
+                created_at=created_at,
+                job_source=job_src_str,
+                exec_mode=exec_mode,
+                summary=summary,
+                duration=duration,
+                status=status_str,
+            )
+        )
+
+    # 2. Persisted jobs on disk in data/jobs
+    data_dir = Path(os.environ.get("SPECTRAIL_DATA_DIR", "data/jobs"))
+    if data_dir.exists():
+        from backend.app.pipeline import _load_job_meta
+
+        job_dirs = sorted(
+            [d for d in data_dir.iterdir() if d.is_dir() and len(d.name) == _UUID_LEN],
+            key=lambda d: d.stat().st_mtime,
+            reverse=True,
+        )
+
+        for jdir in job_dirs:
+            job_id = jdir.name
+            if job_id in seen_ids:
+                continue
+
+            meta = _load_job_meta(jdir)
+            disk_job = {
+                "job_id": job_id,
+                "stage": JobStage.COMPLETED,
+                "progress": 1.0,
+                "ownership_hmac": meta.get("ownership_hmac", ""),
+                "job_source": meta.get("job_source"),
+            }
+            try:
+                _verify_job_ownership(request, disk_job, job_id=job_id)
+            except HTTPException:
+                continue
+
+            report_file = jdir / "report.json"
+            if not report_file.exists():
+                continue
+
+            try:
+                report_data = json.loads(report_file.read_text(encoding="utf-8"))
+                rep_summary = None
+                if "summary" in report_data and isinstance(report_data["summary"], dict):
+                    rep_summary = ReportSummary(**report_data["summary"])
+
+                created_at = report_data.get("created_at") or time.strftime(
+                    "%Y-%m-%dT%H:%M:%SZ", time.gmtime(jdir.stat().st_mtime)
+                )
+                duration = None
+                test_results = report_data.get("test_results")
+                if isinstance(test_results, dict):
+                    duration = test_results.get("duration")
+
+                exec_mode = report_data.get("exec_mode") or meta.get("exec_mode") or "docker"
+                job_source = meta.get("job_source") or "user_upload"
+                if hasattr(job_source, "value"):
+                    job_source = job_source.value
+
+                results.append(
+                    JobHistoryItem(
+                        job_id=job_id,
+                        created_at=str(created_at),
+                        job_source=str(job_source),
+                        exec_mode=str(exec_mode),
+                        summary=rep_summary,
+                        duration=duration,
+                        status="completed",
+                    )
+                )
+                seen_ids.add(job_id)
+            except Exception:
+                continue
+
+            if len(results) >= limit:
+                break
+
+    results.sort(key=lambda item: item.created_at, reverse=True)
+    return results[:limit]
+
 
 @api_router.get("/jobs/{job_id}", response_model=JobStatusResponse)
 def get_job_status(request: Request, job_id: str) -> JobStatusResponse:
