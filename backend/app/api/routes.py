@@ -1298,3 +1298,128 @@ def trigger_cleanup(
     """Manually trigger cleanup of expired job directories. Requires admin secret if configured."""
     cleaned = cleanup_expired_jobs()
     return {"cleaned": cleaned, "message": f"Cleaned up {cleaned} expired job directories"}
+
+
+# ---------------------------------------------------------------------------
+# Phase 7: Mutation Testing
+# ---------------------------------------------------------------------------
+
+
+@api_router.post("/jobs/{job_id}/mutations/run")
+def run_mutations_for_job(
+    request: Request,
+    job_id: str,
+    _: None = Depends(_require_admin_secret),
+) -> dict[str, Any]:
+    """Run mutation testing on a completed job's repository. Requires admin secret.
+    
+    Mutation testing is completely separate from requirement verdicts and never
+    modifies Verified/Failed/Unverified statuses. Runs in Docker-isolated sandbox
+    only — never executes on the host.
+    """
+    _validate_job_id(job_id)
+    job = _get_job_or_404(job_id, request)
+    
+    # Try to get report from store or disk
+    report = job.get("report")
+    if not report:
+        data_dir = Path(os.environ.get("SPECTRAIL_DATA_DIR", "data/jobs"))
+        report_path = data_dir / job_id / "report.json"
+        partial_path = data_dir / job_id / "report.partial.json"
+        for p in (report_path, partial_path):
+            if p.exists():
+                try:
+                    report = Report.model_validate_json(p.read_text(encoding="utf-8"))
+                    break
+                except Exception:
+                    pass
+    
+    if not report:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Report not yet available (stage: {job['stage'].value})",
+        )
+    
+    # Find the repo directory
+    data_dir = Path(os.environ.get("SPECTRAIL_DATA_DIR", "data/jobs"))
+    repo_dir = data_dir / job_id / "repo"
+    
+    # For bundled examples, the repo might be elsewhere; try to use from report context
+    # or check common locations
+    if not repo_dir.exists():
+        # Try to find bundled example
+        repo_root = Path(__file__).resolve().parents[3]
+        fixture_dir = repo_root / "examples" / "orders_api"
+        if fixture_dir.exists():
+            repo_dir = fixture_dir
+        else:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Repository not found for mutation testing",
+            )
+    
+    out_dir = data_dir / job_id / "mutations"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    
+    try:
+        summary = run_mutation_testing(
+            repo_dir=repo_dir,
+            out_dir=out_dir,
+            limits=DEFAULT_LIMITS,
+        )
+        
+        # Save mutation results to disk
+        mutation_path = data_dir / job_id / "mutation_results.json"
+        mutation_path.write_text(
+            summary.model_dump_json(indent=2),
+            encoding="utf-8",
+        )
+        
+        # Update report if it exists in store
+        if job.get("report") is not None:
+            report_dict = job["report"].model_dump()
+            report_dict["mutation_testing"] = summary.model_dump()
+            job["report"] = Report.model_validate(report_dict)
+        
+        return summary.model_dump()
+        
+    except MutationRunnerError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Mutation testing failed: {exc}",
+        )
+    except Exception as exc:
+        logger.exception("Mutation testing error for job %s: %s", job_id, exc)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Mutation testing failed — check server logs for details",
+        )
+
+
+@api_router.get("/jobs/{job_id}/mutations")
+def get_mutation_results(request: Request, job_id: str) -> dict[str, Any]:
+    """Retrieve mutation testing results for a job."""
+    _validate_job_id(job_id)
+    _get_job_or_404(job_id, request)
+    
+    data_dir = Path(os.environ.get("SPECTRAIL_DATA_DIR", "data/jobs"))
+    mutation_path = data_dir / job_id / "mutation_results.json"
+    
+    if mutation_path.exists():
+        try:
+            return json.loads(mutation_path.read_text(encoding="utf-8"))
+        except Exception:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Failed to read mutation results",
+            )
+    
+    # Try from report
+    job = JOBS_STORE.get(job_id)
+    if job and job.get("report") and job["report"].mutation_testing:
+        return job["report"].mutation_testing
+    
+    raise HTTPException(
+        status_code=status.HTTP_404_NOT_FOUND,
+        detail="Mutation testing results not found",
+    )

@@ -200,6 +200,7 @@ export interface Report {
   // AST structural relationships preserved for traceability graph (actual link data).
   symbol_to_test_links: Record<string, string[]>
   test_to_symbol_links: Record<string, string[]>
+  mutation_testing?: MutationRunSummary | null
 }
 
 // ---------------------------------------------------------------------------
@@ -330,7 +331,88 @@ export interface ConfigResponse {
 }
 
 // ---------------------------------------------------------------------------
-// Trace events
+// Phase 7: Mutation Testing
+// ---------------------------------------------------------------------------
+
+export type MutationOperator =
+  | 'arith_add_to_sub'
+  | 'arith_sub_to_add'
+  | 'arith_mul_to_div'
+  | 'arith_div_to_mul'
+  | 'arith_mod_to_mul'
+  | 'cmp_eq_to_ne'
+  | 'cmp_ne_to_eq'
+  | 'cmp_lt_to_le'
+  | 'cmp_le_to_lt'
+  | 'cmp_gt_to_ge'
+  | 'cmp_ge_to_gt'
+  | 'bool_and_to_or'
+  | 'bool_or_to_and'
+  | 'unary_not_add'
+  | 'unary_neg_to_pos'
+  | 'unary_pos_to_neg'
+  | 'const_zero_to_one'
+  | 'const_one_to_zero'
+  | 'const_true_to_false'
+  | 'const_false_to_true'
+
+export type MutantOutcome = 'killed' | 'survived' | 'timeout' | 'error' | 'invalid'
+
+export interface Mutant {
+  id: string
+  source_file: string
+  start_line: number
+  end_line: number
+  col_offset: number
+  end_col_offset: number
+  operator: MutationOperator
+  original_code: string
+  mutated_code: string
+  node_type: string
+  enclosing_symbol: string | null
+  is_test_file: boolean
+}
+
+export interface MutantRecord {
+  mutant: Mutant
+  outcome: MutantOutcome
+  killing_tests: string[]
+  failing_test_nodeids: string[]
+  duration: number | null
+  error_code: string | null
+  raw_error: string | null
+}
+
+export interface MutationResult {
+  source_file: string
+  mutants: MutantRecord[]
+  total_mutants: number
+  killed_count: number
+  survived_count: number
+  timeout_count: number
+  error_count: number
+  invalid_count: number
+  mutation_score: number
+  execution_mode: string
+  tests_executed: boolean
+  total_tests: number
+  passed_tests: number
+  failed_tests: number
+}
+
+export interface MutationRunSummary {
+  total_mutants: number
+  killed_count: number
+  survived_count: number
+  timeout_count: number
+  error_count: number
+  invalid_count: number
+  mutation_score: number
+  files_analyzed: number
+  execution_mode: string
+  by_file: Record<string, MutationResult>
+}
+
 // ---------------------------------------------------------------------------
 
 export interface TraceEvent {
