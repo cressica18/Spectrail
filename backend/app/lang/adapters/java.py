@@ -153,7 +153,7 @@ class JavaAdapter(LanguageAdapter):
                     ),
                     is_test=is_test,
                     is_static=method.modifiers and 'static' in method.modifiers,
-                    decorators=method.annotations or [],
+                    decorators=[(a.name if hasattr(a, 'name') else str(a)) for a in (method.annotations or [])],
                 )
                 
                 # Extract calls and assertions
