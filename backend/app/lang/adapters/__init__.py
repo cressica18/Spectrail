@@ -5,5 +5,6 @@ Language adapters for SpecTrail.
 """
 
 from backend.app.lang.adapters.python import PythonAdapter
+from backend.app.lang.adapters.java import JavaAdapter
 
-__all__ = ["PythonAdapter"]
+__all__ = ["PythonAdapter", "JavaAdapter"]
