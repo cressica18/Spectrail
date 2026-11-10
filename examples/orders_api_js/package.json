@@ -1,0 +1,11 @@
+{
+  "name": "orders-api-js",
+  "version": "1.0.0",
+  "main": "src/app.js",
+  "scripts": {
+    "test": "jest --runInBand --ci"
+  },
+  "devDependencies": {
+    "jest": "^29.7.0"
+  }
+}

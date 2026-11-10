@@ -3,9 +3,13 @@
 
 FROM python:3.12-slim
 
-# Install system dependencies (no build tools needed for pure python libs)
+# Install system dependencies and Node.js
 RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
+    ca-certificates \
+    gnupg \
+    && curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
+    && apt-get install -y --no-install-recommends nodejs \
     && rm -rf /var/lib/apt/lists/*
 
 # Non-root user
@@ -24,8 +28,9 @@ RUN mkdir -p /opt/spectrail /work /out /src && \
     chown -R spectrail:spectrail /opt/spectrail /work /out /src
 
 COPY spectrail_plugin.py /opt/spectrail/spectrail_plugin.py
+COPY js_to_spectrail.py /opt/spectrail/js_to_spectrail.py
 COPY entrypoint.sh /entrypoint.sh
-RUN chmod +x /entrypoint.sh
+RUN chmod +x /entrypoint.sh /opt/spectrail/js_to_spectrail.py
 
 # Create writable directories for tmpfs mounts
 RUN mkdir -p /work /tmp && chown -R spectrail:spectrail /work /tmp

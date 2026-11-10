@@ -128,6 +128,36 @@ class AdapterRegistry:
 _registry = AdapterRegistry()
 
 
+def _register_default_adapters() -> None:
+    """Register default adapters."""
+    try:
+        from backend.app.lang.adapters.python import PythonAdapter
+        _registry.register(PythonAdapter())
+    except Exception as e:
+        logger.warning(f"Failed to register Python adapter: {e}")
+    
+    try:
+        from backend.app.lang.adapters.java import JavaAdapter
+        _registry.register(JavaAdapter())
+    except Exception as e:
+        logger.warning(f"Failed to register Java adapter: {e}")
+    
+    try:
+        from backend.app.lang.adapters.javascript import JavaScriptAdapter
+        _registry.register(JavaScriptAdapter())
+    except Exception as e:
+        logger.warning(f"Failed to register JavaScript adapter: {e}")
+    
+    try:
+        from backend.app.lang.adapters.typescript import TypeScriptAdapter
+        _registry.register(TypeScriptAdapter())
+    except Exception as e:
+        logger.warning(f"Failed to register TypeScript adapter: {e}")
+
+
+_register_default_adapters()
+
+
 def get_adapter_registry() -> AdapterRegistry:
     """Get the global adapter registry."""
     return _registry
