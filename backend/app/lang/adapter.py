@@ -153,6 +153,12 @@ def _register_default_adapters() -> None:
         _registry.register(TypeScriptAdapter())
     except Exception as e:
         logger.warning(f"Failed to register TypeScript adapter: {e}")
+    
+    try:
+        from backend.app.lang.adapters.cpp import CppAdapter
+        _registry.register(CppAdapter())
+    except Exception as e:
+        logger.warning(f"Failed to register C++ adapter: {e}")
 
 
 _register_default_adapters()
