@@ -22,6 +22,14 @@ from pathlib import Path
 from typing import Any
 
 from backend.app.graph.nodes.build_report import build_ai_usage_summary
+from backend.app.graph.reliability import (
+    JobCancelled,
+    PipelineDeadlineExceeded,
+    check_deadline_or_cancelled,
+    atomic_write_json,
+    check_disk_space,
+    route_on_deadline_or_cancelled,
+)
 from backend.app.schemas import (
     AIUsageSummary,
     Condition,
@@ -60,6 +68,9 @@ def node_finalize_partial(state: dict[str, Any]) -> dict[str, Any]:
     })
 
     try:
+        # Enforce deadline and cancellation before doing work
+        check_deadline_or_cancelled(state, stage)
+
         job_id: str = state.get("job_id", "unknown")
         job_dir: Path | None = state.get("job_dir")
         failed_stage: str = state.get("failed_stage", "unknown")
@@ -203,12 +214,17 @@ def node_finalize_partial(state: dict[str, Any]) -> dict[str, Any]:
             ai_usage=ai_usage,
         )
 
-        # Persist partial report
+        # Persist partial report (atomic write to prevent corrupted JSON)
         if job_dir:
             partial_path = job_dir / "report.partial.json"
             partial_path.parent.mkdir(parents=True, exist_ok=True)
-            with open(partial_path, "w", encoding="utf-8") as f:
-                f.write(report.model_dump_json(indent=2))
+
+            # Check disk space before writing
+            disk_error = check_disk_space(partial_path)
+            if disk_error:
+                raise RuntimeError(disk_error)
+
+            atomic_write_json(partial_path, report.model_dump())
 
         trace_events.append({
             "ts": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="milliseconds"),
@@ -230,6 +246,9 @@ def node_finalize_partial(state: dict[str, Any]) -> dict[str, Any]:
             "completed_stages": state.get("completed_stages", []) + [stage],
         }
 
+    except (PipelineDeadlineExceeded, JobCancelled) as exc:
+        logger.warning("Node '%s' %s: %s", stage, type(exc).__name__, exc)
+        return route_on_deadline_or_cancelled(state, stage, exc)
     except Exception as exc:
         # Last-resort: don't let finalize_partial itself crash silently
         logger.exception("finalize_partial itself failed: %s", exc)

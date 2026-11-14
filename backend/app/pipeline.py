@@ -39,6 +39,10 @@ import uuid
 from pathlib import Path
 from typing import Any
 
+import logging
+
+logger = logging.getLogger(__name__)
+
 from backend.app.graph.build import build_graph
 from backend.app.ingest.requirements_parser import parse_requirements
 from backend.app.llm.budget import make_budget_from_limits
@@ -284,6 +288,39 @@ def cleanup_expired_jobs(data_dir: Path | None = None) -> int:
     return cleaned
 
 
+def cancel_job(job_id: str) -> bool:
+    """
+    Request cancellation of a running job.
+    
+    Sets the ``cancelled`` flag on the in-memory job info. Graph nodes
+    check this flag via ``check_deadline_or_cancelled`` and route to
+    finalize_partial if set.
+    
+    Returns True if the job was found and marked for cancellation,
+    False if the job does not exist or is already terminal.
+    """
+    with _concurrency_lock:
+        job_info = JOBS_STORE.get(job_id)
+        if job_info is None:
+            return False
+        stage = job_info.get("stage")
+        if stage in (JobStage.COMPLETED, JobStage.FAILED):
+            return False
+        job_info["cancelled"] = True
+        job_info["cancel_requested_at"] = time.time()
+        logger.info("Cancellation requested for job %s", job_id)
+        return True
+
+
+def is_job_cancelled(job_id: str) -> bool:
+    """Check whether a job has been requested for cancellation."""
+    with _concurrency_lock:
+        job_info = JOBS_STORE.get(job_id)
+        if job_info is None:
+            return False
+        return bool(job_info.get("cancelled"))
+
+
 def get_active_job_count() -> int:
     """Return the number of currently active (non-completed/failed) jobs."""
     with _concurrency_lock:
@@ -417,6 +454,7 @@ def run_verification_pipeline(
             "start_time": job_start_time,
             "ownership_hmac": ownership_hmac,
             "job_source": resolved_job_source,
+            "cancelled": False,
         }
 
         trace_writer = TraceWriter(job_dir)
@@ -503,6 +541,13 @@ def run_verification_pipeline(
             trace_writer.emit("graph_error", stage="pipeline", error=error_msg)
             raise
 
+        # If the job was cancelled during execution, mark as failed
+        if is_job_cancelled(job_id):
+            JOBS_STORE[job_id]["stage"] = JobStage.FAILED
+            JOBS_STORE[job_id]["error"] = "Job was cancelled"
+            trace_writer.emit("job_cancelled", stage="pipeline", job_id=job_id)
+            raise RuntimeError("Job was cancelled during execution")
+
         # --- Extract and persist trace events ---
         trace_events: list[dict] = final_state.get("trace_events") or []
         for event in trace_events:
@@ -523,6 +568,22 @@ def run_verification_pipeline(
         # Update progress based on completed stages
         completed = final_state.get("completed_stages") or []
         _update_progress(job_id, completed, failed_stage)
+
+        # Persist job state to disk for recovery after process restart
+        try:
+            from backend.app.graph.reliability import persist_job_state
+            job_info = JOBS_STORE.get(job_id, {})
+            persist_job_state(job_dir, job_id, {
+                "stage": job_info.get("stage"),
+                "progress": job_info.get("progress", 0.0),
+                "failed_stage": failed_stage,
+                "completed_stages": completed,
+                "errors": errors,
+                "indexed_languages": final_state.get("indexed_languages", []),
+                "index_warnings": final_state.get("index_warnings", []),
+            })
+        except Exception:
+            pass  # Non-fatal
 
         if report is not None:
             JOBS_STORE[job_id]["report"] = report

@@ -38,8 +38,19 @@ from backend.app.inspector.ast_inspector import (
 from backend.app.lang import get_adapter_registry
 from backend.app.lang.ir_to_index import build_file_warnings, merge_ir_into_index
 from backend.app.lang.adapter import LanguageAdapter
+from backend.app.graph.reliability import (
+    JobCancelled,
+    PipelineDeadlineExceeded,
+    check_deadline_or_cancelled,
+    route_on_deadline_or_cancelled,
+    parse_file_with_timeout,
+)
 
 logger = logging.getLogger(__name__)
+
+# Per-adapter analysis timeout (seconds). Prevents a pathological file from
+# blocking the entire indexing pipeline indefinitely.
+ADAPTER_ANALYSIS_TIMEOUT_SECONDS = 60.0
 
 # Extensions handled by language adapters (non-Python). Python (.py) keeps
 # the existing inspect_repository() path so results are unchanged.
@@ -68,8 +79,16 @@ def _collect_adapter_modules(repo_root: Path, registry) -> tuple[dict[str, Any],
     for adapter in registry.get_adapters_for_extensions(ADAPTER_EXTENSIONS):
         info = adapter.get_language_info()
         try:
-            lang_ir = adapter.analyze_repository(repo_root)
-        except Exception as exc:  # pragma: no cover - defensive
+            lang_ir = parse_file_with_timeout(
+                lambda a=adapter: a.analyze_repository(repo_root),
+                timeout_seconds=ADAPTER_ANALYSIS_TIMEOUT_SECONDS,
+                file_path=f"<{info.name} adapter>",
+            )
+        except TimeoutError as exc:
+            logger.warning("Adapter %s timed out: %s", info.name, exc)
+            file_warnings.append(InspectionWarning(f"<{info.name}>", f"Adapter timed out: {exc}"))
+            continue
+        except Exception as exc:
             logger.warning("Adapter %s failed: %s", info.name, exc)
             file_warnings.append(InspectionWarning(f"<{info.name}>", f"Adapter raised: {exc}"))
             continue
@@ -119,6 +138,9 @@ def node_index_repo(state: dict[str, Any]) -> dict[str, Any]:
     })
 
     try:
+        # Enforce deadline and cancellation before doing work
+        check_deadline_or_cancelled(state, stage)
+
         repo_dir: Path | None = state.get("repo_dir")
         if not repo_dir:
             raise ValueError("repo_dir is not set in state — ingest must run first")
@@ -186,6 +208,9 @@ def node_index_repo(state: dict[str, Any]) -> dict[str, Any]:
             "errors": [],
         }
 
+    except (PipelineDeadlineExceeded, JobCancelled) as exc:
+        logger.warning("Node '%s' %s: %s", stage, type(exc).__name__, exc)
+        return route_on_deadline_or_cancelled(state, stage, exc)
     except Exception as exc:
         logger.exception("Node '%s' failed: %s", stage, exc)
         error_record = {

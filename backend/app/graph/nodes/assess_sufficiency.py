@@ -25,6 +25,12 @@ import logging
 from typing import Any
 
 from backend.app.schemas import ValidatedLink, TestResults
+from backend.app.graph.reliability import (
+    JobCancelled,
+    PipelineDeadlineExceeded,
+    check_deadline_or_cancelled,
+    route_on_deadline_or_cancelled,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -60,76 +66,108 @@ def node_assess_sufficiency(state: dict[str, Any]) -> dict[str, Any]:
         "stage": stage,
     })
 
-    max_investigations: int = state.get("max_investigations", 0)
-    validated_links: list[ValidatedLink] = state.get("validated_links") or []
-    requirements = state.get("requirements") or []
-    investigation_termination_reason = state.get("investigation_termination_reason")
-    iteration: int = state.get("investigation_iteration", 0)
-
-    # Determine unresolved conditions (those with no asserts-relation link)
-    covered_cond_ids = {l.condition_id for l in validated_links if l.relation == "asserts"}
-    all_verifiable_cond_ids = {
-        cond.id
-        for req in requirements
-        if not req.ambiguity_blocked
-        for cond in req.conditions
-    }
-    unresolved = all_verifiable_cond_ids - covered_cond_ids
-
-    termination_reason: str
-    route: str
-
-    # 1. If the investigate node already decided to stop, respect it.
-    if investigation_termination_reason is not None:
-        termination_reason = f"investigation_stopped:{investigation_termination_reason}"
-        route = ROUTE_DONE
-
-    # 2. Baseline: no investigation budget.
-    elif max_investigations == 0:
-        termination_reason = "baseline_no_investigations"
-        route = ROUTE_DONE
-
-    # 3. No unresolved conditions.
-    elif not unresolved:
-        termination_reason = "all_resolved"
-        route = ROUTE_DONE
-
-    # 4. Iteration cap reached.
-    elif iteration >= max_investigations:
-        termination_reason = "iteration_cap"
-        route = ROUTE_DONE
-
-    # 5. Phase 9: unresolved conditions remain and budget allows -> continue.
-    else:
-        termination_reason = None
-        route = ROUTE_CONTINUE
-
-    logger.info(
-        "assess_sufficiency: route=%s, reason=%s, unresolved=%d, covered=%d, "
-        "iteration=%d, max_investigations=%d",
-        route, termination_reason, len(unresolved), len(covered_cond_ids),
-        iteration, max_investigations,
-    )
+    stage = "assess_sufficiency"
+    trace_events: list[dict] = []
 
     trace_events.append({
         "ts": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="milliseconds"),
-        "type": "node_end",
+        "type": "node_start",
         "stage": stage,
-        "outcome": route,
-        "termination_reason": termination_reason,
-        "unresolved_count": len(unresolved),
-        "covered_count": len(covered_cond_ids),
-        "iteration": iteration,
-        "max_investigations": max_investigations,
     })
 
-    return {
-        "_assess_route": route,
-        "investigation_termination_reason": termination_reason,
-        "trace_events": trace_events,
-        "completed_stages": state.get("completed_stages", []) + [stage],
-        "errors": [],
-    }
+    try:
+        # Enforce deadline and cancellation before doing work
+        check_deadline_or_cancelled(state, stage)
+
+        max_investigations: int = state.get("max_investigations", 0)
+        validated_links: list[ValidatedLink] = state.get("validated_links") or []
+        requirements = state.get("requirements") or []
+        investigation_termination_reason = state.get("investigation_termination_reason")
+        iteration: int = state.get("investigation_iteration", 0)
+
+        # Determine unresolved conditions (those with no asserts-relation link)
+        covered_cond_ids = {l.condition_id for l in validated_links if l.relation == "asserts"}
+        all_verifiable_cond_ids = {
+            cond.id
+            for req in requirements
+            if not req.ambiguity_blocked
+            for cond in req.conditions
+        }
+        unresolved = all_verifiable_cond_ids - covered_cond_ids
+
+        termination_reason: str
+        route: str
+
+        # 1. If the investigate node already decided to stop, respect it.
+        if investigation_termination_reason is not None:
+            termination_reason = f"investigation_stopped:{investigation_termination_reason}"
+            route = ROUTE_DONE
+
+        # 2. Baseline: no investigation budget.
+        elif max_investigations == 0:
+            termination_reason = "baseline_no_investigations"
+            route = ROUTE_DONE
+
+        # 3. No unresolved conditions.
+        elif not unresolved:
+            termination_reason = "all_resolved"
+            route = ROUTE_DONE
+
+        # 4. Iteration cap reached.
+        elif iteration >= max_investigations:
+            termination_reason = "iteration_cap"
+            route = ROUTE_DONE
+
+        # 5. Phase 9: unresolved conditions remain and budget allows -> continue.
+        else:
+            termination_reason = None
+            route = ROUTE_CONTINUE
+
+        logger.info(
+            "assess_sufficiency: route=%s, reason=%s, unresolved=%d, covered=%d, "
+            "iteration=%d, max_investigations=%d",
+            route, termination_reason, len(unresolved), len(covered_cond_ids),
+            iteration, max_investigations,
+        )
+
+        trace_events.append({
+            "ts": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="milliseconds"),
+            "type": "node_end",
+            "stage": stage,
+            "outcome": route,
+            "termination_reason": termination_reason,
+            "unresolved_count": len(unresolved),
+            "covered_count": len(covered_cond_ids),
+            "iteration": iteration,
+            "max_investigations": max_investigations,
+        })
+
+        return {
+            "_assess_route": route,
+            "investigation_termination_reason": termination_reason,
+            "trace_events": trace_events,
+            "completed_stages": state.get("completed_stages", []) + [stage],
+            "errors": [],
+        }
+
+    except (PipelineDeadlineExceeded, JobCancelled) as exc:
+        logger.warning("Node '%s' %s: %s", stage, type(exc).__name__, exc)
+        return route_on_deadline_or_cancelled(state, stage, exc)
+    except Exception as exc:
+        logger.exception("Node '%s' failed: %s", stage, exc)
+        error_record = {
+            "ts": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="milliseconds"),
+            "stage": stage,
+            "error": str(exc),
+            "type": "stage_error",
+        }
+        trace_events.append(error_record)
+        return {
+            "failed_stage": stage,
+            "errors": [error_record],
+            "trace_events": trace_events,
+            "completed_stages": state.get("completed_stages", []),
+        }
 
 
 def route_after_assess(state: dict[str, Any]) -> str:

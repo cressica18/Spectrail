@@ -23,6 +23,12 @@ from backend.app.graph.nodes.extract import (
     extract_requirements as _do_extract,
     ExtractionError,
 )
+from backend.app.graph.reliability import (
+    JobCancelled,
+    PipelineDeadlineExceeded,
+    check_deadline_or_cancelled,
+    route_on_deadline_or_cancelled,
+)
 from backend.app.llm.budget import Budget
 from backend.app.schemas import Requirement
 
@@ -72,6 +78,9 @@ def node_extract_requirements(state: dict[str, Any]) -> dict[str, Any]:
         }
 
     try:
+        # Enforce deadline and cancellation before doing work
+        check_deadline_or_cancelled(state, stage)
+
         extracted = _do_extract(
             requirements_doc=requirements_text,
             budget=budget,
@@ -98,6 +107,9 @@ def node_extract_requirements(state: dict[str, Any]) -> dict[str, Any]:
             "errors": [],
         }
 
+    except (PipelineDeadlineExceeded, JobCancelled) as exc:
+        logger.warning("Node '%s' %s: %s", stage, type(exc).__name__, exc)
+        return route_on_deadline_or_cancelled(state, stage, exc)
     except ExtractionError as exc:
         # LLM extraction failed — fall back to parsed requirements if available
         logger.warning(

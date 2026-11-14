@@ -836,6 +836,34 @@ def get_job_status(request: Request, job_id: str) -> JobStatusResponse:
     )
 
 
+@api_router.post("/jobs/{job_id}/cancel")
+def cancel_job_endpoint(request: Request, job_id: str) -> dict[str, Any]:
+    """Request cancellation of a running verification job.
+
+    Sets a cancellation flag that graph nodes check between stages.
+    A cancelled job transitions to FAILED with error "Job was cancelled"
+    and never produces a Verified/Failed verdict.
+    """
+    _validate_job_id(job_id)
+    _get_job_or_404(job_id, request)  # Verify ownership / existence
+
+    from backend.app.pipeline import cancel_job, is_job_cancelled
+
+    if cancel_job(job_id):
+        return {
+            "job_id": job_id,
+            "status": "cancellation_requested",
+            "already_cancelled": is_job_cancelled(job_id),
+        }
+
+    # Job is terminal or not found — return current state
+    return {
+        "job_id": job_id,
+        "status": "not_cancellable",
+        "reason": "Job is already completed, failed, or does not exist",
+    }
+
+
 @api_router.get("/jobs/{job_id}/report", response_model=Report)
 def get_job_report(request: Request, job_id: str) -> Report:
     """Retrieve the completed JSON verification report."""

@@ -27,6 +27,12 @@ import logging
 from typing import Any
 
 from backend.app.retrieval.linker import validate_proposed_claim
+from backend.app.graph.reliability import (
+    JobCancelled,
+    PipelineDeadlineExceeded,
+    check_deadline_or_cancelled,
+    route_on_deadline_or_cancelled,
+)
 from backend.app.schemas import RejectedClaim, ValidatedLink
 
 logger = logging.getLogger(__name__)
@@ -49,6 +55,9 @@ def node_validate_evidence(state: dict[str, Any]) -> dict[str, Any]:
     })
 
     try:
+        # Enforce deadline and cancellation before doing work
+        check_deadline_or_cancelled(state, stage)
+
         proposed_claims: list[dict] = state.get("proposed_claims") or []
         index = state.get("index")
         requirements = state.get("requirements") or []
@@ -100,6 +109,9 @@ def node_validate_evidence(state: dict[str, Any]) -> dict[str, Any]:
             "errors": [],
         }
 
+    except (PipelineDeadlineExceeded, JobCancelled) as exc:
+        logger.warning("Node '%s' %s: %s", stage, type(exc).__name__, exc)
+        return route_on_deadline_or_cancelled(state, stage, exc)
     except Exception as exc:
         logger.exception("Node '%s' failed: %s", stage, exc)
         error_record = {

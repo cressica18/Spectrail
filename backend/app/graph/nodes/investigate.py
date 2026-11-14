@@ -54,6 +54,12 @@ from backend.app.schemas import (
     EvidenceKind,
     Requirement,
 )
+from backend.app.graph.reliability import (
+    JobCancelled,
+    PipelineDeadlineExceeded,
+    check_deadline_or_cancelled,
+    route_on_deadline_or_cancelled,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -638,6 +644,9 @@ def node_investigate(state: dict[str, Any]) -> dict[str, Any]:
     })
 
     try:
+        # Enforce deadline and cancellation before doing work
+        check_deadline_or_cancelled(state, stage)
+
         requirements: list[Requirement] = state.get("requirements") or []
         index: RepositoryIndex = state.get("index")
         candidate_sets: dict[str, CandidateSet] = state.get("candidate_sets") or {}
@@ -992,6 +1001,9 @@ def node_investigate(state: dict[str, Any]) -> dict[str, Any]:
             "errors": state.get("errors", []),
         }
 
+    except (PipelineDeadlineExceeded, JobCancelled) as exc:
+        logger.warning("Node '%s' %s: %s", stage, type(exc).__name__, exc)
+        return route_on_deadline_or_cancelled(state, stage, exc)
     except Exception as exc:
         logger.exception("Node '%s' failed: %s", stage, exc)
         error_record = {

@@ -33,6 +33,14 @@ from backend.app.schemas import (
     RejectedClaim,
     RequirementVerification,
 )
+from backend.app.graph.reliability import (
+    JobCancelled,
+    PipelineDeadlineExceeded,
+    check_deadline_or_cancelled,
+    atomic_write_json,
+    check_disk_space,
+    route_on_deadline_or_cancelled,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -171,6 +179,9 @@ def node_build_report(state: dict[str, Any]) -> dict[str, Any]:
     })
 
     try:
+        # Enforce deadline and cancellation before doing work
+        check_deadline_or_cancelled(state, stage)
+
         job_id: str = state["job_id"]
         job_dir: Path = state["job_dir"]
         exec_mode = state.get("exec_mode")
@@ -312,11 +323,16 @@ def node_build_report(state: dict[str, Any]) -> dict[str, Any]:
             test_to_symbol_links=test_to_symbol_links,
         )
 
-        # Persist to disk
+        # Persist to disk (atomic write to prevent corrupted partial JSON)
         report_path = job_dir / "report.json"
         report_path.parent.mkdir(parents=True, exist_ok=True)
-        with open(report_path, "w", encoding="utf-8") as f:
-            f.write(report.model_dump_json(indent=2))
+
+        # Check disk space before writing
+        disk_error = check_disk_space(report_path)
+        if disk_error:
+            raise RuntimeError(disk_error)
+
+        atomic_write_json(report_path, report.model_dump())
 
         logger.info(
             "build_report: report saved to %s (V=%d, F=%d, U=%d)",
@@ -341,6 +357,9 @@ def node_build_report(state: dict[str, Any]) -> dict[str, Any]:
             "errors": [],
         }
 
+    except (PipelineDeadlineExceeded, JobCancelled) as exc:
+        logger.warning("Node '%s' %s: %s", stage, type(exc).__name__, exc)
+        return route_on_deadline_or_cancelled(state, stage, exc)
     except Exception as exc:
         logger.exception("Node '%s' failed: %s", stage, exc)
         error_record = {

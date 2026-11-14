@@ -26,6 +26,12 @@ from typing import Any
 from backend.app.sandbox.runner import run_tests
 from backend.app.sandbox.modes import ExecutionMode, get_configured_exec_mode
 from backend.app.schemas import JobSource, TestResults
+from backend.app.graph.reliability import (
+    JobCancelled,
+    PipelineDeadlineExceeded,
+    check_deadline_or_cancelled,
+    route_on_deadline_or_cancelled,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -47,6 +53,9 @@ def node_run_tests(state: dict[str, Any]) -> dict[str, Any]:
     })
 
     try:
+        # Enforce deadline and cancellation before doing work
+        check_deadline_or_cancelled(state, stage)
+
         repo_dir: Path | None = state.get("repo_dir")
         job_dir: Path = state["job_dir"]
         out_dir = job_dir / "out"
@@ -93,6 +102,9 @@ def node_run_tests(state: dict[str, Any]) -> dict[str, Any]:
             "errors": [],
         }
 
+    except (PipelineDeadlineExceeded, JobCancelled) as exc:
+        logger.warning("Node '%s' %s: %s", stage, type(exc).__name__, exc)
+        return route_on_deadline_or_cancelled(state, stage, exc)
     except Exception as exc:
         logger.exception("Node '%s' failed: %s", stage, exc)
         error_record = {

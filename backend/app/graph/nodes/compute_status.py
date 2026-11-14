@@ -20,6 +20,12 @@ import logging
 from typing import Any
 
 from backend.app.status.engine import compute_condition_status, compute_requirement_status
+from backend.app.graph.reliability import (
+    JobCancelled,
+    PipelineDeadlineExceeded,
+    check_deadline_or_cancelled,
+    route_on_deadline_or_cancelled,
+)
 from backend.app.schemas import (
     CandidateSet,
     RequirementVerification,
@@ -46,6 +52,9 @@ def node_compute_status(state: dict[str, Any]) -> dict[str, Any]:
     })
 
     try:
+        # Enforce deadline and cancellation before doing work
+        check_deadline_or_cancelled(state, stage)
+
         requirements = state.get("requirements") or []
         validated_links: list[ValidatedLink] = state.get("validated_links") or []
         test_results = state.get("test_results")
@@ -104,6 +113,9 @@ def node_compute_status(state: dict[str, Any]) -> dict[str, Any]:
             "errors": [],
         }
 
+    except (PipelineDeadlineExceeded, JobCancelled) as exc:
+        logger.warning("Node '%s' %s: %s", stage, type(exc).__name__, exc)
+        return route_on_deadline_or_cancelled(state, stage, exc)
     except Exception as exc:
         logger.exception("Node '%s' failed: %s", stage, exc)
         error_record = {
