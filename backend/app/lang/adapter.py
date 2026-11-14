@@ -114,6 +114,15 @@ class AdapterRegistry:
             if adapter.get_language_info().name == language:
                 return adapter
         return None
+
+    def get_adapters_for_extensions(self, extensions: set[str]) -> list[LanguageAdapter]:
+        """Return adapters that can handle at least one of the given extensions."""
+        result: list[LanguageAdapter] = []
+        for adapter in self._adapters:
+            info = adapter.get_language_info()
+            if any(ext in extensions for ext in info.extensions):
+                result.append(adapter)
+        return result
     
     def get_supported_languages(self) -> list[LanguageInfo]:
         """Get all supported languages."""

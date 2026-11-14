@@ -3,7 +3,7 @@
 
 FROM python:3.12-slim
 
-# Install system dependencies, Node.js
+# Install system dependencies and Node.js
 RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     ca-certificates \

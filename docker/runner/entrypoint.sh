@@ -84,6 +84,17 @@ open('/out/results.json','w').write(json.dumps(d))
     fi
 fi
 
+# C++ project: static analysis only; no execution support implemented.
+if ls *.cpp *.cc *.cxx *.hpp *.h *.hh 1>/dev/null 2>&1; then
+    python -c "
+import json,os
+d={'executed':False,'error_code':'UNSUPPORTED_LANGUAGE','raw_error':'C++ test execution not implemented; static analysis only','total':0,'passed':0,'failed':0,'errors':0,'skipped':0,'items':[],'collection_errors':[]}
+os.makedirs('/out',exist_ok=True)
+open('/out/results.json','w').write(json.dumps(d))
+"
+    exit 0
+fi
+
 # Python project (default)
 python -m pytest -p spectrail_plugin -p no:cacheprovider --continue-on-collection-errors --timeout=15 -q --tb=short --junitxml=/out/junit.xml .
 exit $?

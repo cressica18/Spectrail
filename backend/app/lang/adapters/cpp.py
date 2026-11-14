@@ -152,6 +152,22 @@ class CppAdapter(LanguageAdapter):
             if declarator:
                 func_name = self._extract_function_name(declarator, content)
                 if func_name and func_name not in ['if', 'for', 'while']:
+                    # TEST / TEST_F / TEST_P macros are parsed by tree-sitter as
+                    # function_definition; extract the real test name (2nd arg).
+                    test_macros = {'TEST', 'TEST_F', 'TEST_P', 'TYPED_TEST'}
+                    if func_name in test_macros:
+                        test_name = self._extract_test_macro_name(declarator, content)
+                        if test_name:
+                            loc = self._get_line_col(node, rel_path)
+                            qualified = '::'.join(namespace_stack + [test_name]) if namespace_stack else test_name
+                            test_case = TestCaseIR(name=test_name, qualified_name=qualified, file_path=rel_path, location=loc)
+                            self._extract_calls(node, test_case, content, rel_path)
+                            self._extract_assertions(node, test_case, content, rel_path)
+                            module.test_cases.append(test_case)
+                        # Do not register the macro itself as a regular function.
+                        for child in node.children:
+                            self._visit_node(child, content, module, rel_path, is_test_file, namespace_stack, current_class)
+                        return
                     if current_class:
                         qualified = f"{current_class.qualified_name}::{func_name}"
                     else:
@@ -214,30 +230,24 @@ class CppAdapter(LanguageAdapter):
         # GoogleTest/Catch2/Doctest macros
         if node_type == 'expression_statement':
             expr_text = self._get_text(node, content)
-            if any(m in expr_text for m in ['TEST(', 'TEST_F(', 'TEST_P(', 'TYPED_TEST(']):
-                import re
-                m = re.search(r'TEST\w*\s*\([^)]+,\s*([^)]+)\)', expr_text)
-                if m:
-                    test_name = m.group(1).strip()
-                    loc = self._get_line_col(node, rel_path)
-                    qualified = '::'.join(namespace_stack + [test_name]) if namespace_stack else test_name
-                    test_case = TestCaseIR(name=test_name, qualified_name=qualified, file_path=rel_path, location=loc)
-                    self._extract_calls(node, test_case, content, rel_path)
-                    self._extract_assertions(node, test_case, content, rel_path)
-                    module.test_cases.append(test_case)
+            import re
+            test_name = None
+            m = re.search(r'TEST\w*\s*\(\s*([^,]+)\s*,\s*([^)]+)\s*\)', expr_text)
+            if m:
+                test_name = m.group(2).strip()
             elif 'TEST_CASE(' in expr_text or 'SECTION(' in expr_text:
-                import re
                 m = re.search(r'TEST_CASE\s*\(\s*"([^"]+)"', expr_text)
                 if not m:
                     m = re.search(r'SECTION\s*\(\s*"([^"]+)"', expr_text)
                 if m:
                     test_name = m.group(1)
-                    loc = self._get_line_col(node, rel_path)
-                    qualified = '::'.join(namespace_stack + [test_name]) if namespace_stack else test_name
-                    test_case = TestCaseIR(name=test_name, qualified_name=qualified, file_path=rel_path, location=loc)
-                    self._extract_calls(node, test_case, content, rel_path)
-                    self._extract_assertions(node, test_case, content, rel_path)
-                    module.test_cases.append(test_case)
+            if test_name:
+                loc = self._get_line_col(node, rel_path)
+                qualified = '::'.join(namespace_stack + [test_name]) if namespace_stack else test_name
+                test_case = TestCaseIR(name=test_name, qualified_name=qualified, file_path=rel_path, location=loc)
+                self._extract_calls(node, test_case, content, rel_path)
+                self._extract_assertions(node, test_case, content, rel_path)
+                module.test_cases.append(test_case)
         
         for child in node.children:
             self._visit_node(child, content, module, rel_path, is_test_file, namespace_stack, current_class)
@@ -248,11 +258,30 @@ class CppAdapter(LanguageAdapter):
         for child in node.children:
             name = self._extract_function_name(child, content)
             if name and name not in ['(', ')', '*', '&', 'const', '[', ']']:
-                # Avoid operators
                 if 'operator' in name:
                     continue
                 return name
         return ''
+
+    def _extract_test_macro_name(self, declarator, content: str) -> str:
+        """Extract the test name (2nd identifier arg) from a TEST(...) macro declarator."""
+        idents = []
+        for node in self._walk_cpp_nodes(declarator):
+            if node.type in ('identifier', 'type_identifier'):
+                nm = self._get_text(node, content)
+                if nm and nm not in {'TEST', 'TEST_F', 'TEST_P', 'TYPED_TEST'}:
+                    idents.append(nm)
+        if len(idents) >= 2:
+            return idents[1]
+        return idents[0] if idents else ''
+
+    def _walk_cpp_nodes(self, node):
+        if node is None:
+            return
+        yield node
+        for child in node.children:
+            yield from self._walk_cpp_nodes(child)
+
     
     def _extract_calls(self, node, target, content: str, rel_path: str):
         if node.type == 'call_expression':

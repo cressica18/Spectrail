@@ -132,7 +132,8 @@ class JavaScriptAdapter(LanguageAdapter):
             callee = getattr(node, 'callee', None)
             if callee and getattr(callee, 'type', None) == 'Identifier':
                 cname = getattr(callee, 'name', None) or ''
-                if cname in ('it', 'test', 'describe') and is_test_file:
+                # Only actual test cases (it/test), not describe suites.
+                if cname in ('it', 'test') and is_test_file:
                     loc_node = getattr(node, 'loc', None)
                     loc = getattr(loc_node, 'start', None) if loc_node else {}
                     line = getattr(loc, 'line', 1) if loc else 1

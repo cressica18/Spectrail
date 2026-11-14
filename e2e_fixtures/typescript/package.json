@@ -1,0 +1,14 @@
+{
+  "name": "orders-e2e-ts",
+  "version": "1.0.0",
+  "main": "src/order_service.ts",
+  "scripts": {
+    "test": "jest --runInBand --ci"
+  },
+  "devDependencies": {
+    "jest": "^29.7.0",
+    "ts-jest": "^29.1.1",
+    "typescript": "^5.3.3",
+    "@types/jest": "^29.5.11"
+  }
+}

@@ -158,20 +158,19 @@ class JavaAdapter(LanguageAdapter):
                 
                 # Extract calls and assertions
                 if method.body:
-                    for statement in method.body:
-                        for node_call in statement:
-                            if isinstance(node_call, tree.MethodInvocation):
-                                func.calls.append(CallIR(
-                                    callee_name=node_call.member,
+                    for node_call in self._walk_java_nodes(method.body):
+                        if isinstance(node_call, tree.MethodInvocation):
+                            func.calls.append(CallIR(
+                                callee_name=node_call.member,
+                                location=Location(file_path=rel_path, line=node_call.position.line if node_call.position else 1, column=node_call.position.column if node_call.position else 0),
+                            ))
+                            if node_call.member in ('assertEquals', 'assertTrue', 'assertFalse', 'assertNull', 'assertNotNull', 'assertThrows', 'assertArrayEquals'):
+                                func.assertions.append(AssertionIR(
+                                    assertion_type=node_call.member,
+                                    expression=node_call.member,
+                                    quote=f"{node_call.member}(... )",
                                     location=Location(file_path=rel_path, line=node_call.position.line if node_call.position else 1, column=node_call.position.column if node_call.position else 0),
                                 ))
-                                if node_call.member in ('assertEquals', 'assertTrue', 'assertFalse', 'assertNull', 'assertNotNull', 'assertThrows', 'assertArrayEquals'):
-                                    func.assertions.append(AssertionIR(
-                                        assertion_type=node_call.member,
-                                        expression=node_call.member,
-                                        quote=f"{node_call.member}(... )",
-                                        location=Location(file_path=rel_path, line=node_call.position.line if node_call.position else 1, column=node_call.position.column if node_call.position else 0),
-                                    ))
                 
                 if is_test:
                     test_case = TestCaseIR(
@@ -219,8 +218,24 @@ class JavaAdapter(LanguageAdapter):
                 ann_name = ann.name if hasattr(ann, 'name') else str(ann)
                 if ann_name in ('Test', 'org.junit.Test', 'org.junit.jupiter.api.Test'):
                     return True
-        # Also check method name for simple test discovery
         return method.name.startswith('test') or method.name.startswith('Test')
+
+    def _walk_java_nodes(self, node):
+        """Recursively yield all javalang AST nodes under node (handles tuples/lists)."""
+        if node is None:
+            return
+        if isinstance(node, list):
+            for item in node:
+                yield from self._walk_java_nodes(item)
+        elif isinstance(node, tuple):
+            for item in node:
+                yield from self._walk_java_nodes(item)
+        else:
+            yield node
+            children = getattr(node, 'children', None)
+            if children:
+                for child in children:
+                    yield from self._walk_java_nodes(child)
 
 
 def create_java_adapter() -> JavaAdapter:
