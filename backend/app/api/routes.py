@@ -351,44 +351,76 @@ def _get_job_or_404(job_id: str, request: Request | None = None) -> dict[str, An
     # After a process restart, JOBS_STORE is empty but reports may persist on disk.
     # Fall back to disk so previously completed jobs remain accessible.
     data_dir = Path(os.environ.get("SPECTRAIL_DATA_DIR", "data/jobs"))
-    report_path = data_dir / job_id / "report.json"
+    job_dir = data_dir / job_id
+    report_path = job_dir / "report.json"
+    partial_path = job_dir / "report.partial.json"
+
+    # Load persisted job state (stage, failed_stage, progress) from disk
+    from backend.app.graph.reliability import load_job_state
+    persisted_state = load_job_state(job_dir)
+
+    # Determine which report to load: full report preferred, partial as fallback
+    active_report_path = None
     if report_path.exists():
-        job_dir = data_dir / job_id
-        from backend.app.pipeline import _load_job_meta
-        meta = _load_job_meta(job_dir)
-        ownership_hmac = meta.get("ownership_hmac", "")
-        job_source = meta.get("job_source")
+        active_report_path = report_path
+    elif partial_path.exists():
+        active_report_path = partial_path
 
-        # If upload code is configured and this job has no ownership metadata,
-        # fail closed with legacy error unless it's a public example
-        if _UPLOAD_CODE and not ownership_hmac:
-            if not (
-                os.environ.get("SPECTRAIL_EXAMPLE_PUBLIC", "").lower() in ("1", "true", "yes")
-                and job_source in (JobSource.BUNDLED_EXAMPLE.value, "bundled_example")
-            ):
-                raise HTTPException(
-                    status_code=status.HTTP_403_FORBIDDEN,
-                    detail="Job ownership cannot be verified (legacy job)",
-                )
+    if not active_report_path:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Job not found",
+        )
 
-        disk_job = {
-            "job_id": job_id,
-            "stage": JobStage.COMPLETED,
-            "progress": 1.0,
-            "error": None,
-            "report": None,  # Will be loaded from disk by the caller
-            "trace": [],
-            "ownership_hmac": ownership_hmac,
-            "job_source": job_source,
-        }
-        if request is not None:
-            _verify_job_ownership(request, disk_job, job_id=job_id)
-        return disk_job
+    from backend.app.pipeline import _load_job_meta
+    meta = _load_job_meta(job_dir)
+    ownership_hmac = meta.get("ownership_hmac", "")
+    job_source = meta.get("job_source")
 
-    raise HTTPException(
-        status_code=status.HTTP_404_NOT_FOUND,
-        detail="Job not found",
-    )
+    # If upload code is configured and this job has no ownership metadata,
+    # fail closed with legacy error unless it's a public example
+    if _UPLOAD_CODE and not ownership_hmac:
+        if not (
+            os.environ.get("SPECTRAIL_EXAMPLE_PUBLIC", "").lower() in ("1", "true", "yes")
+            and job_source in (JobSource.BUNDLED_EXAMPLE.value, "bundled_example")
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Job ownership cannot be verified (legacy job)",
+            )
+
+    # Reflect actual persisted stage instead of hardcoding COMPLETED.
+    # A job interrupted before report generation will have failed_stage set
+    # and must not appear as successfully completed after restart.
+    persisted_stage = persisted_state.get("stage")
+    failed_stage = persisted_state.get("failed_stage")
+    if failed_stage:
+        disk_stage = JobStage.FAILED
+        disk_progress = persisted_state.get("progress", 0.0)
+        disk_error = f"Partial report — pipeline failed at '{failed_stage}'"
+    elif persisted_stage:
+        disk_stage = JobStage(persisted_stage) if isinstance(persisted_stage, str) else JobStage.COMPLETED
+        disk_progress = persisted_state.get("progress", 1.0)
+        disk_error = None
+    else:
+        # No persisted state; infer from report presence
+        disk_stage = JobStage.COMPLETED
+        disk_progress = 1.0
+        disk_error = None
+
+    disk_job = {
+        "job_id": job_id,
+        "stage": disk_stage,
+        "progress": disk_progress,
+        "error": disk_error,
+        "report": None,  # Will be loaded from disk by the caller
+        "trace": [],
+        "ownership_hmac": ownership_hmac,
+        "job_source": job_source,
+    }
+    if request is not None:
+        _verify_job_ownership(request, disk_job, job_id=job_id)
+    return disk_job
 
 
 # ---------------------------------------------------------------------------

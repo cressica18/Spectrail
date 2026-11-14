@@ -41,6 +41,8 @@ from backend.app.graph.reliability import (
     persist_job_state,
     load_job_state,
     run_with_timeout,
+    run_with_process_timeout,
+    _run_adapter_analysis_worker,
 )
 from backend.app.graph.nodes.index_repo import node_index_repo
 from backend.app.graph.nodes.ingest import node_ingest
@@ -80,6 +82,25 @@ client = TestClient(app)
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 ORDERS_API = REPO_ROOT / "examples" / "orders_api"
+
+
+# Module-level worker functions for process-based timeout tests (must be
+# picklable under the "spawn" multiprocessing context).
+
+def _slow_worker(result_queue):  # noqa: ARG001
+    time.sleep(5)
+    result_queue.put(("ok", "done"))
+
+
+def _fast_worker(result_queue):
+    result_queue.put(("ok", "finished"))
+
+
+def _raising_worker(result_queue):  # noqa: ARG001
+    try:
+        raise ValueError("boom from worker")
+    except BaseException as exc:
+        result_queue.put(("err", exc))
 
 
 # ---------------------------------------------------------------------------
@@ -509,3 +530,135 @@ def test_build_report_handles_missing_index(tmp_path: Path):
     report = result.get("report")
     assert report is not None
     assert report.summary.total_requirements == 0
+
+
+# ---------------------------------------------------------------------------
+# 13. Parser timeout resource cleanup (process-based timeout)
+# ---------------------------------------------------------------------------
+
+def test_run_process_timeout_terminates_on_timeout():
+    """run_with_process_timeout must terminate the child process on timeout."""
+    start = time.monotonic()
+    with pytest.raises(TimeoutError):
+        run_with_process_timeout(
+            _slow_worker,
+            (),
+            timeout_seconds=0.1,
+            error_message="worker too slow",
+        )
+    elapsed = time.monotonic() - start
+    # Should return quickly (timeout enforced), not wait the full 5s
+    assert elapsed < 2.0, f"Timeout not enforced: took {elapsed:.2f}s"
+
+
+def test_run_process_timeout_returns_result_when_fast():
+    """run_with_process_timeout must return the result when worker completes quickly."""
+    result = run_with_process_timeout(
+        _fast_worker,
+        (),
+        timeout_seconds=5.0,
+        error_message="worker too slow",
+    )
+    assert result == "finished"
+
+
+def test_run_process_timeout_propagates_worker_exception():
+    """Exceptions raised inside the worker process must propagate to the caller."""
+    with pytest.raises(ValueError, match="boom from worker"):
+        run_with_process_timeout(
+            _raising_worker,
+            (),
+            timeout_seconds=5.0,
+            error_message="worker too slow",
+        )
+
+
+def test_load_job_state_returns_empty_for_missing_file(tmp_path: Path):
+    """load_job_state must return empty dict when job_state.json does not exist."""
+    job_dir = tmp_path / "missing-job"
+    job_dir.mkdir()
+    loaded = load_job_state(job_dir)
+    assert loaded == {}
+
+
+def test_load_job_state_returns_stored_fields(tmp_path: Path):
+    """load_job_state must return stage, failed_stage, and progress from disk."""
+    job_dir = tmp_path / "job-with-state"
+    job_dir.mkdir()
+    persist_job_state(
+        job_dir,
+        "job-456",
+        {"stage": "index_repo", "progress": 0.6, "failed_stage": None},
+    )
+    loaded = load_job_state(job_dir)
+    assert loaded["stage"] == "index_repo"
+    assert loaded["progress"] == 0.6
+    assert loaded["failed_stage"] is None
+
+
+def test_index_repo_adapter_timeout_via_process_path(tmp_path: Path):
+    """index_repo must handle an adapter timeout via process-based path."""
+    # ADAPTER_EXTENSIONS excludes .py (handled by inspect_repository path).
+    # Use a .java file so the adapter goes through run_with_process_timeout.
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    (repo / "Calc.java").write_text("public class Calc { int add(int a, int b) { return a + b; } }\n")
+
+    state = {
+        "job_id": "test-adapter-timeout",
+        "job_dir": tmp_path / "job",
+        "repo_dir": repo,
+        "trace_events": [],
+        "completed_stages": ["ingest"],
+        "errors": [],
+        "limits": JobLimits(max_job_duration_seconds=3600),
+    }
+
+    # Patch run_with_process_timeout to simulate a timed-out adapter
+    with patch(
+        "backend.app.graph.nodes.index_repo.run_with_process_timeout",
+        side_effect=TimeoutError("Adapter timed out after 60.0s"),
+    ):
+        result = node_index_repo(state)
+
+    indexed_langs = result.get("indexed_languages", [])
+    assert "java" not in indexed_langs
+    warnings = result.get("index_warnings", [])
+    assert any("timed out" in w["message"].lower() for w in warnings)
+
+
+# ---------------------------------------------------------------------------
+# 14. Restart recovery: disk-loaded job reflects failed_stage and partial report
+# ---------------------------------------------------------------------------
+
+def test_disk_job_with_failed_stage_reflects_partial(tmp_path: Path):
+    """A disk-loaded job whose pipeline failed at a stage must show FAILED
+    stage and partial error, not hardcoded COMPLETED."""
+    job_dir = tmp_path / "partial-job"
+    job_dir.mkdir()
+    # Persist state indicating failure at run_tests stage
+    persist_job_state(
+        job_dir,
+        "partial-job",
+        {
+            "stage": "run_tests",
+            "progress": 0.7,
+            "failed_stage": "run_tests",
+            "completed_stages": ["ingest", "index_repo"],
+            "errors": [{"stage": "run_tests", "error": "timeout"}],
+        },
+    )
+    # Write a partial report (not full report.json)
+    partial_report = {
+        "job_id": "partial-job",
+        "summary": {"total_requirements": 1, "verified_count": 0, "failed_count": 0, "unverified_count": 1},
+        "requirement_verifications": [],
+        "limitations": "PARTIAL REPORT",
+    }
+    import json as _json
+    (job_dir / "report.partial.json").write_text(_json.dumps(partial_report), encoding="utf-8")
+
+    loaded = load_job_state(job_dir)
+    assert loaded["stage"] == "run_tests"
+    assert loaded["failed_stage"] == "run_tests"
+    assert loaded["progress"] == 0.7

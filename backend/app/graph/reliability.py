@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import logging
+import multiprocessing as mp
 import os
 import shutil
 import signal
@@ -223,6 +224,78 @@ def run_with_timeout(
         signal.signal(signal.SIGALRM, old_handler)
 
 
+def _run_adapter_analysis_worker(
+    adapter_module_path: str,
+    adapter_class_name: str,
+    repo_path_str: str,
+    result_queue: "mp.Queue[Any]",
+) -> None:
+    """Picklable worker: imports adapter class, analyzes repo, puts result in queue.
+
+    Runs in a separate process so that ``proc.terminate()`` can actually stop
+    resource consumption when a parse times out (unlike signal-based timeouts
+    which cannot interrupt C extensions or child subprocesses).
+    """
+    import importlib
+
+    module = importlib.import_module(adapter_module_path)
+    adapter_class = getattr(module, adapter_class_name)
+    adapter = adapter_class()
+    repo_path = Path(repo_path_str)
+    try:
+        result = adapter.analyze_repository(repo_path)
+        result_queue.put(("ok", result))
+    except BaseException as exc:  # noqa: BLE001 - propagate to parent
+        result_queue.put(("err", exc))
+
+
+def _queue_wrapper(target_func: Callable[..., Any], args: tuple, result_queue: "mp.Queue[Any]") -> None:
+    """Wrap target_func to catch exceptions and put (status, result/exc) in queue."""
+    try:
+        result = target_func(*args)
+        result_queue.put(("ok", result))
+    except BaseException as exc:  # noqa: BLE001 - propagate to parent
+        result_queue.put(("err", exc))
+
+
+def run_with_process_timeout(
+    target_func: Callable[..., Any],
+    args: tuple,
+    timeout_seconds: float,
+    error_message: str = "Operation timed out",
+) -> Any:
+    """Run ``target_func(*args, result_queue)`` in a subprocess with a hard timeout.
+
+    Unlike ``run_with_timeout`` (signal-based), this can actually terminate
+    the subprocess and stop all resource consumption when the timeout expires.
+    Required for adapters that call C extensions (tree-sitter) or spawn
+    child processes (node for TypeScript) which signal-based timeouts cannot
+    interrupt.
+
+    ``target_func`` must accept ``result_queue`` as its final keyword/positional
+    argument and put ``("ok", result)`` or ``("err", exc)`` into it.
+    Uses ``spawn`` context so the child starts fresh (no inherited state).
+    """
+    ctx = mp.get_context("spawn")
+    result_queue: "mp.Queue[Any]" = ctx.Queue()
+    proc = ctx.Process(target=target_func, args=args + (result_queue,))
+    proc.start()
+    proc.join(timeout=timeout_seconds)
+    if proc.is_alive():
+        proc.terminate()
+        proc.join(timeout=5.0)
+        if proc.is_alive():
+            proc.kill()
+            proc.join(timeout=5.0)
+        raise TimeoutError(error_message)
+    if not result_queue.empty():
+        status, result = result_queue.get()
+        if status == "ok":
+            return result
+        raise result  # re-raise exception from worker
+    raise RuntimeError("Process terminated without producing result")
+
+
 def parse_file_with_timeout(
     parse_func: Callable[[], Any],
     timeout_seconds: float = 30.0,
@@ -240,5 +313,5 @@ def parse_file_with_timeout(
             f"Parser timed out after {timeout_seconds}s for {file_path}",
         )
     except TimeoutError:
-        logger.warning("Parser timeout for %s: %s", file_path, error_message if False else f"timeout after {timeout_seconds}s")
+        logger.warning("Parser timeout for %s: timeout after %ss", file_path, timeout_seconds)
         raise

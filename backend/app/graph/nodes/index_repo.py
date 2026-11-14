@@ -44,6 +44,8 @@ from backend.app.graph.reliability import (
     check_deadline_or_cancelled,
     route_on_deadline_or_cancelled,
     parse_file_with_timeout,
+    run_with_process_timeout,
+    _run_adapter_analysis_worker,
 )
 
 logger = logging.getLogger(__name__)
@@ -79,10 +81,11 @@ def _collect_adapter_modules(repo_root: Path, registry) -> tuple[dict[str, Any],
     for adapter in registry.get_adapters_for_extensions(ADAPTER_EXTENSIONS):
         info = adapter.get_language_info()
         try:
-            lang_ir = parse_file_with_timeout(
-                lambda a=adapter: a.analyze_repository(repo_root),
+            lang_ir = run_with_process_timeout(
+                _run_adapter_analysis_worker,
+                (adapter.__module__, adapter.__class__.__name__, str(repo_root)),
                 timeout_seconds=ADAPTER_ANALYSIS_TIMEOUT_SECONDS,
-                file_path=f"<{info.name} adapter>",
+                error_message=f"Adapter {info.name} timed out after {ADAPTER_ANALYSIS_TIMEOUT_SECONDS}s",
             )
         except TimeoutError as exc:
             logger.warning("Adapter %s timed out: %s", info.name, exc)
