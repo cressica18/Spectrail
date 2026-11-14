@@ -157,6 +157,7 @@ def _resolve_call_edge(
     import_aliases: dict[str, tuple[str, str]],
     symbol_id_by_qualname: dict[str, str],
     symbols_by_path: dict[str, dict[str, str]],
+    basename_to_symbol_ids: dict[str, list[str]],
     rel_path: str,
 ) -> str | None:
     """Resolve a raw call edge to a target symbol ID without executing code.
@@ -196,12 +197,7 @@ def _resolve_call_edge(
         return symbol_id_by_qualname[callee_name]
 
     # Single same-basename candidate anywhere (prefer same file).
-    candidates = []
-    for path, qmap in symbols_by_path.items():
-        for qname in qmap:
-            if qname.rsplit(".", 1)[-1] == callee_name:
-                candidates.append(qmap[qname])
-                break
+    candidates = basename_to_symbol_ids.get(callee_name, [])
     same_file_candidates = [c for c in candidates if c and c.startswith(f"S:{rel_path}::")]
     if len(same_file_candidates) == 1:
         return same_file_candidates[0]
@@ -243,6 +239,14 @@ def _finalize_all(index: RepositoryIndex) -> None:
         if s.qualname:
             symbols_by_path.setdefault(s.path, {})[s.qualname] = s.id
 
+    # Precompute basename -> symbol_ids for O(1) same-basename lookup
+    # (replaces O(n) scan per unresolved call edge).
+    basename_to_symbol_ids: dict[str, list[str]] = {}
+    for s in symbols:
+        if s.qualname:
+            basename = s.qualname.rsplit(".", 1)[-1]
+            basename_to_symbol_ids.setdefault(basename, []).append(s.id)
+
     # Resolve call edges for all items (symbols and tests) that carry them,
     # so test calls to cross-module helpers also resolve.
     for item in list(symbols) + list(tests):
@@ -255,6 +259,7 @@ def _finalize_all(index: RepositoryIndex) -> None:
                 import_aliases,
                 symbol_id_by_qualname,
                 symbols_by_path,
+                basename_to_symbol_ids,
                 item.path,
             )
 
@@ -1201,12 +1206,19 @@ def inspect_repository(repo_dir: Path) -> RepositoryIndex:
             s = re.sub(r"/\d+(?=/|$)", "/{}", s)
             return s.rstrip("/")
 
+        # Build normalized-endpoint -> symbol_ids lookup (O(symbols) instead of O(tests*symbols))
+        endpoint_to_symbols: dict[str, list[str]] = {}
+        for s in symbols:
+            for s_ep in s.http_endpoints:
+                norm_ep = _norm(s_ep)
+                endpoint_to_symbols.setdefault(norm_ep, []).append(s.id)
+
         for ep in t.http_endpoints:
             norm_ep = _norm(ep)
-            for s in symbols:
-                if any(_norm(s_ep) == norm_ep for s_ep in s.http_endpoints) and s.id not in t_links:
-                    t_links.append(s.id)
-                    index.symbol_to_test_links.setdefault(s.id, []).append(t.id)
+            for s_id in endpoint_to_symbols.get(norm_ep, []):
+                if s_id not in t_links:
+                    t_links.append(s_id)
+                    index.symbol_to_test_links.setdefault(s_id, []).append(t.id)
 
         index.test_to_symbol_links[t.id] = sorted(set(t_links))
 

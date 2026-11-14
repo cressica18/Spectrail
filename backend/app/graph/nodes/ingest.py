@@ -20,7 +20,6 @@ from __future__ import annotations
 import datetime
 import logging
 from pathlib import Path
-import shutil
 from typing import Any
 
 from backend.app.ingest.extractor import detect_repository_root, safe_extract_zip
@@ -76,15 +75,12 @@ def node_ingest(state: dict[str, Any]) -> dict[str, Any]:
                 "repo_dir": str(repo_dir),
             })
         else:
-            pristine_dir = job_dir / "repo"
-            if not pristine_dir.exists():
-                shutil.copytree(
-                    repo_dir,
-                    pristine_dir,
-                    ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".pytest_cache", ".DS_Store"),
-                )
-            repo_dir = detect_repository_root(pristine_dir)
-            logger.info("Using pristine copy of repo_dir at: %s", repo_dir)
+            # When repo_dir_override is provided, use it directly without
+            # copying. The copy was only needed to stage uploaded ZIP content;
+            # for pre-existing directories it is pure overhead.
+            repo_dir = Path(repo_dir) if not isinstance(repo_dir, Path) else repo_dir
+            repo_dir = detect_repository_root(repo_dir)
+            logger.info("Using repo_dir_override directly at: %s", repo_dir)
             trace_events.append({
                 "ts": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="milliseconds"),
                 "type": "repo_dir_override",

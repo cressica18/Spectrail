@@ -53,6 +53,7 @@ class BM25Index:
         self.avg_doc_len: float = 0.0
         self.doc_term_freqs: list[Counter[str]] = []
         self.doc_freqs: Counter[str] = Counter()
+        self.term_to_doc_indices: dict[str, list[int]] = {}
         self.num_docs: int = 0
         self.idf: dict[str, float] = {}
 
@@ -62,6 +63,7 @@ class BM25Index:
         self.doc_lengths = []
         self.doc_term_freqs = []
         self.doc_freqs = Counter()
+        self.term_to_doc_indices = {}
         self.num_docs = len(documents)
 
         if self.num_docs == 0:
@@ -70,6 +72,7 @@ class BM25Index:
 
         total_len = 0
         for doc_id, tokens in documents:
+            idx = len(self.doc_ids)
             self.doc_ids.append(doc_id)
             doc_len = len(tokens)
             self.doc_lengths.append(doc_len)
@@ -79,6 +82,7 @@ class BM25Index:
             self.doc_term_freqs.append(tf)
             for term in tf:
                 self.doc_freqs[term] += 1
+                self.term_to_doc_indices.setdefault(term, []).append(idx)
 
         self.avg_doc_len = total_len / self.num_docs
 
@@ -104,7 +108,8 @@ class BM25Index:
                 continue
             term_idf = self.idf[term]
 
-            for i in range(self.num_docs):
+            # Only iterate over documents that contain this term (inverted index)
+            for i in self.term_to_doc_indices.get(term, []):
                 tf = self.doc_term_freqs[i].get(term, 0)
                 if tf == 0:
                     continue
