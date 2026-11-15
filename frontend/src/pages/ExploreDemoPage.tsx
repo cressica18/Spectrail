@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { createExampleJob } from '../api/client'
+import { createExampleJob, cancelJob } from '../api/client'
 import { StageProgress } from '../components/ui/StageProgress'
 import { useJobPoller } from '../hooks/useJobPoller'
 import { ResultsPage } from './ResultsPage'
@@ -30,7 +30,14 @@ export function ExploreDemoPage() {
     }
   }
 
-  const handleReset = () => {
+  const handleReset = async () => {
+    if (activeJobId && !isCompleted && !isFailed) {
+      try {
+        await cancelJob(activeJobId)
+      } catch {
+        // Non-fatal
+      }
+    }
     setActiveJobId(null)
     setError(null)
   }
@@ -134,6 +141,7 @@ export function ExploreDemoPage() {
             stage={status?.stage ?? 'running_tests'}
             progress={status?.progress ?? 0.5}
             error={status?.error}
+            onCancel={handleReset}
           />
         </div>
       )}
@@ -258,18 +266,24 @@ export function ExploreDemoPage() {
 
                 <div className="p-2.5 rounded bg-surface border border-line flex items-start justify-between gap-3">
                   <div>
-                    <span className="text-accent font-semibold">REQ-005:</span>
-                    <span className="text-text-dim ml-2 font-sans">Paid Order Shipment (200 OK)</span>
+                    <span className="text-unverified font-semibold">REQ-005:</span>
+                    <span className="text-text-dim ml-2 font-sans">Shipping Audit Logging</span>
+                    <p className="text-[11px] text-text-muted font-mono mt-0.5">
+                      Missing test coverage: audit log event is not asserted in test suite
+                    </p>
                   </div>
-                  <span className="text-[10px] text-verified font-semibold">Verified</span>
+                  <span className="text-[10px] text-unverified font-semibold">Unverified</span>
                 </div>
 
                 <div className="p-2.5 rounded bg-surface border border-line flex items-start justify-between gap-3">
                   <div>
                     <span className="text-unverified font-semibold">REQ-006:</span>
-                    <span className="text-text-dim ml-2 font-sans">Audit Trail Logging & Webhooks</span>
+                    <span className="text-text-dim ml-2 font-sans">System Responsiveness</span>
+                    <p className="text-[11px] text-text-muted font-mono mt-0.5">
+                      Non-testable clause: relies on vague terms ("quickly", "gracefully")
+                    </p>
                   </div>
-                  <span className="text-[10px] text-unverified font-semibold">Unverified (Missing tests)</span>
+                  <span className="text-[10px] text-unverified font-semibold">Unverified</span>
                 </div>
               </div>
             </div>

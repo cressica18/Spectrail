@@ -257,6 +257,18 @@ export async function getJobStatus(
   return apiFetch(`/api/jobs/${encodeURIComponent(jobId)}`, {}, signal, uploadCodeHeader())
 }
 
+export async function cancelJob(
+  jobId: string,
+  signal?: AbortSignal,
+): Promise<{ job_id: string; status: string; [key: string]: unknown }> {
+  return apiFetch(
+    `/api/jobs/${encodeURIComponent(jobId)}/cancel`,
+    { method: 'POST' },
+    signal,
+    uploadCodeHeader(),
+  )
+}
+
 export async function getJobReport(
   jobId: string,
   signal?: AbortSignal,

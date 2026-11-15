@@ -6,6 +6,7 @@
  */
 
 import { useEffect } from 'react'
+import { cancelJob } from '../api/client'
 import { useJobPoller } from '../hooks/useJobPoller'
 import { StageProgress } from '../components/ui/StageProgress'
 import { EvidenceFlowVisualization } from '../components/EvidenceFlowVisualization'
@@ -20,6 +21,15 @@ interface Props {
 
 export function ProgressPage({ jobId, onComplete, onFailed, onReset }: Props) {
   const { status, error, isPolling } = useJobPoller(jobId)
+
+  const handleCancel = async () => {
+    try {
+      await cancelJob(jobId)
+    } catch {
+      // Non-fatal if already terminal
+    }
+    onReset()
+  }
 
   useEffect(() => {
     if (!status) return
@@ -134,7 +144,7 @@ export function ProgressPage({ jobId, onComplete, onFailed, onReset }: Props) {
                   stage={status.stage}
                   progress={status.progress}
                   error={status.error}
-                  onCancel={onReset}
+                  onCancel={handleCancel}
                 />
               </>
             ) : (

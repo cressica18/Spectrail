@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { createJob, getConfig, setUploadCode, getUploadCode } from '../api/client'
+import { createJob, getConfig, setUploadCode, getUploadCode, cancelJob } from '../api/client'
 import { FileUploadZone } from '../components/ui/FileUploadZone'
 import { StageProgress } from '../components/ui/StageProgress'
 import { useJobPoller } from '../hooks/useJobPoller'
@@ -114,7 +114,14 @@ export function VerifyPage() {
     }
   }
 
-  const handleResetVerification = () => {
+  const handleResetVerification = async () => {
+    if (activeJobId && status && !['completed', 'failed'].includes(status.stage)) {
+      try {
+        await cancelJob(activeJobId)
+      } catch {
+        // Non-fatal
+      }
+    }
     setActiveJobId(null)
     setReqFile(null)
     setZipFile(null)
@@ -187,6 +194,7 @@ export function VerifyPage() {
             stage={status?.stage ?? 'running_tests'}
             progress={status?.progress ?? 0.5}
             error={status?.error}
+            onCancel={handleResetVerification}
           />
 
           {status?.stage === 'failed' && (

@@ -14,6 +14,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react'
+import { Link } from '../router'
 import { getJobReport, getJobTrace, getMutationResults, runMutationTesting } from '../api/client'
 import { EvidenceDrawer } from '../components/EvidenceDrawer'
 import { TraceViewer } from '../components/TraceViewer'
@@ -412,7 +413,7 @@ export function ResultsPage({ jobId, onReset }: Props) {
             </h1>
             <p className="text-xs font-mono text-text-muted mt-1 leading-relaxed">{message}</p>
           </div>
-          <div className="flex gap-3 justify-center pt-2">
+          <div className="flex gap-3 justify-center pt-2 flex-wrap">
             {isRetryable && (
               <button onClick={handleRetry} className="btn-primary text-xs font-mono">
                 Retry
@@ -421,6 +422,9 @@ export function ResultsPage({ jobId, onReset }: Props) {
             <button onClick={onReset} className="btn-secondary text-xs font-mono">
               New Verification
             </button>
+            <Link to="/history" className="btn-secondary text-xs font-mono">
+              View Past Runs
+            </Link>
           </div>
         </div>
       </main>
@@ -558,7 +562,7 @@ export function ResultsPage({ jobId, onReset }: Props) {
           <div className="surface-card p-3 border-line flex items-center justify-between flex-wrap gap-3 text-xs font-tech">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="text-text-muted">Model:</span>
-              <span className="text-accent font-semibold">{report.ai_usage.model_id ?? 'gemini-3.5-flash'}</span>
+              <span className="text-accent font-semibold">{report.ai_usage.model_id ?? 'gemini-2.5-flash'}</span>
               <span className="text-text-muted">via {report.ai_usage.provider || 'Gemini + Groq'}</span>
               <span className="text-text-dim">|</span>
               <span className="text-text-muted">Extraction:</span>
@@ -779,9 +783,14 @@ export function ResultsPage({ jobId, onReset }: Props) {
                   </div>
 
                   {failed.suspected_issue && (
-                    <p className="p-3 rounded-lg bg-surface-panel border border-line-subtle font-tech text-[11px] text-text-dim">
-                      Suspected Defect: {failed.suspected_issue}
-                    </p>
+                    <div className="p-3 rounded-lg bg-surface-panel border border-line-subtle space-y-1">
+                      <span className="text-[10px] font-tech text-failed-soft uppercase tracking-wider font-semibold">
+                        Suspected Defect
+                      </span>
+                      <pre className="font-tech text-xs text-text-dim whitespace-pre-wrap break-words font-mono">
+                        {failed.suspected_issue}
+                      </pre>
+                    </div>
                   )}
 
                   <p className="text-xs text-text-dim leading-relaxed">

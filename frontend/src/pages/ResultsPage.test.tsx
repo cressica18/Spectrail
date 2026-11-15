@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ResultsPage } from './ResultsPage'
@@ -189,8 +189,9 @@ describe('ResultsPage', () => {
     const reqRow = screen.getByRole('button', { name: /Open evidence for REQ-002/i })
     await user.click(reqRow)
 
-    expect(screen.getByRole('dialog')).toBeInTheDocument()
-    expect(screen.getByText('Checkout logic returns 400 instead of 200')).toBeInTheDocument()
+    const dialog = screen.getByRole('dialog')
+    expect(dialog).toBeInTheDocument()
+    expect(within(dialog).getByText('Checkout logic returns 400 instead of 200')).toBeInTheDocument()
   })
 
   it('renders tests executed badge for executed test results', async () => {
