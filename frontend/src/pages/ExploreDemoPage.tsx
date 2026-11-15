@@ -52,15 +52,15 @@ export function ExploreDemoPage() {
         <div className="space-y-2">
           <div className="flex items-center gap-2">
             <span className="px-2.5 py-0.5 rounded text-[10px] font-mono font-semibold bg-accent/15 border border-accent/30 text-accent uppercase tracking-wider">
-              Golden Fixture Benchmark
+              Bundled Demo
             </span>
-            <span className="text-xs font-mono text-text-muted">FastAPI In-Memory Service</span>
+            <span className="text-xs font-mono text-text-muted">No files needed · runs in one click</span>
           </div>
           <h1 className="text-3xl sm:text-4xl font-display font-bold text-text tracking-tight">
-            Explore orders_api Demo
+            orders_api Verification Demo
           </h1>
           <p className="text-text-dim text-sm max-w-2xl font-sans">
-            A real, bundled benchmark fixture with 6 formal requirements, 5 test cases, and an intentional payment authorization flaw to demonstrate forensic defect detection.
+            A real FastAPI service with 6 requirements and 5 tests, including an intentional defect: <code className="text-failed font-mono">REQ-002</code> fails because unpaid orders can be shipped without an authorization check. Click <strong className="text-text">Run Verification</strong> below to see how SpecTrail detects and reports it.
           </p>
         </div>
 
@@ -191,13 +191,13 @@ export function ExploreDemoPage() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="space-y-2">
                 <span className="text-xs font-mono text-accent font-semibold uppercase tracking-wider">
-                  One-Click Benchmark Execution
+                  One-Click Demo — No files needed
                 </span>
                 <h2 className="text-xl sm:text-2xl font-display font-bold text-text">
-                  Launch the verification engine now
+                  Run the verification pipeline now
                 </h2>
                 <p className="text-xs sm:text-sm text-text-dim max-w-2xl">
-                  Executes the full SpecTrail pipeline on this fixture: AST symbol extraction, pytest execution in Docker, BM25 candidate linking, and deterministic status evaluation.
+                  Runs the full SpecTrail pipeline on this bundled fixture: AST symbol extraction, pytest execution in Docker, evidence linking, and deterministic verdict generation. Takes about 15–30 seconds.
                 </p>
               </div>
 
@@ -207,9 +207,28 @@ export function ExploreDemoPage() {
                 disabled={loading}
                 className="btn-primary px-6 py-3 font-mono text-xs font-semibold whitespace-nowrap self-start sm:self-center"
               >
-                {loading ? 'Initializing Pipeline…' : 'Run orders_api Example →'}
+                {loading ? 'Initializing Pipeline…' : 'Run Verification →'}
               </button>
             </div>
+
+            {/* Expected outcomes */}
+            <div className="border-t border-line pt-4 grid grid-cols-2 sm:grid-cols-4 gap-3">
+              {[
+                { label: 'REQ-001', verdict: 'Verified', color: 'text-verified', desc: 'Order creation' },
+                { label: 'REQ-002', verdict: 'Failed', color: 'text-failed', desc: 'Auth check missing' },
+                { label: 'REQ-003', verdict: 'Verified', color: 'text-verified', desc: 'Unpaid shipment' },
+                { label: 'REQ-004', verdict: 'Verified', color: 'text-verified', desc: '404 on missing order' },
+              ].map(({ label, verdict, color, desc }) => (
+                <div key={label} className="p-2.5 rounded-lg bg-surface border border-line text-center space-y-0.5">
+                  <span className="font-mono text-[10px] font-bold text-text-muted">{label}</span>
+                  <p className={`font-mono text-xs font-semibold ${color}`}>{verdict}</p>
+                  <p className="text-[10px] text-text-muted font-sans">{desc}</p>
+                </div>
+              ))}
+            </div>
+            <p className="text-[11px] font-mono text-text-muted">
+              <span className="text-unverified font-semibold">REQ-005</span> and <span className="text-unverified font-semibold">REQ-006</span> will be <span className="text-unverified">Unverified</span> — missing test coverage and non-testable clauses respectively.
+            </p>
           </div>
 
           {/* Fixture Architecture Grid */}
@@ -338,6 +357,27 @@ export function ExploreDemoPage() {
           </div>
         </div>
       )}
+
+      {/* ── Bottom Navigation ── */}
+      <div className="border-t border-line pt-6 flex flex-wrap items-center justify-between gap-4 text-xs font-mono text-text-muted">
+        <div className="flex items-center gap-4 flex-wrap">
+          <Link to="/docs#verdicts" className="hover:text-accent transition-colors">
+            How verdicts work →
+          </Link>
+          <Link to="/docs#workflow" className="hover:text-accent transition-colors">
+            Pipeline architecture →
+          </Link>
+          <Link to="/history" className="hover:text-accent transition-colors">
+            Past verification runs →
+          </Link>
+        </div>
+        <Link
+          to="/verify"
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-line-bright bg-surface hover:bg-surface-lift text-text-dim hover:text-white transition-colors"
+        >
+          Verify your own repository →
+        </Link>
+      </div>
     </div>
   )
 }

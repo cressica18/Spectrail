@@ -71,7 +71,7 @@ export function HomePage() {
           {/* Value Badges */}
           <div className="pt-6 flex flex-wrap items-center justify-center gap-2 sm:gap-3 text-xs font-mono text-text-muted">
             <span className="px-3 py-1 rounded-md border border-line bg-surface-panel/80">
-              Python 3.11+ AST Analysis
+              Python 3.11+ · AST Analysis
             </span>
             <span className="px-3 py-1 rounded-md border border-line bg-surface-panel/80">
               Isolated Docker Sandbox
@@ -80,9 +80,43 @@ export function HomePage() {
               Verbatim Assertion Quotes
             </span>
             <span className="px-3 py-1 rounded-md border border-line bg-surface-panel/80 text-accent">
-              Deterministic Proof Gates
+              Deterministic Verdicts
             </span>
           </div>
+        </div>
+
+        {/* ── What you need ── */}
+        <div className="mt-10 max-w-3xl mx-auto grid grid-cols-1 sm:grid-cols-3 gap-4">
+          {[
+            {
+              step: '1',
+              color: 'text-accent',
+              title: 'Requirements doc',
+              body: 'Plain text, Markdown, or PDF listing the requirements you want verified.',
+            },
+            {
+              step: '2',
+              color: 'text-teal-400',
+              title: 'Python repository ZIP',
+              body: 'Source code + pytest test files. SpecTrail currently supports Python projects only.',
+            },
+            {
+              step: '3',
+              color: 'text-cyan-400',
+              title: 'That\'s it',
+              body: 'SpecTrail runs your tests in an isolated Docker container and generates a proof report.',
+            },
+          ].map(({ step, color, title, body }) => (
+            <div key={step} className="flex gap-3">
+              <span className={`flex-shrink-0 w-6 h-6 rounded-full border border-current flex items-center justify-center font-mono text-xs font-bold ${color}`}>
+                {step}
+              </span>
+              <div>
+                <p className={`text-xs font-mono font-semibold ${color}`}>{title}</p>
+                <p className="text-[11px] text-text-muted font-sans leading-relaxed mt-0.5">{body}</p>
+              </div>
+            </div>
+          ))}
         </div>
 
         {/* Quickstart Benchmark Banner */}
@@ -93,13 +127,13 @@ export function HomePage() {
                 <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-accent/10 border border-accent/20 text-accent font-semibold uppercase">
                   Included Benchmark
                 </span>
-                <span className="text-xs font-mono text-text-muted">FastAPI Golden Suite</span>
+                <span className="text-xs font-mono text-text-muted">No files needed</span>
               </div>
               <h2 className="text-lg font-display font-bold text-text">
-                Explore bundled <code className="text-accent">orders_api</code> example
+                Try the bundled <code className="text-accent">orders_api</code> demo
               </h2>
               <p className="text-xs text-text-dim leading-relaxed max-w-xl">
-                6 requirements, 5 test cases, and 1 intentional shipping defect (<code className="text-failed">REQ-002</code> fails because unpaid orders are shipped without authorization). Run in one click without uploading files.
+                A pre-loaded FastAPI service with 6 requirements, 5 tests, and an intentional defect in <code className="text-failed">REQ-002</code> — shipping unpaid orders without an authorization check. Run in one click to see how SpecTrail detects and reports it.
               </p>
             </div>
 
@@ -116,14 +150,14 @@ export function HomePage() {
                       <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                       <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
                     </svg>
-                    <span>Running Engine…</span>
+                    <span>Running…</span>
                   </>
                 ) : (
                   <>
                     <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
                       <path d="M4 2.5l9 5.5-9 5.5V2.5z" />
                     </svg>
-                    <span>Run Benchmark</span>
+                    <span>Run Benchmark Now</span>
                   </>
                 )}
               </button>
@@ -132,7 +166,7 @@ export function HomePage() {
                 to="/demo"
                 className="px-4 py-2.5 rounded-lg border border-line bg-surface hover:bg-surface-lift text-xs font-mono text-text-dim hover:text-white transition-colors text-center"
               >
-                Inspect Overview
+                See what to expect →
               </Link>
             </div>
           </div>

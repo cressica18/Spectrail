@@ -542,16 +542,16 @@ export function ResultsPage({ jobId, onReset }: Props) {
 
         {/* Analysis-only notice callout for uploads without execution */}
         {isAnalysisOnly && (
-          <div className="card p-3.5 border-line-bright flex items-start gap-3">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" className="flex-shrink-0 text-accent mt-0.5" aria-hidden="true">
-              <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="1.5" />
-              <path d="M12 8v4m0 4h.01" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+          <div className="card p-3.5 border-amber-500/30 bg-amber-950/10 flex items-start gap-3">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" className="flex-shrink-0 text-amber-400 mt-0.5" aria-hidden="true">
+              <path d="M12 2L2 20h20L12 2z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+              <path d="M12 9v5M12 16.5v.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
             </svg>
             <div>
-              <p className="font-semibold text-text">Analysis-only Mode (Hosted Demo)</p>
-              <p className="text-text-dim mt-0.5 leading-relaxed">
+              <p className="font-semibold text-text">Tests were not executed</p>
+              <p className="text-text-dim text-xs mt-0.5 leading-relaxed">
                 {report.execution?.reason ||
-                  'Uploaded code and tests were not executed in this hosted demo. Requirements that require runtime test verification remain Unverified.'}
+                  'Code and tests were not run in this environment. Requirements that need runtime test execution cannot be verified and will appear as Unverified. Static evidence (AST symbols) is still used where available.'}
               </p>
             </div>
           </div>

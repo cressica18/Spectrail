@@ -144,8 +144,13 @@ export function VerifyPage() {
             Verify Repository
           </h1>
           <p className="text-text-dim text-sm max-w-2xl font-sans">
-            Mount your requirements specification (.md, .txt, or .pdf) alongside your Python codebase ZIP. SpecTrail statically indexes your code and executes tests in a Docker sandbox.
+            Upload a requirements specification and a Python repository ZIP. SpecTrail indexes your code, runs your tests in an isolated Docker container, and generates a deterministic proof report linking each requirement to its evidence.
           </p>
+          {/* Python-only notice */}
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-line-bright bg-surface text-xs font-mono text-text-muted">
+            <span className="text-teal-400">🐍</span>
+            <span>Python repositories only — pytest test suite required for test execution</span>
+          </div>
         </div>
 
         <div className="flex items-center gap-3">
@@ -314,23 +319,23 @@ export function VerifyPage() {
       {/* Helpful Instructions Deck */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-4">
         <div className="card p-5 bg-surface-panel/60 border-line space-y-2">
-          <span className="text-xs font-mono text-accent font-semibold">1. Prepare Specification</span>
+          <span className="text-xs font-mono text-accent font-semibold">1. Prepare your specification</span>
           <p className="text-xs text-text-dim leading-relaxed font-sans">
-            Format acceptance criteria as numbered headings or bullet lists (<code className="text-accent">REQ-001</code>, <code className="text-accent">Condition 1.1</code>). SpecTrail parses plain text, Markdown, or PDF.
+            List acceptance criteria as numbered headings or bullet points (e.g. <code className="text-accent">REQ-001</code>, <code className="text-accent">Condition 1.1</code>). Accepts Markdown, plain text, or PDF. No special format required.
           </p>
         </div>
 
         <div className="card p-5 bg-surface-panel/60 border-line space-y-2">
-          <span className="text-xs font-mono text-teal-400 font-semibold">2. Package Python Repository</span>
+          <span className="text-xs font-mono text-teal-400 font-semibold">2. Package your Python repository</span>
           <p className="text-xs text-text-dim leading-relaxed font-sans">
-            Include your source files and tests folder containing <code className="text-text">test_*.py</code> files. No build artifacts (<code className="text-text">__pycache__</code>, <code className="text-text">.venv</code>) needed.
+            ZIP your source files and a <code className="text-text">tests/</code> folder with <code className="text-text">test_*.py</code> files. Skip build artifacts like <code className="text-text">__pycache__</code> and <code className="text-text">.venv</code>. <strong className="text-text-muted">Python + pytest only.</strong>
           </p>
         </div>
 
         <div className="card p-5 bg-surface-panel/60 border-line space-y-2">
-          <span className="text-xs font-mono text-cyan-400 font-semibold">3. Deterministic Proof</span>
+          <span className="text-xs font-mono text-cyan-400 font-semibold">3. Interpret the results</span>
           <p className="text-xs text-text-dim leading-relaxed font-sans">
-            The pipeline links AST quotes, executes tests in a sealed container, and reports strict <strong className="text-verified">Verified</strong>, <strong className="text-failed">Failed</strong>, or <strong className="text-unverified">Unverified</strong> statuses.
+            Each requirement gets a <strong className="text-verified">Verified</strong>, <strong className="text-failed">Failed</strong>, or <strong className="text-unverified">Unverified</strong> verdict backed by verbatim assertion quotes and test execution traces. <Link to="/docs#verdicts" className="text-accent hover:underline">Learn about verdicts →</Link>
           </p>
         </div>
       </div>
