@@ -254,7 +254,11 @@ function renderNodeDetail(node: TraceNode, onClose: () => void): JSX.Element {
       aria-label={`Evidence for ${node.id}`}
       className="fixed inset-0 z-50 flex"
     >
-      <div className="absolute inset-0 bg-ink/80 backdrop-blur-sm transition-opacity" />
+      <div
+        className="absolute inset-0 bg-ink/80 backdrop-blur-sm transition-opacity cursor-pointer"
+        onClick={onClose}
+        aria-hidden="true"
+      />
       <div
         className="relative ml-auto w-full max-w-2xl bg-surface border-l border-line flex flex-col h-full shadow-2xl z-10"
       >
@@ -360,7 +364,11 @@ function renderRequirementView({
       aria-label={`Evidence for ${req.req_id}: ${req.title}`}
       className="fixed inset-0 z-50 flex"
     >
-      <div className="absolute inset-0 bg-ink/80 backdrop-blur-sm transition-opacity" />
+      <div
+        className="absolute inset-0 bg-ink/80 backdrop-blur-sm transition-opacity cursor-pointer"
+        onClick={onClose}
+        aria-hidden="true"
+      />
       <div
         ref={panelRef}
         tabIndex={-1}

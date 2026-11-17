@@ -83,6 +83,15 @@ export function HistoryPage() {
   const runA = jobs.find((j) => j.job_id === selectedForCompare[0])
   const runB = jobs.find((j) => j.job_id === selectedForCompare[1])
 
+  useEffect(() => {
+    if (!showCompareModal) return
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowCompareModal(false)
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [showCompareModal])
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
       {/* Header */}
@@ -421,17 +430,27 @@ export function HistoryPage() {
 
       {/* Side-by-Side Comparison Modal */}
       {showCompareModal && runA && runB && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/80 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="max-w-4xl w-full max-h-[90vh] overflow-y-auto rounded-2xl border border-line bg-surface-panel p-6 shadow-2xl space-y-6">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="compare-modal-title"
+          onClick={() => setShowCompareModal(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/80 backdrop-blur-sm animate-in fade-in duration-200"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="max-w-4xl w-full max-h-[90vh] overflow-y-auto rounded-2xl border border-line bg-surface-panel p-6 shadow-2xl space-y-6"
+          >
             <div className="flex items-center justify-between border-b border-line pb-4">
               <div>
-                <h3 className="text-xl font-display font-bold text-text">Side-by-Side Run Comparison</h3>
+                <h3 id="compare-modal-title" className="text-xl font-display font-bold text-text">Side-by-Side Run Comparison</h3>
                 <p className="text-xs font-mono text-text-muted">Comparing verification delta between two selected jobs</p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowCompareModal(false)}
                 className="text-text-muted hover:text-text p-1.5 rounded-lg border border-line hover:bg-surface"
+                aria-label="Close comparison modal"
               >
                 ✕
               </button>

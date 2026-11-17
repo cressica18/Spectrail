@@ -224,11 +224,21 @@
 }
 
 /* ───── Controlled Motion Guidelines ───── */
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.animate-fadeIn {
+  animation: fadeIn 0.15s ease-out forwards;
+}
+
 /* Case-by-case reduced motion handling without destructive global 0.01ms */
 @media (prefers-reduced-motion: reduce) {
   .animate-pulse,
   .animate-spin,
-  .animate-shimmer {
+  .animate-shimmer,
+  .animate-ping,
+  .animate-fadeIn {
     animation: none !important;
   }
 
@@ -373,27 +383,3 @@ p, li, label {
 .verified-shape { border-radius: 9999px; }
 .failed-shape { border-radius: 4px; }
 .unverified-shape { border-radius: 4px; }
-
-/* ───── Background motion ───── */
-.bg-motion {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  overflow: hidden;
-}
-.topo-motion {
-  position: absolute;
-  inset: -10% -10% -10% -10%;
-  background: var(--color-surface);
-  opacity: 0.55;
-  background-image:
-    linear-gradient(var(--color-line) 1px, transparent 1px),
-    linear-gradient(90deg, var(--color-line) 1px, transparent 1px);
-  background-size: 48px 48px;
-  mask-image: radial-gradient(60% 50% at 50% 50%, black 30%, transparent 80%);
-  animation: topo-drift 24s linear infinite;
-}
-@keyframes topo-drift {
-  from { transform: translate(0, 0); }
-  to { transform: translate(24px, 24px); }
-}

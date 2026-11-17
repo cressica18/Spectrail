@@ -147,7 +147,13 @@ export function FileUploadZone({
           /* Selected File View */
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-lg bg-surface-lift border border-line text-text-muted flex items-center justify-center flex-shrink-0" />
+              <div className="w-10 h-10 rounded-lg bg-surface-lift border border-line-bright text-accent flex items-center justify-center flex-shrink-0">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
+                  <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" strokeLinecap="round" strokeLinejoin="round" />
+                  <polyline points="14 2 14 8 20 8" strokeLinecap="round" strokeLinejoin="round" />
+                  <path d="M9 15l2 2 4-4" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </div>
 
               <div className="min-w-0">
                 <div className="flex items-center gap-2">

@@ -148,8 +148,8 @@ export function SignatureCanvas() {
 
       ctx.clearRect(0, 0, width, height)
 
-      // 1. Draw subtle topographic background elevation contours
-      drawTopographicContour(timeSec)
+      // 1. Draw subtle topographic background elevation contours (static under reduced-motion)
+      drawTopographicContour(prefersReducedMotion ? 0 : timeSec)
 
       // 2. Update & draw constellation nodes
       for (let i = 0; i < nodes.length; i++) {
