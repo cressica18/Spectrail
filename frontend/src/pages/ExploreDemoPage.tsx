@@ -57,7 +57,7 @@ export function ExploreDemoPage() {
             <span className="text-xs font-mono text-text-muted">No files needed · runs in one click</span>
           </div>
           <h1 className="text-3xl sm:text-4xl font-display font-bold text-text tracking-tight">
-            orders_api Verification Demo
+            Explore orders_api Demo
           </h1>
           <p className="text-text-dim text-sm max-w-2xl font-sans">
             A real FastAPI service with 6 requirements and 5 tests, including an intentional defect: <code className="text-failed font-mono">REQ-002</code> fails because unpaid orders can be shipped without an authorization check. Click <strong className="text-text">Run Verification</strong> below to see how SpecTrail detects and reports it.

@@ -548,10 +548,10 @@ export function ResultsPage({ jobId, onReset }: Props) {
               <path d="M12 9v5M12 16.5v.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
             </svg>
             <div>
-              <p className="font-semibold text-text">Tests were not executed</p>
+              <p className="font-semibold text-text">Analysis-only Mode (Hosted Demo)</p>
               <p className="text-text-dim text-xs mt-0.5 leading-relaxed">
                 {report.execution?.reason ||
-                  'Code and tests were not run in this environment. Requirements that need runtime test execution cannot be verified and will appear as Unverified. Static evidence (AST symbols) is still used where available.'}
+                  'Uploaded code and tests were not executed in this hosted demo. Requirements that require runtime test verification remain Unverified. Static evidence (AST symbols) is still used where available.'}
               </p>
             </div>
           </div>
@@ -749,6 +749,45 @@ export function ResultsPage({ jobId, onReset }: Props) {
             <p className="section-label">Requirements</p>
             <p className="text-2xl sm:text-3xl font-display font-bold text-text">{summary.total_requirements}</p>
             <p className="text-xs font-mono text-text-muted">100% evaluated</p>
+          </div>
+        </div>
+
+        {/* Verdict Semantics Guide */}
+        <div className="card p-4 bg-surface-panel/80 border-line space-y-3">
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <span className="section-label">Verdict Semantics Guide</span>
+            <Link to="/docs#verdicts" className="text-xs font-mono text-accent hover:underline">
+              How verdicts are proven →
+            </Link>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs font-mono">
+            <div className="p-3 rounded-lg bg-surface border border-verified/30 space-y-1">
+              <div className="flex items-center gap-1.5 font-bold text-verified">
+                <span className="w-2 h-2 rounded-full bg-verified" />
+                <span>Verified</span>
+              </div>
+              <p className="text-[11px] text-text-muted font-sans leading-relaxed">
+                AST symbol linked, verbatim assertion quote confirmed in test code, and pytest execution passed.
+              </p>
+            </div>
+            <div className="p-3 rounded-lg bg-surface border border-failed/30 space-y-1">
+              <div className="flex items-center gap-1.5 font-bold text-failed">
+                <span className="w-2 h-2 rounded-full bg-failed" />
+                <span>Failed</span>
+              </div>
+              <p className="text-[11px] text-text-muted font-sans leading-relaxed">
+                A linked test asserting this requirement failed execution, confirming a concrete defect.
+              </p>
+            </div>
+            <div className="p-3 rounded-lg bg-surface border border-unverified/30 space-y-1">
+              <div className="flex items-center gap-1.5 font-bold text-unverified">
+                <span className="w-2 h-2 rounded-full bg-unverified" />
+                <span>Unverified</span>
+              </div>
+              <p className="text-[11px] text-text-muted font-sans leading-relaxed">
+                Insufficient proof: missing tests, ambiguous clauses, or tests not executed. Includes reason code.
+              </p>
+            </div>
           </div>
         </div>
 
@@ -1162,6 +1201,41 @@ export function ResultsPage({ jobId, onReset }: Props) {
           isLoading={traceLoading}
           error={traceError}
         />
+
+        {/* 10. Next Steps & Actions Bar */}
+        <div className="card p-5 bg-surface-panel/80 border-line space-y-3">
+          <span className="section-label">Next Steps &amp; Navigation</span>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-1">
+            <div className="flex flex-wrap items-center gap-3">
+              <Link
+                to="/verify"
+                className="btn-primary text-xs font-mono py-2 px-4"
+              >
+                Verify Another Repository →
+              </Link>
+              <Link
+                to="/demo"
+                className="btn-secondary text-xs font-mono py-2 px-4"
+              >
+                Try orders_api Demo
+              </Link>
+              <Link
+                to="/history"
+                className="btn-secondary text-xs font-mono py-2 px-4"
+              >
+                View Run History
+              </Link>
+            </div>
+            <div className="flex items-center gap-4 text-xs font-mono text-text-muted">
+              <Link to="/docs#verdicts" className="hover:text-accent transition-colors">
+                Verdict Rules →
+              </Link>
+              <Link to="/docs#security" className="hover:text-accent transition-colors">
+                Sandbox Security →
+              </Link>
+            </div>
+          </div>
+        </div>
         </div>
 
         {/* Requirement Traceability View Panel */}
