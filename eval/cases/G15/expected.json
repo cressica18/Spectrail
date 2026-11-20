@@ -1,0 +1,149 @@
+{
+  "requirements": [
+    {
+      "id": "REQ-001",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_billing.py::test_invoice_line_item_subtotal"
+      ],
+      "relevant_symbols": [
+        "S:invoice.py::calculate_invoice_total"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-001.C1",
+          "relevant_tests": [
+            "T:tests/test_billing.py::test_invoice_line_item_subtotal"
+          ],
+          "relevant_symbols": [
+            "S:invoice.py::calculate_invoice_total"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-002",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_billing.py::test_volume_discount_over_hundred_units"
+      ],
+      "relevant_symbols": [
+        "S:discounts.py::apply_volume_discount"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-002.C1",
+          "relevant_tests": [
+            "T:tests/test_billing.py::test_volume_discount_over_hundred_units"
+          ],
+          "relevant_symbols": [
+            "S:discounts.py::apply_volume_discount"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-003",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_billing.py::test_invoice_number_format"
+      ],
+      "relevant_symbols": [
+        "S:invoice.py::format_invoice_id"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-003.C1",
+          "relevant_tests": [
+            "T:tests/test_billing.py::test_invoice_number_format"
+          ],
+          "relevant_symbols": [
+            "S:invoice.py::format_invoice_id"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-004",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_billing.py::test_empty_invoice_raises_error"
+      ],
+      "relevant_symbols": [
+        "S:invoice.py::calculate_invoice_total"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-004.C1",
+          "relevant_tests": [
+            "T:tests/test_billing.py::test_empty_invoice_raises_error"
+          ],
+          "relevant_symbols": [
+            "S:invoice.py::calculate_invoice_total"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-005",
+      "expected_status": "Failed",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_billing.py::test_state_tax_calculation"
+      ],
+      "relevant_symbols": [
+        "S:invoice.py::calculate_invoice_total"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-005.C1",
+          "relevant_tests": [
+            "T:tests/test_billing.py::test_state_tax_calculation"
+          ],
+          "relevant_symbols": [
+            "S:invoice.py::calculate_invoice_total"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-006",
+      "expected_status": "Unverified",
+      "expected_reason": "UNV_NO_COVERING_TEST",
+      "relevant_tests": [],
+      "relevant_symbols": [
+        "S:invoice.py::schedule_payment_reminder"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-006.C1",
+          "relevant_tests": [],
+          "relevant_symbols": [
+            "S:invoice.py::schedule_payment_reminder"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-007",
+      "expected_status": "Unverified",
+      "expected_reason": "UNV_NOT_TESTABLE",
+      "relevant_tests": [],
+      "relevant_symbols": [],
+      "conditions": [
+        {
+          "id": "REQ-007.C1",
+          "relevant_tests": [],
+          "relevant_symbols": []
+        }
+      ]
+    }
+  ],
+  "case_id": "G15",
+  "title": "billing_distractor",
+  "category": "distractor_symbols"
+}

@@ -1,0 +1,149 @@
+{
+  "requirements": [
+    {
+      "id": "REQ-001",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_cache.py::test_cache_hit_returns_product"
+      ],
+      "relevant_symbols": [
+        "S:lru.py::LRUCache.get"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-001.C1",
+          "relevant_tests": [
+            "T:tests/test_cache.py::test_cache_hit_returns_product"
+          ],
+          "relevant_symbols": [
+            "S:lru.py::LRUCache.get"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-002",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_cache.py::test_lru_eviction_when_capacity_exceeded"
+      ],
+      "relevant_symbols": [
+        "S:lru.py::LRUCache.put"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-002.C1",
+          "relevant_tests": [
+            "T:tests/test_cache.py::test_lru_eviction_when_capacity_exceeded"
+          ],
+          "relevant_symbols": [
+            "S:lru.py::LRUCache.put"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-003",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_cache.py::test_product_update_invalidates_cache_entry"
+      ],
+      "relevant_symbols": [
+        "S:events.py::handle_product_updated"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-003.C1",
+          "relevant_tests": [
+            "T:tests/test_cache.py::test_product_update_invalidates_cache_entry"
+          ],
+          "relevant_symbols": [
+            "S:events.py::handle_product_updated"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-004",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_cache.py::test_ttl_expiration_causes_miss"
+      ],
+      "relevant_symbols": [
+        "S:lru.py::LRUCache.get_with_ttl"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-004.C1",
+          "relevant_tests": [
+            "T:tests/test_cache.py::test_ttl_expiration_causes_miss"
+          ],
+          "relevant_symbols": [
+            "S:lru.py::LRUCache.get_with_ttl"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-005",
+      "expected_status": "Failed",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_cache.py::test_price_drop_clears_subcategory_cache"
+      ],
+      "relevant_symbols": [
+        "S:events.py::handle_price_drop_event"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-005.C1",
+          "relevant_tests": [
+            "T:tests/test_cache.py::test_price_drop_clears_subcategory_cache"
+          ],
+          "relevant_symbols": [
+            "S:events.py::handle_price_drop_event"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-006",
+      "expected_status": "Unverified",
+      "expected_reason": "UNV_NO_COVERING_TEST",
+      "relevant_tests": [],
+      "relevant_symbols": [
+        "S:lru.py::LRUCache.get_hit_ratio"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-006.C1",
+          "relevant_tests": [],
+          "relevant_symbols": [
+            "S:lru.py::LRUCache.get_hit_ratio"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-007",
+      "expected_status": "Unverified",
+      "expected_reason": "UNV_NOT_TESTABLE",
+      "relevant_tests": [],
+      "relevant_symbols": [],
+      "conditions": [
+        {
+          "id": "REQ-007.C1",
+          "relevant_tests": [],
+          "relevant_symbols": []
+        }
+      ]
+    }
+  ],
+  "case_id": "G20",
+  "title": "catalog_cache",
+  "category": "caching_invalidation"
+}

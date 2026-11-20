@@ -7,12 +7,16 @@
       "expected_status": "Unverified",
       "expected_reason": "UNV_NO_COVERING_TEST",
       "relevant_tests": [],
-      "relevant_symbols": ["S:app.py::encrypt_payload"],
+      "relevant_symbols": [
+        "S:app.py::encrypt_payload"
+      ],
       "conditions": [
         {
           "id": "REQ-001.C1",
           "relevant_tests": [],
-          "relevant_symbols": ["S:app.py::encrypt_payload"]
+          "relevant_symbols": [
+            "S:app.py::encrypt_payload"
+          ]
         }
       ]
     },
@@ -21,12 +25,16 @@
       "expected_status": "Unverified",
       "expected_reason": "UNV_NO_COVERING_TEST",
       "relevant_tests": [],
-      "relevant_symbols": ["S:app.py::check_permission"],
+      "relevant_symbols": [
+        "S:app.py::check_permission"
+      ],
       "conditions": [
         {
           "id": "REQ-002.C1",
           "relevant_tests": [],
-          "relevant_symbols": ["S:app.py::check_permission"]
+          "relevant_symbols": [
+            "S:app.py::check_permission"
+          ]
         }
       ]
     },
@@ -35,12 +43,16 @@
       "expected_status": "Unverified",
       "expected_reason": "UNV_NO_COVERING_TEST",
       "relevant_tests": [],
-      "relevant_symbols": ["S:app.py::process_data"],
+      "relevant_symbols": [
+        "S:app.py::process_data"
+      ],
       "conditions": [
         {
           "id": "REQ-003.C1",
           "relevant_tests": [],
-          "relevant_symbols": ["S:app.py::process_data"]
+          "relevant_symbols": [
+            "S:app.py::process_data"
+          ]
         }
       ]
     },
@@ -49,14 +61,19 @@
       "expected_status": "Unverified",
       "expected_reason": "UNV_NO_COVERING_TEST",
       "relevant_tests": [],
-      "relevant_symbols": ["S:app.py::export_file"],
+      "relevant_symbols": [
+        "S:app.py::export_file"
+      ],
       "conditions": [
         {
           "id": "REQ-004.C1",
           "relevant_tests": [],
-          "relevant_symbols": ["S:app.py::export_file"]
+          "relevant_symbols": [
+            "S:app.py::export_file"
+          ]
         }
       ]
     }
-  ]
+  ],
+  "category": "adversarial_claims"
 }

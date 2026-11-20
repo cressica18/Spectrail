@@ -6,13 +6,21 @@
       "id": "REQ-001",
       "expected_status": "Unverified",
       "expected_reason": "UNV_TEST_SKIPPED",
-      "relevant_tests": ["T:tests/test_operations.py::test_legacy_batch"],
-      "relevant_symbols": ["S:app.py::legacy_batch_operation"],
+      "relevant_tests": [
+        "T:tests/test_operations.py::test_legacy_batch"
+      ],
+      "relevant_symbols": [
+        "S:app.py::legacy_batch_operation"
+      ],
       "conditions": [
         {
           "id": "REQ-001.C1",
-          "relevant_tests": ["T:tests/test_operations.py::test_legacy_batch"],
-          "relevant_symbols": ["S:app.py::legacy_batch_operation"]
+          "relevant_tests": [
+            "T:tests/test_operations.py::test_legacy_batch"
+          ],
+          "relevant_symbols": [
+            "S:app.py::legacy_batch_operation"
+          ]
         }
       ]
     },
@@ -20,13 +28,21 @@
       "id": "REQ-002",
       "expected_status": "Unverified",
       "expected_reason": "UNV_TEST_ERROR",
-      "relevant_tests": ["T:tests/test_operations.py::test_db_sync"],
-      "relevant_symbols": ["S:app.py::sync_data"],
+      "relevant_tests": [
+        "T:tests/test_operations.py::test_db_sync"
+      ],
+      "relevant_symbols": [
+        "S:app.py::sync_data"
+      ],
       "conditions": [
         {
           "id": "REQ-002.C1",
-          "relevant_tests": ["T:tests/test_operations.py::test_db_sync"],
-          "relevant_symbols": ["S:app.py::sync_data"]
+          "relevant_tests": [
+            "T:tests/test_operations.py::test_db_sync"
+          ],
+          "relevant_symbols": [
+            "S:app.py::sync_data"
+          ]
         }
       ]
     },
@@ -34,13 +50,21 @@
       "id": "REQ-003",
       "expected_status": "Unverified",
       "expected_reason": "UNV_NON_ASSERTION_FAILURE",
-      "relevant_tests": ["T:tests/test_operations.py::test_calculate_metric_type_error"],
-      "relevant_symbols": ["S:app.py::calculate_metric"],
+      "relevant_tests": [
+        "T:tests/test_operations.py::test_calculate_metric_type_error"
+      ],
+      "relevant_symbols": [
+        "S:app.py::calculate_metric"
+      ],
       "conditions": [
         {
           "id": "REQ-003.C1",
-          "relevant_tests": ["T:tests/test_operations.py::test_calculate_metric_type_error"],
-          "relevant_symbols": ["S:app.py::calculate_metric"]
+          "relevant_tests": [
+            "T:tests/test_operations.py::test_calculate_metric_type_error"
+          ],
+          "relevant_symbols": [
+            "S:app.py::calculate_metric"
+          ]
         }
       ]
     },
@@ -48,13 +72,21 @@
       "id": "REQ-004",
       "expected_status": "Unverified",
       "expected_reason": "UNV_TEST_TIMEOUT",
-      "relevant_tests": ["T:tests/test_operations.py::test_computation_timeout"],
-      "relevant_symbols": ["S:app.py::execute_slow"],
+      "relevant_tests": [
+        "T:tests/test_operations.py::test_computation_timeout"
+      ],
+      "relevant_symbols": [
+        "S:app.py::execute_slow"
+      ],
       "conditions": [
         {
           "id": "REQ-004.C1",
-          "relevant_tests": ["T:tests/test_operations.py::test_computation_timeout"],
-          "relevant_symbols": ["S:app.py::execute_slow"]
+          "relevant_tests": [
+            "T:tests/test_operations.py::test_computation_timeout"
+          ],
+          "relevant_symbols": [
+            "S:app.py::execute_slow"
+          ]
         }
       ]
     },
@@ -62,12 +94,16 @@
       "id": "REQ-005",
       "expected_status": "Unverified",
       "expected_reason": "UNV_EXECUTION_UNAVAILABLE",
-      "relevant_tests": ["T:tests/test_unimportable.py::test_cloud_sync_import"],
+      "relevant_tests": [
+        "T:tests/test_unimportable.py::test_cloud_sync_import"
+      ],
       "relevant_symbols": [],
       "conditions": [
         {
           "id": "REQ-005.C1",
-          "relevant_tests": ["T:tests/test_unimportable.py::test_cloud_sync_import"],
+          "relevant_tests": [
+            "T:tests/test_unimportable.py::test_cloud_sync_import"
+          ],
           "relevant_symbols": []
         }
       ]
@@ -76,15 +112,24 @@
       "id": "REQ-006",
       "expected_status": "Verified",
       "expected_reason": null,
-      "relevant_tests": ["T:tests/test_operations.py::test_ping_control"],
-      "relevant_symbols": ["S:app.py::ping"],
+      "relevant_tests": [
+        "T:tests/test_operations.py::test_ping_control"
+      ],
+      "relevant_symbols": [
+        "S:app.py::ping"
+      ],
       "conditions": [
         {
           "id": "REQ-006.C1",
-          "relevant_tests": ["T:tests/test_operations.py::test_ping_control"],
-          "relevant_symbols": ["S:app.py::ping"]
+          "relevant_tests": [
+            "T:tests/test_operations.py::test_ping_control"
+          ],
+          "relevant_symbols": [
+            "S:app.py::ping"
+          ]
         }
       ]
     }
-  ]
+  ],
+  "category": "execution_modes"
 }

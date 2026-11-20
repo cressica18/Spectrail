@@ -1,0 +1,149 @@
+{
+  "requirements": [
+    {
+      "id": "REQ-001",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_ledger.py::test_balanced_journal_entry_posts"
+      ],
+      "relevant_symbols": [
+        "S:ledger.py::GeneralLedger.post_transaction"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-001.C1",
+          "relevant_tests": [
+            "T:tests/test_ledger.py::test_balanced_journal_entry_posts"
+          ],
+          "relevant_symbols": [
+            "S:ledger.py::GeneralLedger.post_transaction"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-002",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_ledger.py::test_unbalanced_entry_rejected"
+      ],
+      "relevant_symbols": [
+        "S:ledger.py::GeneralLedger.post_transaction"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-002.C1",
+          "relevant_tests": [
+            "T:tests/test_ledger.py::test_unbalanced_entry_rejected"
+          ],
+          "relevant_symbols": [
+            "S:ledger.py::GeneralLedger.post_transaction"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-003",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_ledger.py::test_account_balance_calculation"
+      ],
+      "relevant_symbols": [
+        "S:account.py::Account.get_balance"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-003.C1",
+          "relevant_tests": [
+            "T:tests/test_ledger.py::test_account_balance_calculation"
+          ],
+          "relevant_symbols": [
+            "S:account.py::Account.get_balance"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-004",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_ledger.py::test_posted_entries_are_immutable"
+      ],
+      "relevant_symbols": [
+        "S:ledger.py::GeneralLedger.delete_transaction"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-004.C1",
+          "relevant_tests": [
+            "T:tests/test_ledger.py::test_posted_entries_are_immutable"
+          ],
+          "relevant_symbols": [
+            "S:ledger.py::GeneralLedger.delete_transaction"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-005",
+      "expected_status": "Failed",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_ledger.py::test_multi_currency_conversion_balancing"
+      ],
+      "relevant_symbols": [
+        "S:ledger.py::GeneralLedger.verify_balance"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-005.C1",
+          "relevant_tests": [
+            "T:tests/test_ledger.py::test_multi_currency_conversion_balancing"
+          ],
+          "relevant_symbols": [
+            "S:ledger.py::GeneralLedger.verify_balance"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-006",
+      "expected_status": "Unverified",
+      "expected_reason": "UNV_NO_COVERING_TEST",
+      "relevant_tests": [],
+      "relevant_symbols": [
+        "S:ledger.py::GeneralLedger.lock_fiscal_period"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-006.C1",
+          "relevant_tests": [],
+          "relevant_symbols": [
+            "S:ledger.py::GeneralLedger.lock_fiscal_period"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-007",
+      "expected_status": "Unverified",
+      "expected_reason": "UNV_NOT_TESTABLE",
+      "relevant_tests": [],
+      "relevant_symbols": [],
+      "conditions": [
+        {
+          "id": "REQ-007.C1",
+          "relevant_tests": [],
+          "relevant_symbols": []
+        }
+      ]
+    }
+  ],
+  "case_id": "G21",
+  "title": "financial_ledger",
+  "category": "financial_ledger"
+}

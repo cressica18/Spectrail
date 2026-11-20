@@ -1,0 +1,149 @@
+{
+  "requirements": [
+    {
+      "id": "REQ-001",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_cart.py::test_cart_subtotal_multiple_items"
+      ],
+      "relevant_symbols": [
+        "S:pricing.py::calculate_cart_summary"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-001.C1",
+          "relevant_tests": [
+            "T:tests/test_cart.py::test_cart_subtotal_multiple_items"
+          ],
+          "relevant_symbols": [
+            "S:pricing.py::calculate_cart_summary"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-002",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_cart.py::test_tiered_discount_ten_percent"
+      ],
+      "relevant_symbols": [
+        "S:pricing.py::calculate_tiered_discount"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-002.C1",
+          "relevant_tests": [
+            "T:tests/test_cart.py::test_tiered_discount_ten_percent"
+          ],
+          "relevant_symbols": [
+            "S:pricing.py::calculate_tiered_discount"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-003",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_cart.py::test_coupon_and_tier_discount_stacking"
+      ],
+      "relevant_symbols": [
+        "S:pricing.py::calculate_cart_summary"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-003.C1",
+          "relevant_tests": [
+            "T:tests/test_cart.py::test_coupon_and_tier_discount_stacking"
+          ],
+          "relevant_symbols": [
+            "S:pricing.py::calculate_cart_summary"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-004",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_cart.py::test_empty_cart_summary"
+      ],
+      "relevant_symbols": [
+        "S:pricing.py::calculate_cart_summary"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-004.C1",
+          "relevant_tests": [
+            "T:tests/test_cart.py::test_empty_cart_summary"
+          ],
+          "relevant_symbols": [
+            "S:pricing.py::calculate_cart_summary"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-005",
+      "expected_status": "Failed",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_cart.py::test_luxury_tax_surcharge"
+      ],
+      "relevant_symbols": [
+        "S:tax.py::calculate_sales_tax"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-005.C1",
+          "relevant_tests": [
+            "T:tests/test_cart.py::test_luxury_tax_surcharge"
+          ],
+          "relevant_symbols": [
+            "S:tax.py::calculate_sales_tax"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-006",
+      "expected_status": "Unverified",
+      "expected_reason": "UNV_NO_COVERING_TEST",
+      "relevant_tests": [],
+      "relevant_symbols": [
+        "S:pricing.py::apply_promo_coupon"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-006.C1",
+          "relevant_tests": [],
+          "relevant_symbols": [
+            "S:pricing.py::apply_promo_coupon"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-007",
+      "expected_status": "Unverified",
+      "expected_reason": "UNV_NOT_TESTABLE",
+      "relevant_tests": [],
+      "relevant_symbols": [],
+      "conditions": [
+        {
+          "id": "REQ-007.C1",
+          "relevant_tests": [],
+          "relevant_symbols": []
+        }
+      ]
+    }
+  ],
+  "case_id": "G09",
+  "title": "cart_discounts",
+  "category": "compound_and_nested"
+}

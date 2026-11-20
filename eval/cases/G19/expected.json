@@ -1,0 +1,149 @@
+{
+  "requirements": [
+    {
+      "id": "REQ-001",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_pipeline.py::test_missing_required_fields_rejected"
+      ],
+      "relevant_symbols": [
+        "S:schema.py::validate_record"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-001.C1",
+          "relevant_tests": [
+            "T:tests/test_pipeline.py::test_missing_required_fields_rejected"
+          ],
+          "relevant_symbols": [
+            "S:schema.py::validate_record"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-002",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_pipeline.py::test_iso8601_timestamp_parsed_to_utc"
+      ],
+      "relevant_symbols": [
+        "S:cleaner.py::parse_timestamp"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-002.C1",
+          "relevant_tests": [
+            "T:tests/test_pipeline.py::test_iso8601_timestamp_parsed_to_utc"
+          ],
+          "relevant_symbols": [
+            "S:cleaner.py::parse_timestamp"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-003",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_pipeline.py::test_currency_normalized_to_cents"
+      ],
+      "relevant_symbols": [
+        "S:cleaner.py::normalize_currency"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-003.C1",
+          "relevant_tests": [
+            "T:tests/test_pipeline.py::test_currency_normalized_to_cents"
+          ],
+          "relevant_symbols": [
+            "S:cleaner.py::normalize_currency"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-004",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_pipeline.py::test_invalid_records_quarantined"
+      ],
+      "relevant_symbols": [
+        "S:pipeline.py::process_batch"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-004.C1",
+          "relevant_tests": [
+            "T:tests/test_pipeline.py::test_invalid_records_quarantined"
+          ],
+          "relevant_symbols": [
+            "S:pipeline.py::process_batch"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-005",
+      "expected_status": "Failed",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_pipeline.py::test_negative_quantity_quarantined"
+      ],
+      "relevant_symbols": [
+        "S:pipeline.py::process_batch"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-005.C1",
+          "relevant_tests": [
+            "T:tests/test_pipeline.py::test_negative_quantity_quarantined"
+          ],
+          "relevant_symbols": [
+            "S:pipeline.py::process_batch"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-006",
+      "expected_status": "Unverified",
+      "expected_reason": "UNV_NO_COVERING_TEST",
+      "relevant_tests": [],
+      "relevant_symbols": [
+        "S:schema.py::detect_header_drift"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-006.C1",
+          "relevant_tests": [],
+          "relevant_symbols": [
+            "S:schema.py::detect_header_drift"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-007",
+      "expected_status": "Unverified",
+      "expected_reason": "UNV_NOT_TESTABLE",
+      "relevant_tests": [],
+      "relevant_symbols": [],
+      "conditions": [
+        {
+          "id": "REQ-007.C1",
+          "relevant_tests": [],
+          "relevant_symbols": []
+        }
+      ]
+    }
+  ],
+  "case_id": "G19",
+  "title": "data_pipeline",
+  "category": "data_validation"
+}

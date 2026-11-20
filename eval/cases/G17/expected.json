@@ -1,0 +1,149 @@
+{
+  "requirements": [
+    {
+      "id": "REQ-001",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_subscription.py::test_upgrade_prorated_billing"
+      ],
+      "relevant_symbols": [
+        "S:billing.py::calculate_prorated_upgrade"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-001.C1",
+          "relevant_tests": [
+            "T:tests/test_subscription.py::test_upgrade_prorated_billing"
+          ],
+          "relevant_symbols": [
+            "S:billing.py::calculate_prorated_upgrade"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-002",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_subscription.py::test_cancel_subscription_sets_status"
+      ],
+      "relevant_symbols": [
+        "S:lifecycle.py::cancel_subscription"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-002.C1",
+          "relevant_tests": [
+            "T:tests/test_subscription.py::test_cancel_subscription_sets_status"
+          ],
+          "relevant_symbols": [
+            "S:lifecycle.py::cancel_subscription"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-003",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_subscription.py::test_reactivate_within_grace_period"
+      ],
+      "relevant_symbols": [
+        "S:lifecycle.py::reactivate_subscription"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-003.C1",
+          "relevant_tests": [
+            "T:tests/test_subscription.py::test_reactivate_within_grace_period"
+          ],
+          "relevant_symbols": [
+            "S:lifecycle.py::reactivate_subscription"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-004",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_subscription.py::test_downgrade_revokes_features"
+      ],
+      "relevant_symbols": [
+        "S:plan.py::get_plan_features"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-004.C1",
+          "relevant_tests": [
+            "T:tests/test_subscription.py::test_downgrade_revokes_features"
+          ],
+          "relevant_symbols": [
+            "S:plan.py::get_plan_features"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-005",
+      "expected_status": "Failed",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_subscription.py::test_cancellation_refund_proration"
+      ],
+      "relevant_symbols": [
+        "S:billing.py::calculate_refund_credit"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-005.C1",
+          "relevant_tests": [
+            "T:tests/test_subscription.py::test_cancellation_refund_proration"
+          ],
+          "relevant_symbols": [
+            "S:billing.py::calculate_refund_credit"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-006",
+      "expected_status": "Unverified",
+      "expected_reason": "UNV_NO_COVERING_TEST",
+      "relevant_tests": [],
+      "relevant_symbols": [
+        "S:billing.py::schedule_dunning_retry"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-006.C1",
+          "relevant_tests": [],
+          "relevant_symbols": [
+            "S:billing.py::schedule_dunning_retry"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-007",
+      "expected_status": "Unverified",
+      "expected_reason": "UNV_NOT_TESTABLE",
+      "relevant_tests": [],
+      "relevant_symbols": [],
+      "conditions": [
+        {
+          "id": "REQ-007.C1",
+          "relevant_tests": [],
+          "relevant_symbols": []
+        }
+      ]
+    }
+  ],
+  "case_id": "G17",
+  "title": "subscription_policy",
+  "category": "contradictory_requirements"
+}

@@ -1,0 +1,149 @@
+{
+  "requirements": [
+    {
+      "id": "REQ-001",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_backup.py::test_create_tar_archive"
+      ],
+      "relevant_symbols": [
+        "S:archive.py::create_tar_archive"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-001.C1",
+          "relevant_tests": [
+            "T:tests/test_backup.py::test_create_tar_archive"
+          ],
+          "relevant_symbols": [
+            "S:archive.py::create_tar_archive"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-002",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_backup.py::test_compute_archive_checksum"
+      ],
+      "relevant_symbols": [
+        "S:archive.py::compute_checksum"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-002.C1",
+          "relevant_tests": [
+            "T:tests/test_backup.py::test_compute_archive_checksum"
+          ],
+          "relevant_symbols": [
+            "S:archive.py::compute_checksum"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-003",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_backup.py::test_prune_old_archives"
+      ],
+      "relevant_symbols": [
+        "S:sync.py::prune_old_archives"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-003.C1",
+          "relevant_tests": [
+            "T:tests/test_backup.py::test_prune_old_archives"
+          ],
+          "relevant_symbols": [
+            "S:sync.py::prune_old_archives"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-004",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_backup.py::test_s3_metadata_verification"
+      ],
+      "relevant_symbols": [
+        "S:storage.py::get_s3_metadata"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-004.C1",
+          "relevant_tests": [
+            "T:tests/test_backup.py::test_s3_metadata_verification"
+          ],
+          "relevant_symbols": [
+            "S:storage.py::get_s3_metadata"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-005",
+      "expected_status": "Failed",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_backup.py::test_corrupted_checksum_aborts_sync"
+      ],
+      "relevant_symbols": [
+        "S:sync.py::sync_backup_job"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-005.C1",
+          "relevant_tests": [
+            "T:tests/test_backup.py::test_corrupted_checksum_aborts_sync"
+          ],
+          "relevant_symbols": [
+            "S:sync.py::sync_backup_job"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-006",
+      "expected_status": "Unverified",
+      "expected_reason": "UNV_NO_COVERING_TEST",
+      "relevant_tests": [],
+      "relevant_symbols": [
+        "S:storage.py::replicate_cross_region"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-006.C1",
+          "relevant_tests": [],
+          "relevant_symbols": [
+            "S:storage.py::replicate_cross_region"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-007",
+      "expected_status": "Unverified",
+      "expected_reason": "UNV_NOT_TESTABLE",
+      "relevant_tests": [],
+      "relevant_symbols": [],
+      "conditions": [
+        {
+          "id": "REQ-007.C1",
+          "relevant_tests": [],
+          "relevant_symbols": []
+        }
+      ]
+    }
+  ],
+  "case_id": "G16",
+  "title": "cloud_backup",
+  "category": "external_dependencies"
+}

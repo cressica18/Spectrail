@@ -277,11 +277,41 @@ def generate_comprehensive_report(current: dict[str, Any], baseline: dict[str, A
     # Case-by-Case Performance
     lines.append("## Case-by-Case Performance")
     lines.append("")
-    lines.append("| Case | Title | Accuracy | False-V | False-F | Link F1 | Retrieval MRR |")
-    lines.append("|------|-------|----------|---------|---------|---------|---------------|")
+    lines.append("| Case | Title | Category | Accuracy | False-V | False-F | Link F1 | Retrieval MRR |")
+    lines.append("|------|-------|----------|----------|---------|---------|---------|---------------|")
     for case in current.get("case_summaries", []):
-        lines.append(f"| {case.get('case_id')} | {case.get('title')} | {case.get('accuracy',0)*100:.1f}% | {case.get('false_verified',0)} | {case.get('false_failed',0)} | {case.get('linking_f1',0):.4f} | {case.get('retrieval_mrr',0):.4f} |")
+        lines.append(
+            f"| {case.get('case_id')} | {case.get('title')} | {case.get('category', '—')} | "
+            f"{case.get('accuracy',0)*100:.1f}% | {case.get('false_verified',0)} | {case.get('false_failed',0)} | "
+            f"{case.get('linking_f1',0):.4f} | {case.get('retrieval_mrr',0):.4f} |"
+        )
     lines.append(f"")
+
+    # Category-Wise Summary
+    case_summaries = current.get("case_summaries", [])
+    category_groups: dict[str, list] = {}
+    for case in case_summaries:
+        cat = case.get("category", "uncategorized")
+        category_groups.setdefault(cat, []).append(case)
+
+    if len(category_groups) > 1:
+        lines.append("## Category-Wise Summary")
+        lines.append("")
+        lines.append("| Category | Cases | Avg Accuracy | False-V | False-F | Avg Link F1 | Avg MRR |")
+        lines.append("|----------|-------|-------------|---------|---------|-------------|---------|")
+        for cat in sorted(category_groups):
+            group = category_groups[cat]
+            n = len(group)
+            avg_acc = sum(c.get("accuracy", 0) for c in group) / n
+            total_fv = sum(c.get("false_verified", 0) for c in group)
+            total_ff = sum(c.get("false_failed", 0) for c in group)
+            avg_f1 = sum(c.get("linking_f1", 0) for c in group) / n
+            avg_mrr = sum(c.get("retrieval_mrr", 0) for c in group) / n
+            lines.append(
+                f"| {cat} | {n} | {avg_acc*100:.1f}% | {total_fv} | {total_ff} | "
+                f"{avg_f1:.4f} | {avg_mrr:.4f} |"
+            )
+        lines.append(f"")
     
     # Error Analysis
     analysis = analyze_failures(current)

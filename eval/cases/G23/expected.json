@@ -1,0 +1,149 @@
+{
+  "requirements": [
+    {
+      "id": "REQ-001",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_queue.py::test_priority_task_ordering"
+      ],
+      "relevant_symbols": [
+        "S:queue_mgr.py::TaskQueue.pop_task"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-001.C1",
+          "relevant_tests": [
+            "T:tests/test_queue.py::test_priority_task_ordering"
+          ],
+          "relevant_symbols": [
+            "S:queue_mgr.py::TaskQueue.pop_task"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-002",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_queue.py::test_exponential_backoff_attempt_three"
+      ],
+      "relevant_symbols": [
+        "S:backoff.py::calculate_exponential_backoff"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-002.C1",
+          "relevant_tests": [
+            "T:tests/test_queue.py::test_exponential_backoff_attempt_three"
+          ],
+          "relevant_symbols": [
+            "S:backoff.py::calculate_exponential_backoff"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-003",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_queue.py::test_max_retries_moves_to_dlq"
+      ],
+      "relevant_symbols": [
+        "S:queue_mgr.py::TaskQueue.handle_failure"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-003.C1",
+          "relevant_tests": [
+            "T:tests/test_queue.py::test_max_retries_moves_to_dlq"
+          ],
+          "relevant_symbols": [
+            "S:queue_mgr.py::TaskQueue.handle_failure"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-004",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_queue.py::test_successful_task_completed"
+      ],
+      "relevant_symbols": [
+        "S:queue_mgr.py::TaskQueue.complete_task"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-004.C1",
+          "relevant_tests": [
+            "T:tests/test_queue.py::test_successful_task_completed"
+          ],
+          "relevant_symbols": [
+            "S:queue_mgr.py::TaskQueue.complete_task"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-005",
+      "expected_status": "Failed",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_queue.py::test_randomized_jitter_in_backoff"
+      ],
+      "relevant_symbols": [
+        "S:backoff.py::calculate_exponential_backoff"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-005.C1",
+          "relevant_tests": [
+            "T:tests/test_queue.py::test_randomized_jitter_in_backoff"
+          ],
+          "relevant_symbols": [
+            "S:backoff.py::calculate_exponential_backoff"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-006",
+      "expected_status": "Unverified",
+      "expected_reason": "UNV_NO_COVERING_TEST",
+      "relevant_tests": [],
+      "relevant_symbols": [
+        "S:queue_mgr.py::TaskQueue.limit_concurrency"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-006.C1",
+          "relevant_tests": [],
+          "relevant_symbols": [
+            "S:queue_mgr.py::TaskQueue.limit_concurrency"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-007",
+      "expected_status": "Unverified",
+      "expected_reason": "UNV_NOT_TESTABLE",
+      "relevant_tests": [],
+      "relevant_symbols": [],
+      "conditions": [
+        {
+          "id": "REQ-007.C1",
+          "relevant_tests": [],
+          "relevant_symbols": []
+        }
+      ]
+    }
+  ],
+  "case_id": "G23",
+  "title": "task_queue",
+  "category": "task_queue_retry"
+}

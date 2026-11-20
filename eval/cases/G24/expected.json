@@ -1,0 +1,149 @@
+{
+  "requirements": [
+    {
+      "id": "REQ-001",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_limiter.py::test_requests_within_limit_allowed"
+      ],
+      "relevant_symbols": [
+        "S:middleware.py::rate_limit_request"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-001.C1",
+          "relevant_tests": [
+            "T:tests/test_limiter.py::test_requests_within_limit_allowed"
+          ],
+          "relevant_symbols": [
+            "S:middleware.py::rate_limit_request"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-002",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_limiter.py::test_exceeding_limit_returns_429"
+      ],
+      "relevant_symbols": [
+        "S:middleware.py::rate_limit_request"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-002.C1",
+          "relevant_tests": [
+            "T:tests/test_limiter.py::test_exceeding_limit_returns_429"
+          ],
+          "relevant_symbols": [
+            "S:middleware.py::rate_limit_request"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-003",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_limiter.py::test_rate_limit_headers_present"
+      ],
+      "relevant_symbols": [
+        "S:headers.py::build_rate_limit_headers"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-003.C1",
+          "relevant_tests": [
+            "T:tests/test_limiter.py::test_rate_limit_headers_present"
+          ],
+          "relevant_symbols": [
+            "S:headers.py::build_rate_limit_headers"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-004",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_limiter.py::test_token_bucket_refills_tokens"
+      ],
+      "relevant_symbols": [
+        "S:bucket.py::TokenBucket.refill"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-004.C1",
+          "relevant_tests": [
+            "T:tests/test_limiter.py::test_token_bucket_refills_tokens"
+          ],
+          "relevant_symbols": [
+            "S:bucket.py::TokenBucket.refill"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-005",
+      "expected_status": "Failed",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_limiter.py::test_whitelist_ip_bypasses_limit"
+      ],
+      "relevant_symbols": [
+        "S:middleware.py::rate_limit_request"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-005.C1",
+          "relevant_tests": [
+            "T:tests/test_limiter.py::test_whitelist_ip_bypasses_limit"
+          ],
+          "relevant_symbols": [
+            "S:middleware.py::rate_limit_request"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-006",
+      "expected_status": "Unverified",
+      "expected_reason": "UNV_NO_COVERING_TEST",
+      "relevant_tests": [],
+      "relevant_symbols": [
+        "S:window.py::SlidingWindow.set_tier_quota"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-006.C1",
+          "relevant_tests": [],
+          "relevant_symbols": [
+            "S:window.py::SlidingWindow.set_tier_quota"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-007",
+      "expected_status": "Unverified",
+      "expected_reason": "UNV_NOT_TESTABLE",
+      "relevant_tests": [],
+      "relevant_symbols": [],
+      "conditions": [
+        {
+          "id": "REQ-007.C1",
+          "relevant_tests": [],
+          "relevant_symbols": []
+        }
+      ]
+    }
+  ],
+  "case_id": "G24",
+  "title": "rate_limiter",
+  "category": "rate_limiting"
+}

@@ -1,0 +1,149 @@
+{
+  "requirements": [
+    {
+      "id": "REQ-001",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_auth.py::test_valid_token_authentication"
+      ],
+      "relevant_symbols": [
+        "S:middleware.py::authenticate_request"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-001.C1",
+          "relevant_tests": [
+            "T:tests/test_auth.py::test_valid_token_authentication"
+          ],
+          "relevant_symbols": [
+            "S:middleware.py::authenticate_request"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-002",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_auth.py::test_expired_token_rejected"
+      ],
+      "relevant_symbols": [
+        "S:tokens.py::verify_token"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-002.C1",
+          "relevant_tests": [
+            "T:tests/test_auth.py::test_expired_token_rejected"
+          ],
+          "relevant_symbols": [
+            "S:tokens.py::verify_token"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-003",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_auth.py::test_admin_permission_granted"
+      ],
+      "relevant_symbols": [
+        "S:roles.py::resolve_permissions"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-003.C1",
+          "relevant_tests": [
+            "T:tests/test_auth.py::test_admin_permission_granted"
+          ],
+          "relevant_symbols": [
+            "S:roles.py::resolve_permissions"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-004",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_auth.py::test_missing_header_rejection"
+      ],
+      "relevant_symbols": [
+        "S:middleware.py::authenticate_request"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-004.C1",
+          "relevant_tests": [
+            "T:tests/test_auth.py::test_missing_header_rejection"
+          ],
+          "relevant_symbols": [
+            "S:middleware.py::authenticate_request"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-005",
+      "expected_status": "Failed",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_auth.py::test_viewer_write_forbidden"
+      ],
+      "relevant_symbols": [
+        "S:roles.py::authorize_action"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-005.C1",
+          "relevant_tests": [
+            "T:tests/test_auth.py::test_viewer_write_forbidden"
+          ],
+          "relevant_symbols": [
+            "S:roles.py::authorize_action"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-006",
+      "expected_status": "Unverified",
+      "expected_reason": "UNV_NO_COVERING_TEST",
+      "relevant_tests": [],
+      "relevant_symbols": [
+        "S:tokens.py::record_failed_attempt"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-006.C1",
+          "relevant_tests": [],
+          "relevant_symbols": [
+            "S:tokens.py::record_failed_attempt"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-007",
+      "expected_status": "Unverified",
+      "expected_reason": "UNV_NOT_TESTABLE",
+      "relevant_tests": [],
+      "relevant_symbols": [],
+      "conditions": [
+        {
+          "id": "REQ-007.C1",
+          "relevant_tests": [],
+          "relevant_symbols": []
+        }
+      ]
+    }
+  ],
+  "case_id": "G10",
+  "title": "auth_middleware",
+  "category": "indirect_relationships"
+}

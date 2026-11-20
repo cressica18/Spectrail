@@ -1,0 +1,149 @@
+{
+  "requirements": [
+    {
+      "id": "REQ-001",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_oauth.py::test_issue_token_pair_success"
+      ],
+      "relevant_symbols": [
+        "S:service.py::OAuthService.issue_tokens"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-001.C1",
+          "relevant_tests": [
+            "T:tests/test_oauth.py::test_issue_token_pair_success"
+          ],
+          "relevant_symbols": [
+            "S:service.py::OAuthService.issue_tokens"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-002",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_oauth.py::test_refresh_token_rotation"
+      ],
+      "relevant_symbols": [
+        "S:service.py::OAuthService.refresh_tokens"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-002.C1",
+          "relevant_tests": [
+            "T:tests/test_oauth.py::test_refresh_token_rotation"
+          ],
+          "relevant_symbols": [
+            "S:service.py::OAuthService.refresh_tokens"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-003",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_oauth.py::test_revoked_token_in_store"
+      ],
+      "relevant_symbols": [
+        "S:store.py::TokenStore.is_revoked"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-003.C1",
+          "relevant_tests": [
+            "T:tests/test_oauth.py::test_revoked_token_in_store"
+          ],
+          "relevant_symbols": [
+            "S:store.py::TokenStore.is_revoked"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-004",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_oauth.py::test_expired_refresh_token_fails"
+      ],
+      "relevant_symbols": [
+        "S:service.py::OAuthService.refresh_tokens"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-004.C1",
+          "relevant_tests": [
+            "T:tests/test_oauth.py::test_expired_refresh_token_fails"
+          ],
+          "relevant_symbols": [
+            "S:service.py::OAuthService.refresh_tokens"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-005",
+      "expected_status": "Failed",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_oauth.py::test_reused_refresh_token_revokes_sibling_token"
+      ],
+      "relevant_symbols": [
+        "S:service.py::OAuthService.refresh_tokens"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-005.C1",
+          "relevant_tests": [
+            "T:tests/test_oauth.py::test_reused_refresh_token_revokes_sibling_token"
+          ],
+          "relevant_symbols": [
+            "S:service.py::OAuthService.refresh_tokens"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-006",
+      "expected_status": "Unverified",
+      "expected_reason": "UNV_NO_COVERING_TEST",
+      "relevant_tests": [],
+      "relevant_symbols": [
+        "S:store.py::TokenStore.bind_device_fingerprint"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-006.C1",
+          "relevant_tests": [],
+          "relevant_symbols": [
+            "S:store.py::TokenStore.bind_device_fingerprint"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-007",
+      "expected_status": "Unverified",
+      "expected_reason": "UNV_NOT_TESTABLE",
+      "relevant_tests": [],
+      "relevant_symbols": [],
+      "conditions": [
+        {
+          "id": "REQ-007.C1",
+          "relevant_tests": [],
+          "relevant_symbols": []
+        }
+      ]
+    }
+  ],
+  "case_id": "G22",
+  "title": "oauth_tokens",
+  "category": "session_revocation"
+}

@@ -1,0 +1,133 @@
+{
+  "requirements": [
+    {
+      "id": "REQ-001",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_messaging.py::test_create_channel_success"
+      ],
+      "relevant_symbols": [
+        "S:channel.py::ChannelManager.create_channel"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-001.C1",
+          "relevant_tests": [
+            "T:tests/test_messaging.py::test_create_channel_success"
+          ],
+          "relevant_symbols": [
+            "S:channel.py::ChannelManager.create_channel"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-002",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_messaging.py::test_profanity_filter_censors_words"
+      ],
+      "relevant_symbols": [
+        "S:messages.py::filter_profanity"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-002.C1",
+          "relevant_tests": [
+            "T:tests/test_messaging.py::test_profanity_filter_censors_words"
+          ],
+          "relevant_symbols": [
+            "S:messages.py::filter_profanity"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-003",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_messaging.py::test_user_presence_online"
+      ],
+      "relevant_symbols": [
+        "S:presence.py::PresenceTracker.update_presence"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-003.C1",
+          "relevant_tests": [
+            "T:tests/test_messaging.py::test_user_presence_online"
+          ],
+          "relevant_symbols": [
+            "S:presence.py::PresenceTracker.update_presence"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-004",
+      "expected_status": "Unverified",
+      "expected_reason": "UNV_NOT_TESTABLE",
+      "relevant_tests": [],
+      "relevant_symbols": [],
+      "conditions": [
+        {
+          "id": "REQ-004.C1",
+          "relevant_tests": [],
+          "relevant_symbols": []
+        }
+      ]
+    },
+    {
+      "id": "REQ-005",
+      "expected_status": "Unverified",
+      "expected_reason": "UNV_NOT_TESTABLE",
+      "relevant_tests": [],
+      "relevant_symbols": [],
+      "conditions": [
+        {
+          "id": "REQ-005.C1",
+          "relevant_tests": [],
+          "relevant_symbols": []
+        }
+      ]
+    },
+    {
+      "id": "REQ-006",
+      "expected_status": "Unverified",
+      "expected_reason": "UNV_NOT_TESTABLE",
+      "relevant_tests": [],
+      "relevant_symbols": [],
+      "conditions": [
+        {
+          "id": "REQ-006.C1",
+          "relevant_tests": [],
+          "relevant_symbols": []
+        }
+      ]
+    },
+    {
+      "id": "REQ-007",
+      "expected_status": "Unverified",
+      "expected_reason": "UNV_NO_COVERING_TEST",
+      "relevant_tests": [],
+      "relevant_symbols": [
+        "S:channel.py::ChannelManager.archive_channel"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-007.C1",
+          "relevant_tests": [],
+          "relevant_symbols": [
+            "S:channel.py::ChannelManager.archive_channel"
+          ]
+        }
+      ]
+    }
+  ],
+  "case_id": "G12",
+  "title": "realtime_messaging",
+  "category": "ambiguous_vague"
+}

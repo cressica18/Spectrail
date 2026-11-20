@@ -6,18 +6,30 @@
       "id": "REQ-001",
       "expected_status": "Verified",
       "expected_reason": null,
-      "relevant_tests": ["T:tests/test_orders.py::test_create_order_success"],
-      "relevant_symbols": ["S:app.py::create_order"],
+      "relevant_tests": [
+        "T:tests/test_orders.py::test_create_order_success"
+      ],
+      "relevant_symbols": [
+        "S:app.py::create_order"
+      ],
       "conditions": [
         {
           "id": "REQ-001.C1",
-          "relevant_tests": ["T:tests/test_orders.py::test_create_order_success"],
-          "relevant_symbols": ["S:app.py::create_order"]
+          "relevant_tests": [
+            "T:tests/test_orders.py::test_create_order_success"
+          ],
+          "relevant_symbols": [
+            "S:app.py::create_order"
+          ]
         },
         {
           "id": "REQ-001.C2",
-          "relevant_tests": ["T:tests/test_orders.py::test_create_order_success"],
-          "relevant_symbols": ["S:app.py::create_order"]
+          "relevant_tests": [
+            "T:tests/test_orders.py::test_create_order_success"
+          ],
+          "relevant_symbols": [
+            "S:app.py::create_order"
+          ]
         }
       ]
     },
@@ -25,13 +37,21 @@
       "id": "REQ-002",
       "expected_status": "Failed",
       "expected_reason": null,
-      "relevant_tests": ["T:tests/test_orders.py::test_ship_unpaid_order_fails"],
-      "relevant_symbols": ["S:app.py::ship_order"],
+      "relevant_tests": [
+        "T:tests/test_orders.py::test_ship_unpaid_order_fails"
+      ],
+      "relevant_symbols": [
+        "S:app.py::ship_order"
+      ],
       "conditions": [
         {
           "id": "REQ-002.C1",
-          "relevant_tests": ["T:tests/test_orders.py::test_ship_unpaid_order_fails"],
-          "relevant_symbols": ["S:app.py::ship_order"]
+          "relevant_tests": [
+            "T:tests/test_orders.py::test_ship_unpaid_order_fails"
+          ],
+          "relevant_symbols": [
+            "S:app.py::ship_order"
+          ]
         }
       ]
     },
@@ -39,13 +59,21 @@
       "id": "REQ-003",
       "expected_status": "Verified",
       "expected_reason": null,
-      "relevant_tests": ["T:tests/test_orders.py::test_reject_invalid_quantity"],
-      "relevant_symbols": ["S:app.py::create_order"],
+      "relevant_tests": [
+        "T:tests/test_orders.py::test_reject_invalid_quantity"
+      ],
+      "relevant_symbols": [
+        "S:app.py::create_order"
+      ],
       "conditions": [
         {
           "id": "REQ-003.C1",
-          "relevant_tests": ["T:tests/test_orders.py::test_reject_invalid_quantity"],
-          "relevant_symbols": ["S:app.py::create_order"]
+          "relevant_tests": [
+            "T:tests/test_orders.py::test_reject_invalid_quantity"
+          ],
+          "relevant_symbols": [
+            "S:app.py::create_order"
+          ]
         }
       ]
     },
@@ -53,13 +81,21 @@
       "id": "REQ-004",
       "expected_status": "Verified",
       "expected_reason": null,
-      "relevant_tests": ["T:tests/test_orders.py::test_get_missing_order_returns_404"],
-      "relevant_symbols": ["S:app.py::get_order"],
+      "relevant_tests": [
+        "T:tests/test_orders.py::test_get_missing_order_returns_404"
+      ],
+      "relevant_symbols": [
+        "S:app.py::get_order"
+      ],
       "conditions": [
         {
           "id": "REQ-004.C1",
-          "relevant_tests": ["T:tests/test_orders.py::test_get_missing_order_returns_404"],
-          "relevant_symbols": ["S:app.py::get_order"]
+          "relevant_tests": [
+            "T:tests/test_orders.py::test_get_missing_order_returns_404"
+          ],
+          "relevant_symbols": [
+            "S:app.py::get_order"
+          ]
         }
       ]
     },
@@ -68,12 +104,16 @@
       "expected_status": "Unverified",
       "expected_reason": "UNV_NO_COVERING_TEST",
       "relevant_tests": [],
-      "relevant_symbols": ["S:app.py::ship_order"],
+      "relevant_symbols": [
+        "S:app.py::ship_order"
+      ],
       "conditions": [
         {
           "id": "REQ-005.C1",
           "relevant_tests": [],
-          "relevant_symbols": ["S:app.py::ship_order"]
+          "relevant_symbols": [
+            "S:app.py::ship_order"
+          ]
         }
       ]
     },
@@ -91,5 +131,6 @@
         }
       ]
     }
-  ]
+  ],
+  "category": "api_integration"
 }

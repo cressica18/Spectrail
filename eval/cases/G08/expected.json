@@ -7,12 +7,16 @@
       "expected_status": "Unverified",
       "expected_reason": "UNV_NO_COVERING_TEST",
       "relevant_tests": [],
-      "relevant_symbols": ["S:app.py::apply_discount"],
+      "relevant_symbols": [
+        "S:app.py::apply_discount"
+      ],
       "conditions": [
         {
           "id": "REQ-001.C1",
           "relevant_tests": [],
-          "relevant_symbols": ["S:app.py::apply_discount"]
+          "relevant_symbols": [
+            "S:app.py::apply_discount"
+          ]
         }
       ]
     },
@@ -21,12 +25,16 @@
       "expected_status": "Unverified",
       "expected_reason": "UNV_NO_COVERING_TEST",
       "relevant_tests": [],
-      "relevant_symbols": ["S:app.py::generate_invoice"],
+      "relevant_symbols": [
+        "S:app.py::generate_invoice"
+      ],
       "conditions": [
         {
           "id": "REQ-002.C1",
           "relevant_tests": [],
-          "relevant_symbols": ["S:app.py::generate_invoice"]
+          "relevant_symbols": [
+            "S:app.py::generate_invoice"
+          ]
         }
       ]
     },
@@ -35,14 +43,19 @@
       "expected_status": "Unverified",
       "expected_reason": "UNV_NO_COVERING_TEST",
       "relevant_tests": [],
-      "relevant_symbols": ["S:app.py::process_callback"],
+      "relevant_symbols": [
+        "S:app.py::process_callback"
+      ],
       "conditions": [
         {
           "id": "REQ-003.C1",
           "relevant_tests": [],
-          "relevant_symbols": ["S:app.py::process_callback"]
+          "relevant_symbols": [
+            "S:app.py::process_callback"
+          ]
         }
       ]
     }
-  ]
+  ],
+  "category": "missing_tests"
 }

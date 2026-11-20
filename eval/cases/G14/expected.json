@@ -1,0 +1,149 @@
+{
+  "requirements": [
+    {
+      "id": "REQ-001",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_password.py::test_password_minimum_length_enforced"
+      ],
+      "relevant_symbols": [
+        "S:policy.py::validate_password_complexity"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-001.C1",
+          "relevant_tests": [
+            "T:tests/test_password.py::test_password_minimum_length_enforced"
+          ],
+          "relevant_symbols": [
+            "S:policy.py::validate_password_complexity"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-002",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_password.py::test_password_character_sets_required"
+      ],
+      "relevant_symbols": [
+        "S:policy.py::validate_password_complexity"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-002.C1",
+          "relevant_tests": [
+            "T:tests/test_password.py::test_password_character_sets_required"
+          ],
+          "relevant_symbols": [
+            "S:policy.py::validate_password_complexity"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-003",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_password.py::test_common_passwords_rejected"
+      ],
+      "relevant_symbols": [
+        "S:policy.py::check_pwned_passwords"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-003.C1",
+          "relevant_tests": [
+            "T:tests/test_password.py::test_common_passwords_rejected"
+          ],
+          "relevant_symbols": [
+            "S:policy.py::check_pwned_passwords"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-004",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_password.py::test_hash_and_verify_password"
+      ],
+      "relevant_symbols": [
+        "S:hasher.py::hash_password"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-004.C1",
+          "relevant_tests": [
+            "T:tests/test_password.py::test_hash_and_verify_password"
+          ],
+          "relevant_symbols": [
+            "S:hasher.py::hash_password"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-005",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_password.py::test_max_login_attempts_locks_account"
+      ],
+      "relevant_symbols": [
+        "S:rate_limit.py::record_attempt"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-005.C1",
+          "relevant_tests": [
+            "T:tests/test_password.py::test_max_login_attempts_locks_account"
+          ],
+          "relevant_symbols": [
+            "S:rate_limit.py::record_attempt"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-006",
+      "expected_status": "Unverified",
+      "expected_reason": "UNV_NO_COVERING_TEST",
+      "relevant_tests": [],
+      "relevant_symbols": [
+        "S:policy.py::send_breach_alert"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-006.C1",
+          "relevant_tests": [],
+          "relevant_symbols": [
+            "S:policy.py::send_breach_alert"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-007",
+      "expected_status": "Unverified",
+      "expected_reason": "UNV_NOT_TESTABLE",
+      "relevant_tests": [],
+      "relevant_symbols": [],
+      "conditions": [
+        {
+          "id": "REQ-007.C1",
+          "relevant_tests": [],
+          "relevant_symbols": []
+        }
+      ]
+    }
+  ],
+  "case_id": "G14",
+  "title": "password_policy",
+  "category": "security_nonfunctional"
+}

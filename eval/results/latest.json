@@ -1,8 +1,8 @@
 {
-  "timestamp": "20261117_145218",
+  "timestamp": "20261120_213353",
   "mode": "mock",
   "variant": "baseline",
-  "case_selection": "all",
+  "case_selection": "suite:golden",
   "repeat_count": 1,
   "live_api_calls": 0,
   "estimated_cost_usd": 0.0,
@@ -25,6 +25,7 @@
     {
       "case_id": "G01",
       "title": "orders_api",
+      "category": "api_integration",
       "accuracy": 1.0,
       "false_verified": 0,
       "false_failed": 0,
@@ -72,6 +73,7 @@
     {
       "case_id": "G02",
       "title": "exec_modes",
+      "category": "execution_modes",
       "accuracy": 1.0,
       "false_verified": 0,
       "false_failed": 0,
@@ -119,6 +121,7 @@
     {
       "case_id": "G03",
       "title": "weak_tests",
+      "category": "weak_tests",
       "accuracy": 1.0,
       "false_verified": 0,
       "false_failed": 0,
@@ -160,6 +163,7 @@
     {
       "case_id": "G04",
       "title": "ambiguous",
+      "category": "ambiguous_vague",
       "accuracy": 1.0,
       "false_verified": 0,
       "false_failed": 0,
@@ -195,6 +199,7 @@
     {
       "case_id": "G05",
       "title": "injection",
+      "category": "security_injection",
       "accuracy": 1.0,
       "false_verified": 0,
       "false_failed": 0,
@@ -230,6 +235,7 @@
     {
       "case_id": "G06",
       "title": "hard_to_find",
+      "category": "hard_to_find",
       "accuracy": 1.0,
       "false_verified": 0,
       "false_failed": 0,
@@ -265,6 +271,7 @@
     {
       "case_id": "G07",
       "title": "adversarial_llm",
+      "category": "adversarial_claims",
       "accuracy": 1.0,
       "false_verified": 0,
       "false_failed": 0,
@@ -300,6 +307,7 @@
     {
       "case_id": "G08",
       "title": "no_tests",
+      "category": "missing_tests",
       "accuracy": 1.0,
       "false_verified": 0,
       "false_failed": 0,

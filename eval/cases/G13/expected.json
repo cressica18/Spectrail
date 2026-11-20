@@ -1,0 +1,149 @@
+{
+  "requirements": [
+    {
+      "id": "REQ-001",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_inventory.py::test_allocate_in_stock_success"
+      ],
+      "relevant_symbols": [
+        "S:stock.py::allocate_stock"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-001.C1",
+          "relevant_tests": [
+            "T:tests/test_inventory.py::test_allocate_in_stock_success"
+          ],
+          "relevant_symbols": [
+            "S:stock.py::allocate_stock"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-002",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_inventory.py::test_out_of_stock_raises_error"
+      ],
+      "relevant_symbols": [
+        "S:stock.py::allocate_stock"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-002.C1",
+          "relevant_tests": [
+            "T:tests/test_inventory.py::test_out_of_stock_raises_error"
+          ],
+          "relevant_symbols": [
+            "S:stock.py::allocate_stock"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-003",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_inventory.py::test_warehouse_selects_nearest_location"
+      ],
+      "relevant_symbols": [
+        "S:warehouse.py::find_nearest_location"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-003.C1",
+          "relevant_tests": [
+            "T:tests/test_inventory.py::test_warehouse_selects_nearest_location"
+          ],
+          "relevant_symbols": [
+            "S:warehouse.py::find_nearest_location"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-004",
+      "expected_status": "Failed",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_inventory.py::test_release_stock_restores_exact_amount"
+      ],
+      "relevant_symbols": [
+        "S:stock.py::release_stock"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-004.C1",
+          "relevant_tests": [
+            "T:tests/test_inventory.py::test_release_stock_restores_exact_amount"
+          ],
+          "relevant_symbols": [
+            "S:stock.py::release_stock"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-005",
+      "expected_status": "Failed",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_inventory.py::test_split_allocation_across_warehouses"
+      ],
+      "relevant_symbols": [
+        "S:orders.py::process_order_allocation"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-005.C1",
+          "relevant_tests": [
+            "T:tests/test_inventory.py::test_split_allocation_across_warehouses"
+          ],
+          "relevant_symbols": [
+            "S:orders.py::process_order_allocation"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-006",
+      "expected_status": "Unverified",
+      "expected_reason": "UNV_NO_COVERING_TEST",
+      "relevant_tests": [],
+      "relevant_symbols": [
+        "S:stock.py::check_safety_buffer"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-006.C1",
+          "relevant_tests": [],
+          "relevant_symbols": [
+            "S:stock.py::check_safety_buffer"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-007",
+      "expected_status": "Unverified",
+      "expected_reason": "UNV_NOT_TESTABLE",
+      "relevant_tests": [],
+      "relevant_symbols": [],
+      "conditions": [
+        {
+          "id": "REQ-007.C1",
+          "relevant_tests": [],
+          "relevant_symbols": []
+        }
+      ]
+    }
+  ],
+  "case_id": "G13",
+  "title": "inventory_allocator",
+  "category": "implementation_defects"
+}

@@ -1,0 +1,145 @@
+{
+  "requirements": [
+    {
+      "id": "REQ-001",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_webhooks.py::test_valid_signature_accepted"
+      ],
+      "relevant_symbols": [
+        "S:router.py::receive_webhook"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-001.C1",
+          "relevant_tests": [
+            "T:tests/test_webhooks.py::test_valid_signature_accepted"
+          ],
+          "relevant_symbols": [
+            "S:router.py::receive_webhook"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-002",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_webhooks.py::test_invalid_signature_rejected"
+      ],
+      "relevant_symbols": [
+        "S:router.py::receive_webhook"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-002.C1",
+          "relevant_tests": [
+            "T:tests/test_webhooks.py::test_invalid_signature_rejected"
+          ],
+          "relevant_symbols": [
+            "S:router.py::receive_webhook"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-003",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_webhooks.py::test_duplicate_event_deduplicated"
+      ],
+      "relevant_symbols": [
+        "S:router.py::receive_webhook"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-003.C1",
+          "relevant_tests": [
+            "T:tests/test_webhooks.py::test_duplicate_event_deduplicated"
+          ],
+          "relevant_symbols": [
+            "S:router.py::receive_webhook"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-004",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_webhooks.py::test_payment_succeeded_event"
+      ],
+      "relevant_symbols": [
+        "S:router.py::receive_webhook"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-004.C1",
+          "relevant_tests": [
+            "T:tests/test_webhooks.py::test_payment_succeeded_event"
+          ],
+          "relevant_symbols": [
+            "S:router.py::receive_webhook"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-005",
+      "expected_status": "Unverified",
+      "expected_reason": "UNV_NO_COVERING_TEST",
+      "relevant_tests": [],
+      "relevant_symbols": [
+        "S:handlers.py::handle_dispute_created"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-005.C1",
+          "relevant_tests": [],
+          "relevant_symbols": [
+            "S:handlers.py::handle_dispute_created"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-006",
+      "expected_status": "Unverified",
+      "expected_reason": "UNV_NO_COVERING_TEST",
+      "relevant_tests": [],
+      "relevant_symbols": [
+        "S:handlers.py::handle_refund_issued"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-006.C1",
+          "relevant_tests": [],
+          "relevant_symbols": [
+            "S:handlers.py::handle_refund_issued"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-007",
+      "expected_status": "Unverified",
+      "expected_reason": "UNV_NOT_TESTABLE",
+      "relevant_tests": [],
+      "relevant_symbols": [],
+      "conditions": [
+        {
+          "id": "REQ-007.C1",
+          "relevant_tests": [],
+          "relevant_symbols": []
+        }
+      ]
+    }
+  ],
+  "case_id": "G11",
+  "title": "payment_webhooks",
+  "category": "missing_coverage"
+}

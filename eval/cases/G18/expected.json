@@ -1,0 +1,149 @@
+{
+  "requirements": [
+    {
+      "id": "REQ-001",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_notifications.py::test_email_channel_dispatch"
+      ],
+      "relevant_symbols": [
+        "S:email_channel.py::EmailChannel.send"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-001.C1",
+          "relevant_tests": [
+            "T:tests/test_notifications.py::test_email_channel_dispatch"
+          ],
+          "relevant_symbols": [
+            "S:email_channel.py::EmailChannel.send"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-002",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_notifications.py::test_sms_channel_truncation"
+      ],
+      "relevant_symbols": [
+        "S:sms_channel.py::SMSChannel.send"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-002.C1",
+          "relevant_tests": [
+            "T:tests/test_notifications.py::test_sms_channel_truncation"
+          ],
+          "relevant_symbols": [
+            "S:sms_channel.py::SMSChannel.send"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-003",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_notifications.py::test_slack_channel_markdown_format"
+      ],
+      "relevant_symbols": [
+        "S:slack_channel.py::SlackChannel.send"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-003.C1",
+          "relevant_tests": [
+            "T:tests/test_notifications.py::test_slack_channel_markdown_format"
+          ],
+          "relevant_symbols": [
+            "S:slack_channel.py::SlackChannel.send"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-004",
+      "expected_status": "Verified",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_notifications.py::test_dispatcher_broadcasts_to_all_channels"
+      ],
+      "relevant_symbols": [
+        "S:dispatcher.py::NotificationDispatcher.broadcast"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-004.C1",
+          "relevant_tests": [
+            "T:tests/test_notifications.py::test_dispatcher_broadcasts_to_all_channels"
+          ],
+          "relevant_symbols": [
+            "S:dispatcher.py::NotificationDispatcher.broadcast"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-005",
+      "expected_status": "Failed",
+      "expected_reason": null,
+      "relevant_tests": [
+        "T:tests/test_notifications.py::test_send_with_fallback_recovery"
+      ],
+      "relevant_symbols": [
+        "S:dispatcher.py::NotificationDispatcher.send_with_fallback"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-005.C1",
+          "relevant_tests": [
+            "T:tests/test_notifications.py::test_send_with_fallback_recovery"
+          ],
+          "relevant_symbols": [
+            "S:dispatcher.py::NotificationDispatcher.send_with_fallback"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-006",
+      "expected_status": "Unverified",
+      "expected_reason": "UNV_NO_COVERING_TEST",
+      "relevant_tests": [],
+      "relevant_symbols": [
+        "S:dispatcher.py::NotificationDispatcher.record_read_receipt"
+      ],
+      "conditions": [
+        {
+          "id": "REQ-006.C1",
+          "relevant_tests": [],
+          "relevant_symbols": [
+            "S:dispatcher.py::NotificationDispatcher.record_read_receipt"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-007",
+      "expected_status": "Unverified",
+      "expected_reason": "UNV_NOT_TESTABLE",
+      "relevant_tests": [],
+      "relevant_symbols": [],
+      "conditions": [
+        {
+          "id": "REQ-007.C1",
+          "relevant_tests": [],
+          "relevant_symbols": []
+        }
+      ]
+    }
+  ],
+  "case_id": "G18",
+  "title": "notification_service",
+  "category": "inheritance_polymorphism"
+}
